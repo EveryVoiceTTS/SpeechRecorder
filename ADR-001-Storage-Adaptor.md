@@ -4,13 +4,13 @@
 
 ## Web UI Front-end
 
-## Context
+### Context
 
 We are currently looking into using the HeritageLab NextJS/Vercel UI. We would ideally like to partner with HL for this release. Alternatively, React, Angular or any other modern web framework would be acceptable. We would prefer the UI to be serverless and easy to deploy. More information on the HL app is TBD.
 
 ## Storage Adaptor System — NRC/HL Recording App
 
-## Context
+### Context
 
 The 'speech recorder' is intended for distributed deployment: each community runs their own instance. Communities have very different infrastructure needs. Some have access to cloud storage (S3, Google Drive), while others have local servers. Rather than hardcoding a single storage solution, the app uses a storage adaptor architecture that allows any backend to be swapped in via configuration.
 
@@ -18,13 +18,13 @@ This ADR defines the adaptor interface, the two backends to be implemented in v1
 
 ---
 
-## Decision
+### Decision
 
 Implement a `StorageAdaptor` interface in the application core. All file and metadata operations go through this interface. The specific backend is selected at startup based on `community-config.yaml`. No application logic outside the adaptor layer should reference a storage provider directly.
 
 ---
 
-## StorageAdaptor Interface
+### StorageAdaptor Interface
 
 All backends must implement the following methods. The interface should be defined as a TypeScript interface (or equivalent abstract class/protocol depending on the chosen stack).
 
@@ -53,7 +53,7 @@ interface StorageAdaptor {
 }
 ```
 
-### Key types
+#### Key types
 
 ```typescript
 interface SentenceFilter {
@@ -83,9 +83,9 @@ interface HealthStatus {
 
 ---
 
-## v1 Backends
+### v1 Backends
 
-### Backend 1: Google Drive
+#### Backend 1: Google Drive
 
 **Use case:** Communities with existing Google accounts and no server infrastructure. Low technical setup barrier. Works well for small to medium datasets for communities who do not have any gripes with hosting data on Google.
 
@@ -120,7 +120,7 @@ google_drive:
 
 ---
 
-### Backend 2: S3-Compatible
+#### Backend 2: S3-Compatible
 
 **Use case:** Communities with $$ and access to cloud object storage.
 
@@ -152,7 +152,7 @@ s3:
 
 ---
 
-## community-config.yaml
+### community-config.yaml
 
 Every deployment includes a single `community-config.yaml` at the project root. This file drives both the storage backend selection and community-specific UI settings.
 
@@ -186,7 +186,7 @@ The application reads this file at startup and instantiates the appropriate adap
 
 ---
 
-## Testing
+### Testing
 
 Each backend must be accompanied by an integration test suite that verifies all interface methods against a real or emulated backend:
 
@@ -197,7 +197,7 @@ Additionally, a `MockStorageAdaptor` should be implemented that stores everythin
 
 ---
 
-## Adding a New Backend
+### Adding a New Backend
 
 To add a new storage backend (e.g., a local filesystem adaptor, or a personal server):
 
@@ -211,7 +211,7 @@ No changes to the application core are required.
 
 ---
 
-## Alternatives Considered
+### Alternatives Considered
 
 **Single hardcoded backend (e.g., S3 only):** Simpler to implement, but excludes communities without cloud storage access or budget for object storage fees.
 
