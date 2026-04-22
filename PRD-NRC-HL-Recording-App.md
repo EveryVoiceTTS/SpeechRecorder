@@ -49,7 +49,7 @@ A technically capable person (often the same as the coordinator in smaller commu
 6. Contributor listens back to their recording
 7. Contributor clicks **Submit** to accept, or **Re-record** to try again
 8. Next sentence is displayed automatically
-9. After 5 sentences, speaker submits recordings and receives some sort of congratulatory message.
+9. After 5 sentences, speaker submits recordings and receives some sort of congratulatory message upon successful storage to DB.
 10. Session ends when contributor chooses to stop or the queue is exhausted
 
 ### 5.2 Option A: Coordinator: Uploading sentences via Web UI
@@ -71,12 +71,17 @@ A technically capable person (often the same as the coordinator in smaller commu
 2. Each clip is presented with the source sentence and audio playback
 3. Coordinator marks each clip as **Valid** or **Invalid** (with optional reason)
 
-### 5.4 Coordinator: Exporting a dataset
+### 5.4a Option A: Coordinator: Exporting a dataset via Web UI
 
 1. Coordinator navigates to **Export**
 2. Selects export format (e.g., EveryVoice, CommonVoice TSV + audio)
 3. Export is generated and written to the configured storage backend
 4. Coordinator receives a download link or path to the export
+
+### 5.4b Option B: Coordinator: Exporting a dataset via 3rd party storage
+
+1. Coordinator navigates to **3rd party data storage solution**
+2. There is some documented process for how to download dataset
 
 ---
 
@@ -134,7 +139,7 @@ The UI should closely follow the Mozilla CommonVoice recording interface. Key de
 - Prominent record button with clear active/inactive states
 - Minimal chrome — the recording action should dominate the screen
 
-Coordinators should review the CommonVoice interface before development begins: https://commonvoice.mozilla.org/en/speak
+Please review the CommonVoice interface before development begins: https://commonvoice.mozilla.org/en/speak
 
 ---
 
