@@ -24,7 +24,7 @@ Creating high-quality TTS (text-to-speech) datasets for Indigenous languages is 
 
 ## 3. Users
 
-### Speakers (Contributor)
+### Speaker (Contributor)
 A community member who records sentences. May have limited technical capabilities. Needs a simple, low-friction interface that works on a standard laptop or desktop browser. May record in short sessions of 10–30 minutes, or longer sessions of multiple hours. Might record in settings with intermittent network issues.
 
 ### Coordinator
@@ -52,14 +52,14 @@ A technically capable person (often the same as the coordinator in smaller commu
 9. After 5 sentences, speaker submits recordings and receives some sort of congratulatory message.
 10. Session ends when contributor chooses to stop or the queue is exhausted
 
-### 5.2a Coordinator: Uploading sentences
+### 5.2 Option A: Coordinator: Uploading sentences via Web UI
 
 1. Coordinator signs in with a coordinator account
 2. Navigates to the **Sentence Management** panel
 3. Uploads a CSV or plain text file of sentences (I think we might need some dataset metadata as well, like language code, source, domain (e.g., "conversational", "numbers"), for filtering)
 4. Sentences are added to the queue for speakers to record
 
-### 5.2b Coordinator: Uploading sentences
+### 5.2 Option B: Coordinator: Uploading sentences via GitHub
 
 1. Coordinator signs in to a GitHub account
 2. Uploads a CSV or plain text file of sentences
