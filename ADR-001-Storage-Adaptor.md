@@ -1,9 +1,14 @@
 # Architecture Decision Record
-## Storage Adaptor System — NRC/HL Recording App
 
 **Date:** 2026-04-21
 
----
+## Web UI Front-end
+
+## Context
+
+We are currently looking into using the HeritageLab NextJS/Vercel UI. We would ideally like to partner with HL for this release. Alternatively, React, Angular or any other modern web framework would be acceptable. We would prefer the UI to be serverless and easy to deploy. More information on the HL app is TBD.
+
+## Storage Adaptor System — NRC/HL Recording App
 
 ## Context
 
