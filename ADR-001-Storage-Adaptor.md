@@ -8,6 +8,10 @@
 
 We are currently looking into using the HeritageLab NextJS/Vercel UI. We would ideally like to partner with HL for this release. Alternatively, React, Angular or any other modern web framework would be acceptable. We would prefer the UI to be serverless and easy to deploy. More information on the HL app is TBD.
 
+## Application DB
+
+*Decision to make*: do we want to use a cloud-storage based Sqlite db or just use flat file db of sentences and a user-based session json flat file as well. 
+
 ## Storage Adaptor System — NRC/HL Recording App
 
 ### Context
@@ -149,6 +153,22 @@ s3:
   access_key_id: ${S3_ACCESS_KEY_ID}
   secret_access_key: ${S3_SECRET_ACCESS_KEY}
 ```
+
+---
+
+#### Backend 3: NextCloud (Del To Add)
+
+**Use case:** 
+
+**Authentication:** 
+
+**Object key structure:**
+
+**Limitations:**
+
+
+**Config example:**
+
 
 ---
 
