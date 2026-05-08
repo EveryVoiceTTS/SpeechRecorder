@@ -27,6 +27,9 @@ Creating high-quality TTS (text-to-speech) datasets for Indigenous languages is 
 ### Speaker (Contributor)
 A community member who records sentences. May have limited technical capabilities. Needs a simple, low-friction interface that works on a standard laptop or desktop browser. May record in short sessions of 10–30 minutes, or longer sessions of multiple hours. Might record in settings with intermittent network issues.
 
+### Reviewer (Contributor)
+A community member who reviews sentences and annotates recorded sentences. May have limited technical capabilities. Needs a simple, low-friction interface that works on a standard laptop or desktop browser. May review in short sessions of 10–30 minutes, or longer sessions of multiple hours. Might review in settings with intermittent network issues.
+
 ### Coordinator
 A community language coordinator or researcher who manages the recording project. Uploads sentence lists, monitors coverage, reviews and validates clips, and configures the instance. Has moderate technical literacy.
 
@@ -59,17 +62,17 @@ A technically capable person (often the same as the coordinator in smaller commu
 3. Uploads a CSV or plain text file of sentences (I think we might need some dataset metadata as well, like language code, source, domain (e.g., "conversational", "numbers"), for filtering)
 4. Sentences are added to the queue for speakers to record
 
-### 5.2 Option B: Coordinator: Uploading sentences via GitHub
+### 5.2 Option B: Instance Operator: Uploading sentences via GitHub
 
-1. Coordinator signs in to a GitHub account
+1. Instance Operator signs in to a GitHub account
 2. Uploads a CSV or plain text file of sentences
 3. Trigger builds the site and adds new sentences to the queue
 
-### 5.3 Coordinator: Reviewing and validating clips
+### 5.3 Reviewer: Reviewing and validating clips
 
-1. Coordinator navigates to the **Review** panel
+1. Reviewer navigates to the **Review** panel
 2. Each clip is presented with the source sentence and audio playback
-3. Coordinator marks each clip as **Valid** or **Invalid** (with optional reason)
+3. Reviewer marks each clip as **Valid** or **Invalid** (with optional reason)
 
 ### 5.4a Option A: Coordinator: Exporting a dataset via Web UI
 
@@ -78,9 +81,9 @@ A technically capable person (often the same as the coordinator in smaller commu
 3. Export is generated and written to the configured storage backend
 4. Coordinator receives a download link or path to the export
 
-### 5.4b Option B: Coordinator: Exporting a dataset via 3rd party storage
+### 5.4b Option B: Instance Operator: Exporting a dataset via 3rd party storage
 
-1. Coordinator navigates to **3rd party data storage solution**
+1. Instance Operator navigates to **3rd party data storage solution**
 2. There is some documented process for how to download dataset
 
 ---
@@ -90,8 +93,9 @@ A technically capable person (often the same as the coordinator in smaller commu
 ### 6.1 Recording UI
 
 - Display one sentence at a time in large, legible text
+- Display waveform that's been recorded
 - Support microphone access via the browser Web Audio API
-- Show a real-time audio level indicator while recording
+- Show a real-time audio sound level meter indicator while recording
 - Allow contributors to listen back before submitting
 - Client-side quality checks: reject clips that are too short (<1s), too silent, or clipped
 - Keyboard shortcut support (space to record/stop, enter to submit)
