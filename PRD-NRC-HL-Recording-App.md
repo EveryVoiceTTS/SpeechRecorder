@@ -162,6 +162,7 @@ Please review the CommonVoice interface before development begins: https://commo
 
 - i18n
 - Automatic audio quality scoring
+- Prompt prioritization based on phonological coverage
 - Cloud-based resampling or other audio manipulation
 - Federated dataset sharing between community instances
 - Speaker demographic collection
