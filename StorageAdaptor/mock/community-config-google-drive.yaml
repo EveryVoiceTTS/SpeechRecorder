@@ -1,0 +1,16 @@
+community:
+  name: "Example Language Project"
+  language_code: xyz
+  contact_email: coordinator@example.com
+
+recording:
+  target_clips_per_sentence: 5
+  min_clip_duration_ms: 1000
+  max_clip_duration_ms: 30000
+  sampling_rate: 48000
+
+storage_backend: google_drive
+
+google_drive:
+  folder_name: example-language-recordings
+  credentials_file: ./google-credentials.json # this file needs to be private
