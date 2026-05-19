@@ -22,16 +22,20 @@ const DIGITS_RE = /[0-9]/;
 const PUNCT_WORDS_SENTENCES = /[.,!;:]/;
 
 function isValidSyllabics(text: string, category: Category): boolean {
-  if (!SYLLABICS_RE.test(text)) return false;
-  if (LATIN_RE.test(text)) return false;
-  if (PARENS_RE.test(text)) return false;
-  if (DIGITS_RE.test(text)) return false;
-  if (category === "questions") {
-    if (/[.,!]/.test(text)) return false;
-  } else {
-    if (PUNCT_WORDS_SENTENCES.test(text)) return false;
-  }
+  console.warn(
+    "isValidSyllabics() has been stubbed out until we can implement language specific validators/normalization",
+  );
   return true;
+  // if (!SYLLABICS_RE.test(text)) return false;
+  // if (LATIN_RE.test(text)) return false;
+  // if (PARENS_RE.test(text)) return false;
+  // if (DIGITS_RE.test(text)) return false;
+  // if (category === "questions") {
+  //   if (/[.,!]/.test(text)) return false;
+  // } else {
+  //   if (PUNCT_WORDS_SENTENCES.test(text)) return false;
+  // }
+  // return true;
 }
 
 export async function loadPrompts(category: Category): Promise<Prompt[]> {
@@ -63,7 +67,7 @@ export async function loadPrompts(category: Category): Promise<Prompt[]> {
   } else {
     prompts = result.data
       .map((row, i) => {
-        const syllabics = cleanField(row.Inuktitut || "");
+        const syllabics = cleanField(row.text || "");
         if (!syllabics) return null;
         if (!isValidSyllabics(syllabics, category)) return null;
         return {
