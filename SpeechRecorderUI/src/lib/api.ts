@@ -4,47 +4,88 @@ export interface Speaker {
   name: string | null;
 }
 
+/**
+ * @deprecated
+ */
 export async function verifyPin(pin: string): Promise<Speaker> {
-  const res = await fetch("/api/auth", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pin }),
-  });
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw new Error(data.error || "Authentication failed");
-  }
-  return res.json();
+  console.warn(
+    "verifyPin() has been stubbed out until we implement cloud based authentication",
+  );
+  return { id: 1, pin: "1234", name: "A user" };
+
+  // const res = await fetch("/api/auth", {
+  //   method: "POST",
+  //   headers: { "Content-Type": "application/json" },
+  //   body: JSON.stringify({ pin }),
+  // });
+  // if (!res.ok) {
+  //   const data = await res.json().catch(() => ({}));
+  //   throw new Error(data.error || "Authentication failed");
+  // }
+  // return res.json();
 }
 
+/**
+ * @deprecated
+ */
 export async function fetchProgress(
   speakerId: number,
 ): Promise<Record<string, number>> {
-  const res = await fetch(`/api/progress?speaker_id=${speakerId}`);
-  if (!res.ok) throw new Error("Failed to load progress");
-  const data = await res.json();
-  return data.progress;
+  console.warn(
+    "fetchProgress() has been stubbed out until we implement data access methods",
+  );
+  return {
+    words: 0,
+    sentences: 0,
+    questions: 0,
+    grammar: 0,
+  };
+
+  // const res = await fetch(`/api/progress?speaker_id=${speakerId}`);
+  // if (!res.ok) throw new Error("Failed to load progress");
+  // const data = await res.json();
+  // return data.progress;
 }
 
+/**
+ * @deprecated
+ */
 export async function fetchLatestPrompt(
   speakerId: number,
 ): Promise<Record<string, string>> {
-  const res = await fetch(`/api/progress?speaker_id=${speakerId}`);
-  if (!res.ok) throw new Error("Failed to load latestPrompt");
-  const data = await res.json();
-  return data.latestprompts;
+  console.warn(
+    "fetchLatestPrompt() has been stubbed out until we implement data access methods",
+  );
+  return {
+    words: "",
+    sentences: "",
+    questions: "",
+    grammar: "",
+  };
+
+  //   const res = await fetch(`/api/progress?speaker_id=${speakerId}`);
+  //   if (!res.ok) throw new Error("Failed to load latestPrompt");
+  //   const data = await res.json();
+  //   return data.latestprompts;
 }
 
+/**
+ * @deprecated
+ */
 export async function saveProgress(
   speakerId: number,
   items: { prompt_id: string; category: string }[],
 ): Promise<void> {
-  const res = await fetch("/api/progress", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ speaker_id: speakerId, items }),
-  });
-  if (!res.ok) throw new Error("Failed to save progress");
+  console.warn(
+    "saveProgress() has been stubbed out until we implement data access methods",
+  );
+
+  // const res = await fetch("/api/progress", {
+  //   method: "POST",
+  //   headers: { "Content-Type": "application/json" },
+  //   body: JSON.stringify({ speaker_id: speakerId, items }),
+  // });
+  // if (!res.ok) throw new Error("Failed to save progress");
 }
 
 export interface NoteItem {
@@ -53,19 +94,31 @@ export interface NoteItem {
   note: string;
 }
 
+/**
+ * @deprecated
+ */
 export async function saveNotes(
   speakerId: number,
   items: NoteItem[],
 ): Promise<void> {
-  const res = await fetch("/api/notes", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ speaker_id: speakerId, items }),
-  });
-  if (!res.ok) throw new Error("Failed to save notes");
+  console.warn(
+    "saveNotes() has been stubbed out until we implement data access methods",
+  );
+  // const res = await fetch("/api/notes", {
+  //   method: "POST",
+  //   headers: { "Content-Type": "application/json" },
+  //   body: JSON.stringify({ speaker_id: speakerId, items }),
+  // });
+  // if (!res.ok) throw new Error("Failed to save notes");
 }
 
+/**
+ * @deprecated
+ */
 export async function setupDatabase(): Promise<void> {
-  const res = await fetch("/api/setup", { method: "POST" });
-  if (!res.ok) throw new Error("Failed to initialize database");
+  console.warn(
+    "setupDatabase() has been stubbed out until we implement data access methods",
+  );
+  // const res = await fetch("/api/setup", { method: "POST" });
+  // if (!res.ok) throw new Error("Failed to initialize database");
 }
