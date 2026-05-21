@@ -1,0 +1,43 @@
+import {
+  type CommunityConfig,
+  type StorageAdaptor,
+} from "@speech-recorder/storage-adaptor";
+import { useEffect, useState } from "react";
+
+export interface UseStorageResult {
+  storage: StorageAdaptor | null;
+}
+
+/**
+ * Creates the appropriate backend storage service, based on the
+ * contents of configuration file.
+ *
+ * @param config - instance of the community configuration
+ */
+export function useStorage(config: CommunityConfig | null): UseStorageResult {
+  const [storage, setStorage] = useState<StorageAdaptor | null>(null);
+
+  useEffect(() => {
+    if (!config) {
+      setStorage(null);
+      return;
+    }
+
+    switch (config.backend) {
+      case "s3":
+        console.warn("todo: implement s3 storage integration");
+        //setStorage( new S3Storage(...));
+        break;
+
+      case "google_drive":
+        console.warn("todo: implement google drive storage integration");
+        break;
+
+      case "nextcloud":
+        console.warn("todo: implement nextcloud storage integration");
+        break;
+    }
+  }, [config]);
+
+  return { storage };
+}

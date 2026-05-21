@@ -6,10 +6,15 @@ import Layout from "./components/Layout";
 import SpeakerNamePrompt from "./components/SpeakerNamePrompt";
 import CategorySelect from "./components/CategorySelect";
 import RecordingInterface from "./components/RecordingInterface";
+import { useConfig } from "./hooks/useConfig";
+import { useStorage } from "./hooks/useStorage";
 
 type Screen = "categories" | "recording";
 
 export default function App() {
+  const { communityConfig } = useConfig("/config/community-config.yaml");
+  const { storage } = useStorage(communityConfig);
+
   const [speaker, setSpeaker] = useState<Speaker | null>(null);
   const [screen, setScreen] = useState<Screen>("categories");
   const [selectedCategory, setSelectedCategory] = useState<Category>("words");
@@ -162,6 +167,7 @@ export default function App() {
           speakerId={speaker.id}
           onBack={handleBack}
           onSessionComplete={loadCounts}
+          storage={storage}
         />
       ) : (
         <CategorySelect

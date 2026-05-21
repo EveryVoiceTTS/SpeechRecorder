@@ -4,6 +4,10 @@ import type { Category, Prompt, Recording } from "../lib/types";
 import { useAudioRecorder } from "../hooks/useAudioRecorder";
 import { saveRecording, deleteRecording } from "../lib/db";
 import { saveProgress, saveNotes } from "../lib/api";
+import {
+  type ClipRecord,
+  type StorageAdaptor,
+} from "@speech-recorder/storage-adaptor";
 
 interface Props {
   prompts: Prompt[];
@@ -13,6 +17,7 @@ interface Props {
   speakerId: number;
   onBack: () => void;
   onSessionComplete: () => void;
+  storage: StorageAdaptor | null;
 }
 
 const BATCH_SIZE = 5;
@@ -25,6 +30,7 @@ export default function RecordingInterface({
   speakerId,
   onBack,
   onSessionComplete,
+  storage,
 }: Props) {
   const index = prompts.findIndex((p) => p.id === latestPrompt[category]);
 
@@ -32,6 +38,7 @@ export default function RecordingInterface({
   const [recordings, setRecordings] = useState<
     Map<string, { blob: Blob; url: string }>
   >(new Map());
+  const [clips, setClips] = useState<Map<string, ClipRecord>>(new Map());
   const [skipped, setSkipped] = useState<Set<string>>(new Set());
   const [playingId, setPlayingId] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
@@ -43,6 +50,7 @@ export default function RecordingInterface({
     isConverting,
     audioBlob,
     audioUrl,
+    audioMetadata,
     startRecording,
     stopRecording,
     clearRecording,
@@ -68,10 +76,23 @@ export default function RecordingInterface({
   const isCurrentSkipped = skipped.has(prompt.id);
 
   useEffect(() => {
-    if (audioBlob && audioUrl && prompt) {
-      const rec = { blob: audioBlob, url: audioUrl };
-      setRecordings((prev) => new Map(prev).set(prompt.id, rec));
+    if (!audioBlob || !audioUrl || !prompt || !audioMetadata) {
+      return;
     }
+    const rec = { blob: audioBlob, url: audioUrl };
+    setRecordings((prev) => new Map(prev).set(prompt.id, rec));
+
+    const clip = {
+      audioData: audioBlob,
+      clipId: prompt.id,
+      durationMs: Math.trunc(audioMetadata.duration * 1000),
+      recordedAt: new Date(),
+      sampleRate: audioMetadata.sampleRate,
+      sentenceId: prompt.id,
+      speakerId: `${speakerId}`,
+      notes: notes.get(prompt.id),
+    };
+    setClips((prev) => new Map(prev).set(prompt.id, clip));
   }, [audioBlob, audioUrl, prompt]);
 
   const handleRecord = useCallback(async () => {
@@ -139,6 +160,14 @@ export default function RecordingInterface({
       .replace(/^_|_$/g, "");
 
   const handleSubmitBatch = useCallback(async () => {
+    if (storage) {
+      // update clip notes with the current notes state, a user normally adds
+      // a note after ClipRecord is created.
+      clips.forEach((c) => (c.notes = notes.get(c.sentenceId)));
+
+      await storage.batchSaveRecordings([...clips.values()]);
+    }
+
     const zip = new JSZip();
     const ts = new Date();
     let humanReadableTs = ts
@@ -218,6 +247,7 @@ export default function RecordingInterface({
       setRecordings(new Map());
       setSkipped(new Set());
       setNotes(new Map());
+      setClips(new Map());
     }
   }, [
     batchPrompts,

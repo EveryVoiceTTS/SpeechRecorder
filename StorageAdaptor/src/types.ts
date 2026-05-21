@@ -19,13 +19,14 @@ export interface ClipRecord {
   clipId: string;
   sentenceId: string; // from Sentence
   speakerId: string;
-  audioData: Buffer;
+  audioData: Blob;
   durationMs: number;
   sampleRate: number;
   recordedAt: Date;
+  notes?: string;
 }
 
-export type ExportFormat = "everyvoice" | "json" ;
+export type ExportFormat = "everyvoice" | "json";
 
 export interface ExportOptions {
   includeUnvalidated?: boolean;
@@ -76,19 +77,27 @@ export interface CommunityConfig {
 export interface StorageAdaptor {
   // Save a recorded audio clip and its metadata
   saveRecording(clip: ClipRecord): Promise<void>;
+
   // Save a batch of recorded audio clips and their metadata
   // AP: Not sure if we should limit this to a batch of 5 like in CommonVoice?
   batchSaveRecordings(clips: ClipRecord[]): Promise<void>;
+
   // Retrieve the next batch of sentences for the speaker queue
   // Actually, this shouldn't be in the StorageAdaptor, since the sentences are stored elsewhere
   // Not sure where to put it, so will leave as TODO for now.
-  listSentences(filters?: SentenceFilter): Promise<Sentence[]>;
+  listSentences?(filters?: SentenceFilter): Promise<Sentence[]>;
+
   // Export clips in the specified format from storage backend
   // AP: I'm not sure if we want to be able to export the dataset from within the application...
   //     We might need to discuss this.
-  exportDataset(format: ExportFormat, options?: ExportOptions): Promise<ExportResult>;
+  exportDataset?(
+    format: ExportFormat,
+    options?: ExportOptions,
+  ): Promise<ExportResult>;
+
   // Return backend health/connectivity status
   healthCheck(): Promise<HealthStatus>;
+
   // Return the active configuration (read-only, for display purposes)
-  getConfig(): CommunityConfig;
+  getConfig?(): CommunityConfig;
 }
