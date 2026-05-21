@@ -11,7 +11,7 @@ export async function verifyPin(pin: string): Promise<Speaker> {
   console.warn(
     "verifyPin() has been stubbed out until we implement cloud based authentication",
   );
-  return { id: 1, pin: "1234", name: "A user" };
+  return { id: parseInt(pin), pin: "1234", name: "A user" };
 
   // const res = await fetch("/api/auth", {
   //   method: "POST",

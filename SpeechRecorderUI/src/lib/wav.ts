@@ -55,6 +55,33 @@ function encodeWav(audio: AudioBuffer): ArrayBuffer {
   return buffer;
 }
 
+export interface AudioMetadata {
+  duration: number;
+  sampleRate: number;
+  length: number;
+  numberOfChannels: number;
+}
+
+/**
+ * Extract audio metadata information by parsing a raw blob.
+ */
+export async function getAudioMetadata(audio: Blob): Promise<AudioMetadata> {
+  const audioCtx = new AudioContext();
+  try {
+    const arrayBuffer = await audio.arrayBuffer();
+    const { duration, sampleRate, length, numberOfChannels } =
+      await audioCtx.decodeAudioData(arrayBuffer);
+    return {
+      duration,
+      sampleRate,
+      length,
+      numberOfChannels,
+    };
+  } finally {
+    audioCtx.close();
+  }
+}
+
 function writeString(view: DataView, offset: number, str: string) {
   for (let i = 0; i < str.length; i++) {
     view.setUint8(offset + i, str.charCodeAt(i));

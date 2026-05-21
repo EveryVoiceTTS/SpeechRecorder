@@ -1,11 +1,12 @@
 import { useState, useRef, useCallback } from "react";
-import { blobToWav } from "../lib/wav";
+import { blobToWav, getAudioMetadata, type AudioMetadata } from "../lib/wav";
 
 interface UseAudioRecorderReturn {
   isRecording: boolean;
   isConverting: boolean;
   audioBlob: Blob | null;
   audioUrl: string | null;
+  audioMetadata: AudioMetadata | null;
   startRecording: () => Promise<void>;
   stopRecording: () => void;
   clearRecording: () => void;
@@ -18,6 +19,9 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
   const [isConverting, setIsConverting] = useState(false);
   const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [audioMetadata, setAudioMetadata] = useState<AudioMetadata | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
@@ -65,6 +69,7 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
         try {
           const wavBlob = await blobToWav(rawBlob);
           setAudioBlob(wavBlob);
+          setAudioMetadata(await getAudioMetadata(wavBlob));
           if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
           const url = URL.createObjectURL(wavBlob);
           audioUrlRef.current = url;
@@ -72,6 +77,7 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
         } catch (err) {
           console.error("WAV conversion failed, using original format:", err);
           setAudioBlob(rawBlob);
+          setAudioMetadata(await getAudioMetadata(rawBlob));
           if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
           const url = URL.createObjectURL(rawBlob);
           audioUrlRef.current = url;
@@ -105,14 +111,16 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
     if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
     audioUrlRef.current = null;
     setAudioBlob(null);
+    setAudioMetadata(null);
     setAudioUrl(null);
   }, []);
 
-  const addRecording = useCallback((blob: Blob) => {
+  const addRecording = useCallback(async (blob: Blob) => {
     if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
     const url2 = URL.createObjectURL(blob);
     audioUrlRef.current = url2;
     setAudioBlob(blob);
+    setAudioMetadata(await getAudioMetadata(blob));
     setAudioUrl(url2);
   }, []);
 
@@ -121,6 +129,7 @@ export function useAudioRecorder(): UseAudioRecorderReturn {
     isConverting,
     audioBlob,
     audioUrl,
+    audioMetadata,
     startRecording,
     stopRecording,
     clearRecording,

@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.2",
+    "@speech-recorder/storage-adaptor": "file:../StorageAdaptor",
     "jszip": "^3.10.1",
     "papaparse": "^5.5.3",
     "react": "^19.2.0",
