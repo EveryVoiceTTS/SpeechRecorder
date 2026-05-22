@@ -1,5 +1,5 @@
 import { parse } from "yaml";
-import { CommunityConfig } from "./types.ts";
+import type { CommunityConfig } from "./types";
 
 /**
  * Parses the source YAML community configuration into a CommunityConfig type.
