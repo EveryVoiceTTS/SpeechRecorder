@@ -84,7 +84,7 @@ export default function RecordingInterface({
 
     const clip = {
       audioData: audioBlob,
-      clipId: prompt.id,
+      clipId: crypto.randomUUID(),
       durationMs: Math.trunc(audioMetadata.duration * 1000),
       recordedAt: new Date(),
       sampleRate: audioMetadata.sampleRate,
