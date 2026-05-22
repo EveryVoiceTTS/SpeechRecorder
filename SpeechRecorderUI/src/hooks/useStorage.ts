@@ -1,5 +1,8 @@
 import {
+  newS3Client,
+  S3StorageAdaptor,
   type CommunityConfig,
+  type S3Config,
   type StorageAdaptor,
 } from "@speech-recorder/storage-adaptor";
 import { useEffect, useState } from "react";
@@ -25,8 +28,11 @@ export function useStorage(config: CommunityConfig | null): UseStorageResult {
 
     switch (config.backend) {
       case "s3":
-        console.warn("todo: implement s3 storage integration");
-        //setStorage( new S3Storage(...));
+        const s3Config = config.backendConfig as S3Config;
+        const s3Client = newS3Client(s3Config);
+        setStorage(
+          new S3StorageAdaptor(s3Client, s3Config.bucket, s3Config.prefix),
+        );
         break;
 
       case "google_drive":

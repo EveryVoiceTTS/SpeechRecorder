@@ -1,0 +1,213 @@
+import {
+  GetObjectCommand,
+  HeadBucketCommand,
+  NoSuchKey,
+  PutObjectCommand,
+  PutObjectCommandOutput,
+  S3Client,
+  S3ServiceException,
+} from "@aws-sdk/client-s3";
+import { ClipRecord, HealthStatus, S3Config, StorageAdaptor } from "./types.js";
+
+type AudioMetadata = Omit<ClipRecord, "audioData">;
+
+/**
+ * Creates a new S3 client using the provided configurations.
+ */
+export function newS3Client(config: S3Config): S3Client {
+  let endpoint = config.endpoint;
+  if (endpoint?.endsWith("/")) {
+    endpoint = endpoint.slice(0, -1);
+  }
+  return new S3Client({
+    region: config.region,
+    endpoint: endpoint,
+    credentials: config.accessKeyId
+      ? {
+          accessKeyId: config.accessKeyId,
+          secretAccessKey: config.secretAccessKey,
+        }
+      : undefined,
+  });
+}
+
+/**
+ * S3StorageAdaptor an implementation of the StorageAdaptor
+ * for AWS S3.
+ */
+export class S3StorageAdaptor implements StorageAdaptor {
+  private wavPath = (clip: ClipRecord) =>
+    `${this.prefix}/recordings/${clip.sentenceId}/${clip.clipId}.wav`;
+
+  private metadataPath = (clip: ClipRecord) =>
+    `${this.prefix}/metadata/clips-${clip.speakerId}.json`;
+
+  constructor(
+    private client: S3Client,
+    private bucket: string,
+    private prefix: string,
+  ) {
+    if (this.prefix.endsWith("/")) {
+      this.prefix = this.prefix.slice(0, -1);
+    }
+  }
+
+  /**
+   * saveRecordings saves the audio file and the audio's metadata to the
+   * configured bucket.
+   */
+  async saveRecording(clip: ClipRecord) {
+    const { audioData, ...metadata } = clip;
+
+    // todo(swl) handle potential individual errors
+    await Promise.allSettled([
+      this.write(this.wavPath(clip), clip.audioData),
+      this.appendMetadata([metadata], this.metadataPath(clip)),
+    ]);
+  }
+
+  /**
+   * batchSaveRecordings saves multiple clips to the storage backend.
+   */
+  async batchSaveRecordings(clips: ClipRecord[]) {
+    // todo(swl) - is it possible to have multiple speaker ids in a single batch
+
+    const uploadClips = clips.map((clip) =>
+      this.write(this.wavPath(clip), clip.audioData),
+    );
+
+    const metadata = clips.map<AudioMetadata>(
+      ({ audioData, ...metadata }) => metadata,
+    );
+
+    const appendMetadata = this.appendMetadata(
+      metadata,
+      this.metadataPath(clips[0]),
+    );
+
+    // todo(swl) handle potential individual errors
+    await Promise.allSettled([...uploadClips, appendMetadata]);
+  }
+
+  /**
+   * Verifies the backend's connectivity/health status.
+   */
+  async healthCheck(): Promise<HealthStatus> {
+    const command = new HeadBucketCommand({
+      Bucket: this.bucket,
+    });
+
+    try {
+      const resp = await this.client.send(command);
+      const health: HealthStatus = { ok: resp.$metadata.httpStatusCode == 200 };
+      if (!health.ok) {
+        health.message = `StatusCode: ${resp.$metadata.httpStatusCode} - could not complete health check after ${resp.$metadata.attempts} attempts`;
+      }
+      return health;
+    } catch (err) {
+      return { ok: false, message: `${err}` };
+    }
+  }
+
+  /**
+   * appends the clip(s) metadata to the storage
+   */
+  private async appendMetadata(metadata: AudioMetadata[], key: string) {
+    const textContent = await this.readTextFile(key);
+    const currentMetadata: AudioMetadata[] = JSON.parse(
+      textContent ? textContent : "[]",
+    );
+    currentMetadata.push(...metadata);
+    return this.write(key, JSON.stringify(currentMetadata), "application/json");
+  }
+
+  /**
+   * readTextFile reads the content of the specified key as a string.
+   * @param key - the key to read
+   * @param mustExist - when true, throws an exception `NoSuchKey` if the key
+   * does not exist
+   */
+  private async readTextFile(key: string, mustExist = false): Promise<string> {
+    try {
+      const resp = await this.client.send(
+        new GetObjectCommand({
+          Bucket: this.bucket,
+          Key: key,
+        }),
+      );
+
+      return resp.Body?.transformToString() ?? "";
+    } catch (err) {
+      switch (true) {
+        case err instanceof NoSuchKey && !mustExist:
+          return "";
+
+        case err instanceof NoSuchKey:
+          console.error(
+            `Error from S3 while getting object "${key}" from "${this.bucket}". No such key exists.`,
+          );
+          throw err;
+
+        case err instanceof S3ServiceException:
+          console.error(
+            `Error from S3 while getting object from ${this.bucket}.  ${err.name}: ${err.message}`,
+          );
+          throw err;
+        default:
+          throw err;
+      }
+    }
+  }
+
+  /**
+   * write a low level function that writes data to the  specified key.
+   * @param key - the key to create or overwrite
+   * @param content - the content to store either as a string or Blob
+   */
+  private async write(
+    key: string,
+    content: string | Blob,
+    contentType: string | null = null,
+  ): Promise<PutObjectCommandOutput> {
+    // Create the appropriate body buffer based on the type
+    // of the content. We also use this information to
+    // set a default mime type if it was not provided.
+    let body: Uint8Array;
+    switch (true) {
+      case typeof content === "string":
+        body = new TextEncoder().encode(content);
+        if (!contentType) {
+          contentType = "text/plain";
+        }
+        break;
+
+      case content instanceof Blob:
+        const arrayBuffer = await content.arrayBuffer();
+        body = new Uint8Array(arrayBuffer);
+        if (!contentType) {
+          contentType = content.type;
+        }
+
+      default:
+        throw new Error(`Error ${typeof content} is not supported`);
+    }
+
+    try {
+      return this.client.send(
+        new PutObjectCommand({
+          Bucket: this.bucket,
+          Key: key,
+          Body: body,
+          ContentType: contentType,
+        }),
+      );
+    } catch (err) {
+      if (err instanceof S3ServiceException) {
+        console.error(
+          `Error from S3 while uploading object to ${this.bucket}.  ${err.name}: ${err.message}`,
+        );
+      }
+      throw err;
+    }
+  }
+}
