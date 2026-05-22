@@ -29,7 +29,7 @@ export async function verifyPin(pin: string): Promise<Speaker> {
  * @deprecated
  */
 export async function fetchProgress(
-  speakerId: number,
+  _speakerId: number,
 ): Promise<Record<string, number>> {
   console.warn(
     "fetchProgress() has been stubbed out until we implement data access methods",
@@ -51,7 +51,7 @@ export async function fetchProgress(
  * @deprecated
  */
 export async function fetchLatestPrompt(
-  speakerId: number,
+  _speakerId: number,
 ): Promise<Record<string, string>> {
   console.warn(
     "fetchLatestPrompt() has been stubbed out until we implement data access methods",
@@ -73,8 +73,8 @@ export async function fetchLatestPrompt(
  * @deprecated
  */
 export async function saveProgress(
-  speakerId: number,
-  items: { prompt_id: string; category: string }[],
+  _speakerId: number,
+  _items: { prompt_id: string; category: string }[],
 ): Promise<void> {
   console.warn(
     "saveProgress() has been stubbed out until we implement data access methods",
@@ -98,8 +98,8 @@ export interface NoteItem {
  * @deprecated
  */
 export async function saveNotes(
-  speakerId: number,
-  items: NoteItem[],
+  _speakerId: number,
+  _items: NoteItem[],
 ): Promise<void> {
   console.warn(
     "saveNotes() has been stubbed out until we implement data access methods",
