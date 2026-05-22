@@ -187,6 +187,7 @@ export class S3StorageAdaptor implements StorageAdaptor {
         if (!contentType) {
           contentType = content.type;
         }
+        break;
 
       default:
         throw new Error(`Error ${typeof content} is not supported`);

@@ -2,3 +2,4 @@ node_modules
 dist
 .history.d
 SpeechRecorderUI/public/config/
+coverage
