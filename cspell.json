@@ -3,7 +3,12 @@
   "ignorePaths": [],
   "dictionaryDefinitions": [],
   "dictionaries": [],
-  "words": ["everyvoice", "nextcloud", "Unvalidated"],
+  "words": [
+    "everyvoice",
+    "nextcloud",
+    "PUNCT",
+    "Unvalidated"
+  ],
   "ignoreWords": [],
   "import": []
 }

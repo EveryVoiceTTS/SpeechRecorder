@@ -15,13 +15,18 @@ function cleanField(val: string): string {
   return val.replace(/^"+|"+$/g, "").trim();
 }
 
+// @ts-ignore
 const SYLLABICS_RE = /[\u1400-\u167F]/;
+// @ts-ignore
 const LATIN_RE = /[a-zA-Z]/;
+// @ts-ignore
 const PARENS_RE = /[()]/;
+// @ts-ignore
 const DIGITS_RE = /[0-9]/;
+// @ts-ignore
 const PUNCT_WORDS_SENTENCES = /[.,!;:]/;
 
-function isValidSyllabics(text: string, category: Category): boolean {
+function isValidSyllabics(_text: string, _category: Category): boolean {
   console.warn(
     "isValidSyllabics() has been stubbed out until we can implement language specific validators/normalization",
   );

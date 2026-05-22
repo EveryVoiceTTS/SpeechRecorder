@@ -3,11 +3,16 @@ import {
   HeadBucketCommand,
   NoSuchKey,
   PutObjectCommand,
-  PutObjectCommandOutput,
+  type PutObjectCommandOutput,
   S3Client,
   S3ServiceException,
 } from "@aws-sdk/client-s3";
-import { ClipRecord, HealthStatus, S3Config, StorageAdaptor } from "./types";
+import type {
+  ClipRecord,
+  HealthStatus,
+  S3Config,
+  StorageAdaptor,
+} from "./types";
 
 type AudioMetadata = Omit<ClipRecord, "audioData">;
 
@@ -42,14 +47,14 @@ export class S3StorageAdaptor implements StorageAdaptor {
   private metadataPath = (clip: ClipRecord) =>
     `${this.prefix}/metadata/clips-${clip.speakerId}.json`;
 
-  constructor(
-    private client: S3Client,
-    private bucket: string,
-    private prefix: string,
-  ) {
-    if (this.prefix.endsWith("/")) {
-      this.prefix = this.prefix.slice(0, -1);
-    }
+  private client: S3Client;
+  private bucket: string;
+  private prefix: string;
+
+  constructor(client: S3Client, bucket: string, prefix: string) {
+    this.client = client;
+    this.bucket = bucket;
+    this.prefix = sanitizeS3Prefix(prefix);
   }
 
   /**
@@ -212,3 +217,30 @@ export class S3StorageAdaptor implements StorageAdaptor {
     }
   }
 }
+
+/**
+ * sanitizeS3Prefix transforms the prefix to the set of allowed characters by both
+ * S3 and the zip protocol.
+ */
+function sanitizeS3Prefix(prefix: string | null): string {
+  if (!prefix) {
+    throw new Error("prefix is required");
+  }
+
+  const sanitized = prefix
+    .replace(/[^a-zA-Z0-9\/\-_\.]/g, "_") // sanitize list of allowed characters
+    .replace(/_+/g, "_") // replace instances "__" (file__name to file_name)
+    .replace(/\/+/g, "/") // replace instances "//" (file//name to file/name)
+    .replace(/\/$/, "") // remove trailing / from prefix.
+    .replace(/^\//, ""); // remove leading / from prefix
+
+  if (!sanitized) {
+    throw new Error(`the prefix "${prefix}" is not valid`);
+  }
+
+  return sanitized;
+}
+
+export const _test = {
+  sanitizeS3Prefix,
+};
