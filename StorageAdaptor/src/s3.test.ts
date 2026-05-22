@@ -7,7 +7,7 @@ import {
   NoSuchKey,
 } from "@aws-sdk/client-s3";
 import { mockClient } from "aws-sdk-client-mock";
-import { newS3Client, S3StorageAdaptor } from "./s3.ts";
+import { newS3Client, S3StorageAdaptor, _test } from "./s3.ts";
 import { ClipRecord } from "./types.ts";
 
 describe("newS3Client", () => {
@@ -44,11 +44,10 @@ describe("S3StorageAdaptor", () => {
   beforeEach(() => {
     s3Mock.reset();
     mockClientInstance = new S3Client({});
-    // Trailing slash added to prefix to test internal slice mutation logic
     adaptor = new S3StorageAdaptor(
       mockClientInstance,
       "my-bucket",
-      "my-prefix/",
+      "my-prefix",
     );
   });
 
@@ -191,5 +190,20 @@ describe("S3StorageAdaptor", () => {
       expect(status.ok).toBe(false);
       expect(status.message).toContain("Network Connection Timeout Failure");
     });
+  });
+});
+
+describe("sanitizeS3Prefix", () => {
+  it("should successfully sanitize prefix", () => {
+    expect(() => _test.sanitizeS3Prefix(null)).toThrow();
+    expect(() => _test.sanitizeS3Prefix("")).toThrow();
+    expect(() => _test.sanitizeS3Prefix("/")).toThrow();
+    expect(() => _test.sanitizeS3Prefix("//")).toThrow();
+    expect(() => _test.sanitizeS3Prefix("///")).toThrow();
+    expect(_test.sanitizeS3Prefix("prefix/")).toBe("prefix");
+    expect(_test.sanitizeS3Prefix("/prefix/")).toBe("prefix");
+    expect(_test.sanitizeS3Prefix("prefix*/")).toBe("prefix_");
+    expect(_test.sanitizeS3Prefix("prefix😀😀")).toBe("prefix_");
+    expect(_test.sanitizeS3Prefix("prefix__//__/name")).toBe("prefix_/_/name");
   });
 });
