@@ -56,6 +56,7 @@ export interface S3Config {
   region: string;
   accessKeyId: string;
   secretAccessKey: string;
+  forcePathStyle: boolean;
 }
 
 export interface CommunityConfig {

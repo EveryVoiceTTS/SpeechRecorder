@@ -23,6 +23,7 @@ export function parseCommunityConfig(yamlText: string): CommunityConfig | null {
         region: yamlConfig.s3.region,
         accessKeyId: yamlConfig.s3.access_key_id,
         secretAccessKey: yamlConfig.s3.secret_access_key,
+        forcePathStyle: yamlConfig.s3.force_path_style || false,
       };
       break;
 
