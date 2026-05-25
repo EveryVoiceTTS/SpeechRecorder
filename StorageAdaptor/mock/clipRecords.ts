@@ -2,7 +2,7 @@ import type { ClipRecord } from "../src/types.js";
 
 // Minimal 44-byte WAV header + 200 bytes of silent PCM (16-bit mono, 48000 Hz).
 // This is a placeholder — real audioData would be a full WAV buffer from the recorder.
-function silentWav(): Buffer {
+function silentWav(): Blob {
   const sampleRate = 48000;
   const numSamples = 100;
   const byteRate = sampleRate * 2; // 16-bit mono
@@ -13,17 +13,17 @@ function silentWav(): Buffer {
   buf.writeUInt32LE(36 + dataSize, 4);
   buf.write("WAVE", 8, "ascii");
   buf.write("fmt ", 12, "ascii");
-  buf.writeUInt32LE(16, 16);         // PCM chunk size
-  buf.writeUInt16LE(1, 20);          // PCM format
-  buf.writeUInt16LE(1, 22);          // mono
+  buf.writeUInt32LE(16, 16); // PCM chunk size
+  buf.writeUInt16LE(1, 20); // PCM format
+  buf.writeUInt16LE(1, 22); // mono
   buf.writeUInt32LE(sampleRate, 24);
   buf.writeUInt32LE(byteRate, 28);
-  buf.writeUInt16LE(2, 32);          // block align
-  buf.writeUInt16LE(16, 34);         // bits per sample
+  buf.writeUInt16LE(2, 32); // block align
+  buf.writeUInt16LE(16, 34); // bits per sample
   buf.write("data", 36, "ascii");
   buf.writeUInt32LE(dataSize, 40);
 
-  return buf;
+  return new Blob([buf], { type: "audio/wav" });
 }
 
 export const mockClipRecords: ClipRecord[] = [
