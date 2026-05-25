@@ -3,3 +3,5 @@ dist
 .history.d
 SpeechRecorderUI/public/config/
 coverage
+.env
+_tmp

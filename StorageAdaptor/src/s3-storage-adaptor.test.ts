@@ -8,17 +8,18 @@ import {
 } from "@aws-sdk/client-s3";
 import { mockClient } from "aws-sdk-client-mock";
 import { newS3Client, S3StorageAdaptor, _test } from "./s3-storage-adaptor";
-import { ClipRecord } from "./types";
+import type { ClipRecord, S3Config } from "./types";
 
 describe("newS3Client", () => {
   it("should successfully strip the trailing slash from the endpoint configuration", async () => {
-    const config = {
+    const config: S3Config = {
       endpoint: "http://127.0.0.1/",
       region: "garage",
       accessKeyId: "test-key",
       secretAccessKey: "test-secret",
       bucket: "bucket-name",
       prefix: "prefix",
+      forcePathStyle: false,
     };
 
     const client = newS3Client(config);

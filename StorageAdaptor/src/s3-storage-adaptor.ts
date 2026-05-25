@@ -27,6 +27,7 @@ export function newS3Client(config: S3Config): S3Client {
   return new S3Client({
     region: config.region,
     endpoint: endpoint,
+    forcePathStyle: config.forcePathStyle,
     credentials: config.accessKeyId
       ? {
           accessKeyId: config.accessKeyId,
