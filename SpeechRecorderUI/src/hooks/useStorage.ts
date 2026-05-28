@@ -2,6 +2,7 @@ import {
   newS3Client,
   S3StorageAdaptor,
   LocalStorageAdaptor,
+  MemoryStorageAdaptor,
   type CommunityConfig,
   type S3Config,
   type StorageAdaptor,
@@ -46,6 +47,10 @@ export function useStorage(config: CommunityConfig | null): UseStorageResult {
 
       case "local":
         setStorage(new LocalStorageAdaptor());
+        break;
+
+      case "memory":
+        setStorage(new MemoryStorageAdaptor());
         break;
     }
   }, [config]);

@@ -38,6 +38,10 @@ export function parseCommunityConfig(yamlText: string): CommunityConfig | null {
     case "local":
       backendConfig = {};
       break;
+
+    case "memory":
+      backendConfig = {};
+      break;
   }
 
   if (!backendConfig) {
