@@ -12,7 +12,12 @@ import { useStorage } from "./hooks/useStorage";
 type Screen = "categories" | "recording";
 
 export default function App() {
-  const { communityConfig } = useConfig("/config/community-config.yaml");
+  let config = "/config/community-config.yaml";
+  if (import.meta.env.VITE_COMMUNITY_CONFIG) {
+    config = import.meta.env.VITE_COMMUNITY_CONFIG;
+  }
+
+  const { communityConfig } = useConfig(config);
   const { storage } = useStorage(communityConfig);
 
   const [speaker, setSpeaker] = useState<Speaker | null>(null);
