@@ -60,7 +60,7 @@ export interface S3Config {
 }
 
 export interface CommunityConfig {
-  backend: "google_drive" | "s3" | "nextcloud";
+  backend: "google_drive" | "s3" | "nextcloud" | "local";
   community: {
     name: string;
     languageCode: string;
@@ -72,7 +72,7 @@ export interface CommunityConfig {
     maxClipDurationMs: number;
     samplingRate: 16000 | 22050 | 24000 | 44100 | 48000 | 96000;
   };
-  backendConfig: GoogleDriveConfig | S3Config;
+  backendConfig: GoogleDriveConfig | S3Config | {};
 }
 
 export interface StorageAdaptor {

@@ -1,6 +1,7 @@
 import {
   newS3Client,
   S3StorageAdaptor,
+  LocalStorageAdaptor,
   type CommunityConfig,
   type S3Config,
   type StorageAdaptor,
@@ -41,6 +42,10 @@ export function useStorage(config: CommunityConfig | null): UseStorageResult {
 
       case "nextcloud":
         console.warn("todo: implement nextcloud storage integration");
+        break;
+
+      case "local":
+        setStorage(new LocalStorageAdaptor());
         break;
     }
   }, [config]);
