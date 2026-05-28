@@ -34,6 +34,10 @@ export function parseCommunityConfig(yamlText: string): CommunityConfig | null {
     case "nextcloud":
       console.warn("todo: implement nextcloud storage configuration");
       break;
+
+    case "local":
+      backendConfig = {};
+      break;
   }
 
   if (!backendConfig) {

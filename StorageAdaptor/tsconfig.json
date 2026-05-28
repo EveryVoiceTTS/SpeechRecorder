@@ -1,6 +1,6 @@
 {
   "compilerOptions": {
-    "types": ["node"],
+    "types": ["node", "@types/wicg-file-system-access"],
     "target": "ES2022",
     "module": "preserve",
     "moduleResolution": "bundler",
