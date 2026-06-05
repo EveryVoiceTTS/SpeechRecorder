@@ -4,8 +4,11 @@ import {
   LocalStorageAdaptor,
   MemoryStorageAdaptor,
   TeeStorageAdaptor,
+  GoogleDriveStorageAdaptor,
+  GoogleDriveClient,
   type CommunityConfig,
   type StorageAdaptor,
+  type GoogleDriveConfig,
 } from "@speech-recorder/storage-adaptor";
 import { useEffect, useState } from "react";
 
@@ -45,7 +48,18 @@ export function useStorage(config: CommunityConfig | null): UseStorageResult {
         break;
 
       case "google_drive":
-        console.warn("todo: implement google drive storage integration");
+        const gDriveConfig: GoogleDriveConfig =
+          config.backendConfig as GoogleDriveConfig;
+        let token: string = gDriveConfig.token || "";
+        if (token === "") {
+          const gClient = new GoogleDriveClient(gDriveConfig);
+          if (window.location.href.includes("token")) {
+            token = gClient.getTokens();
+          } else gClient.oauthSignIn();
+        }
+
+        setStorage(new GoogleDriveStorageAdaptor(gDriveConfig, token, true));
+
         break;
 
       case "local":

@@ -1,7 +1,8 @@
 export interface Speaker {
-  id: number;
+  id: string;
   pin: string;
   name: string | null;
+  photoUrl?: string;
 }
 
 /**
@@ -11,7 +12,7 @@ export async function verifyPin(pin: string): Promise<Speaker> {
   console.warn(
     "verifyPin() has been stubbed out until we implement cloud based authentication",
   );
-  return { id: parseInt(pin), pin: "1234", name: "A user" };
+  return { id: `user_${pin}`, pin: "1234", name: "A user" };
 
   // const res = await fetch("/api/auth", {
   //   method: "POST",
@@ -29,7 +30,7 @@ export async function verifyPin(pin: string): Promise<Speaker> {
  * @deprecated
  */
 export async function fetchProgress(
-  _speakerId: number,
+  _speakerId: string,
 ): Promise<Record<string, number>> {
   console.warn(
     "fetchProgress() has been stubbed out until we implement data access methods",
@@ -51,7 +52,7 @@ export async function fetchProgress(
  * @deprecated
  */
 export async function fetchLatestPrompt(
-  _speakerId: number,
+  _speakerId: string,
 ): Promise<Record<string, string>> {
   console.warn(
     "fetchLatestPrompt() has been stubbed out until we implement data access methods",
@@ -73,7 +74,7 @@ export async function fetchLatestPrompt(
  * @deprecated
  */
 export async function saveProgress(
-  _speakerId: number,
+  _speakerId: string,
   _items: { prompt_id: string; category: string }[],
 ): Promise<void> {
   console.warn(
@@ -98,7 +99,7 @@ export interface NoteItem {
  * @deprecated
  */
 export async function saveNotes(
-  _speakerId: number,
+  _speakerId: string,
   _items: NoteItem[],
 ): Promise<void> {
   console.warn(

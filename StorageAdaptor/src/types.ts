@@ -88,3 +88,10 @@ export function toAudioMetadata(clip: ClipRecord): AudioMetadata {
   const { audioData, ...metadata } = clip;
   return metadata;
 }
+
+export const MAIN_FOLDERS = {
+  SENTENCE_FOLDER: "sentences",
+  RECORDINGS_FOLDER: "recordings",
+  METADATA_FOLDER: "metadata",
+  EXPORTS_FOLDER: "exports",
+};

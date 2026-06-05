@@ -144,6 +144,23 @@ export default function App() {
     setScreen("categories");
     loadCounts();
   };
+  useEffect(() => {
+    setTimeout(() => {
+      try {
+        const user = JSON.parse(window.localStorage.getItem("user"));
+        if (user)
+          setSpeaker({
+            id: user.displayName.replace(/[^a-zA-Z0-9\/\-_\.]/g, "_"),
+            photoUrl: user.photoLink,
+            name: user.displayName,
+            pin: 1234,
+          });
+      } catch (e) {
+        //DO nothing
+        console.log(e);
+      }
+    }, 800); //slight delay to let storage adaptor initialize
+  }, []);
 
   if (isLoading) return null;
 
@@ -173,7 +190,11 @@ export default function App() {
   }
 
   return (
-    <Layout speakerName={speakerDisplayName} onSwitchUser={handleSwitchUser}>
+    <Layout
+      speakerName={speakerDisplayName}
+      photo={speaker.photoUrl}
+      onSwitchUser={handleSwitchUser}
+    >
       {screen === "recording" ? (
         <RecordingInterface
           prompts={categoryPrompts}

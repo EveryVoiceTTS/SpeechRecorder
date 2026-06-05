@@ -14,7 +14,7 @@ interface Props {
   latestPrompt: Record<string, string>;
   category: Category;
   speakerName: string;
-  speakerId: number;
+  speakerId: string;
   onBack: () => void;
   onSessionComplete: () => void;
   storage: StorageAdaptor | null;
