@@ -7,6 +7,6 @@ services:
         - VITE_COMMUNITY_CONFIG=${VITE_COMMUNITY_CONFIG}
     ports:
       - "5173:80"
-    restart: unless-stopped
+    restart: always
     volumes:
       - ${COMMUNITY_CONFIG}:/usr/share/nginx/html/config
