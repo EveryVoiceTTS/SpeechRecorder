@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Drive Recorder</title>
+    <link rel="stylesheet" href="assets/styles.css" />
+  </head>
+  <body>
+    <div class="card">
+      <h1>Drive Recorder</h1>
+
+      <div class="step" id="step-auth">
+        <strong>Step 1 — Connect Google Drive</strong><br />
+        Uses OAuth 2.0 with PKCE. Your browser generates a random
+        <em>code_verifier</em>, hashes it to a <em>code_challenge</em>, and
+        sends only the hash to Google. The secret stays in your browser tab —
+        not on any server.
+      </div>
+
+      <button id="btn-connect">Connect Google Drive</button>
+
+      <div id="recording-section">
+        <div class="step done" id="step-auth-done">
+          <strong>Step 1 — Connected</strong><br />
+          A <em>refresh_token</em> is stored in <code>localStorage</code>.
+          Short-lived <em>access_tokens</em> are kept only in memory and
+          refreshed automatically via the Cloudflare Worker before each upload.
+        </div>
+
+        <div class="step active">
+          <strong>Step 2 — Record audio</strong><br />
+          Uses the browser's <code>MediaRecorder</code> API. Audio is buffered
+          in memory as <code>audio/webm</code> and only leaves the browser when
+          you stop recording and confirm the upload.
+        </div>
+
+        <button id="btn-record">Record</button>
+      </div>
+
+      <div id="status"></div>
+    </div>
+
+    <script src="assets/index.js"></script>
+  </body>
+</html>
