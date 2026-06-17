@@ -2,44 +2,47 @@ import type { ClipRecord, HealthStatus, StorageAdaptor } from "./types";
 
 type AudioMetadata = Omit<ClipRecord, "audioData">;
 
+export interface FileStat {
+  size: number;
+  lastModified: number;
+  name: string;
+}
+
+type ConnectionState =
+  | { status: "uninitialized" }
+  | { status: "pending"; promise: Promise<FileSystemDirectoryHandle> }
+  | { status: "connected"; value: FileSystemDirectoryHandle }
+  | { status: "rejected"; error: unknown };
+
 /**
  * LocalStorageAdaptor an implementation of the StorageAdaptor
  * that stores data on the user's local disk.
  */
 export class LocalStorageAdaptor implements StorageAdaptor {
-  private handle: Promise<FileSystemDirectoryHandle> | null = null;
+  private driver = new LocalDriver();
 
-  private wavPath = async (clip: AudioMetadata) =>
-    this.handle!.then((h) =>
-      h.getDirectoryHandle("recordings", { create: true }),
-    )
-      .then((h) => h.getDirectoryHandle(clip.sentenceId, { create: true }))
-      .then((h) => h.getFileHandle(`${clip.clipId}.wav`, { create: true }));
+  private wavPath = (clip: AudioMetadata) =>
+    `recordings/${clip.sentenceId}/${clip.clipId}.wav`;
 
-  private metadataPath = async (clip: AudioMetadata) =>
-    this.handle!.then((h) =>
-      h.getDirectoryHandle("metadata", { create: true }),
-    ).then((h) =>
-      h.getFileHandle(`clips-${clip.speakerId}.json`, { create: true }),
-    );
+  private metadataPath = (clip: AudioMetadata) =>
+    `metadata/clips-${clip.speakerId}.json`;
 
   /**
    * saveRecordings saves the audio file and the audio's metadata.
    */
   async saveRecording(clip: ClipRecord) {
-    this.initDirectoryHandle();
-    const health = await this.healthCheck();
-    if (!health.ok) {
-      console.error(health.message);
-      return;
-    }
+    this.driver.init();
 
+    const metadataPath = this.metadataPath(clip);
+    const metadataDB = await this.loadMetadata(metadataPath);
     const { audioData, ...metadata } = clip;
+
+    metadataDB.push(metadata);
 
     // todo(swl) handle potential individual errors
     await Promise.allSettled([
-      this.write(await this.wavPath(clip), clip.audioData),
-      this.appendMetadata([metadata], await this.metadataPath(clip)),
+      this.driver.write(this.wavPath(clip), audioData),
+      this.saveMetadata(metadataPath, metadataDB),
     ]);
   }
 
@@ -47,126 +50,209 @@ export class LocalStorageAdaptor implements StorageAdaptor {
    * batchSaveRecordings saves multiple clips to the storage backend.
    */
   async batchSaveRecordings(clips: ClipRecord[]) {
-    this.initDirectoryHandle();
-    const health = await this.healthCheck();
-    if (!health.ok) {
-      console.error(health.message);
+    if (clips.length === 0) {
       return;
     }
 
+    this.driver.init();
+
+    const metadataPath = this.metadataPath(clips[0]);
+    const metadataDB = await this.loadMetadata(metadataPath);
+
     const uploadClips = clips.map(async (clip) =>
-      this.write(await this.wavPath(clip), clip.audioData),
+      this.driver.write(this.wavPath(clip), clip.audioData),
     );
 
     const metadata = clips.map<AudioMetadata>(
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       ({ audioData, ...metadata }) => metadata,
     );
+    metadataDB.push(...metadata);
 
-    const appendMetadata = this.appendMetadata(
-      metadata,
-      await this.metadataPath(clips[0]),
-    );
-
-    // todo(swl) handle potential individual errors
-    await Promise.allSettled([...uploadClips, appendMetadata]);
+    await Promise.allSettled([
+      ...uploadClips,
+      this.saveMetadata(metadataPath, metadataDB),
+    ]);
   }
 
   /**
    * Verifies the backend's connectivity/health status.
    */
   async healthCheck(): Promise<HealthStatus> {
-    if (!this.handle) {
-      return { ok: false, message: "user has not initiated an upload yet" };
-    }
+    const state = this.driver.getState();
+    switch (state.status) {
+      case "connected":
+        return { ok: true };
+      case "pending":
+        return { ok: false, message: "Request is still pending" };
+      case "rejected":
+        if (
+          state.error instanceof DOMException &&
+          state.error.name === "AbortError"
+        ) {
+          return {
+            ok: false,
+            message: "user refused to provide access to a local directory",
+          };
+        }
+        return { ok: false, message: String(state.error) };
 
-    try {
-      await this.handle;
-      return { ok: true };
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") {
-        return {
-          ok: false,
-          message: "user refused to provide access to a local directory",
-        };
-      }
-
-      return { ok: false, message: String(err) };
+      case "uninitialized":
+        return { ok: false, message: "user has not initiated an upload yet" };
     }
   }
 
-  // Request a on-disk location for saving recordings and metadata.
-  private async initDirectoryHandle() {
-    if (this.handle) {
+  private async loadMetadata(path: string): Promise<AudioMetadata[]> {
+    if (await this.driver.stat(path)) {
+      const file = await this.driver.read(path);
+      return JSON.parse(await file.text());
+    }
+
+    return [];
+  }
+
+  private async saveMetadata(path: string, data: AudioMetadata[]) {
+    this.driver.write(
+      path,
+      new Blob([JSON.stringify(data)], { type: "application/json" }),
+    );
+  }
+}
+
+class LocalDriver {
+  private state: ConnectionState = { status: "uninitialized" };
+
+  public getState(): ConnectionState {
+    return this.state;
+  }
+
+  // initializes the FileSystem API by interacting with the user, this needs
+  // to occur on a user interaction in the web page.
+  public async init() {
+    if (this.state.status !== "uninitialized") {
       return;
     }
 
-    this.handle = showDirectoryPicker({
-      id: "speech-recorder-local-storage",
-      mode: "readwrite",
-      startIn: "documents",
-    });
+    this.state = {
+      status: "pending",
+      promise: showDirectoryPicker({
+        id: "speech-recorder-local-storage",
+        mode: "readwrite",
+        startIn: "documents",
+      }),
+    };
+
+    this.state.promise
+      .then((h) => (this.state = { status: "connected", value: h }))
+      .catch((e) => {
+        this.state = { status: "rejected", error: e };
+      });
   }
 
-  private async appendMetadata(
-    entries: AudioMetadata[],
-    dest: FileSystemFileHandle,
-  ) {
-    const textContent = await this.readTextFile(dest);
-    const currentMetadata: AudioMetadata[] = JSON.parse(
-      textContent ? textContent : "[]",
-    );
-    currentMetadata.push(...entries);
-    return await this.write(
-      dest,
-      JSON.stringify(currentMetadata),
-      "application/json",
-    );
-  }
-
-  /**
-   * readTextFile reads the content of the specified key as a string.
-   * @param source - the file to read.
-   */
-  private async readTextFile(source: FileSystemFileHandle): Promise<string> {
-    const file = await source.getFile();
-    return await file.text();
-  }
-
-  /**
-   * write a low level function that writes data to the  specified key.
-   * @param key - the key to create or overwrite
-   * @param content - the content to store either as a string or Blob
-   */
-  private async write(
-    dest: FileSystemFileHandle,
-    content: string | Blob,
-    contentType: string | null = null,
-  ): Promise<void> {
-    // Create the appropriate body buffer based on the type
-    // of the content. We also use this information to
-    // set a default mime type if it was not provided.
-    let body: Blob;
-    switch (true) {
-      case typeof content === "string":
-        if (!contentType) {
-          contentType = "text/plain;charset=utf-8";
-        }
-        body = new Blob([content], { type: contentType });
-        break;
-
-      case content instanceof Blob:
-        body = content;
-        break;
-
-      default:
-        throw new Error(`Error ${typeof content} is not supported`);
+  // Recursively get a directory. If options.create==true, create directory
+  // structure.
+  public async getDirs(
+    path: string[],
+    options?: { create?: boolean },
+  ): Promise<FileSystemDirectoryHandle> {
+    let h = await this.getHandle();
+    for (const p of path) {
+      h = await h.getDirectoryHandle(p, options);
     }
 
-    let stream = await dest.createWritable();
+    return h;
+  }
+
+  // Read the content of the source from disk.
+  public async read(source: string): Promise<File> {
+    const path = splitPath(source);
+    const filename = path.pop()!;
+    const dirHandle = await this.getDirs(path);
+    const fileHandle = await dirHandle.getFileHandle(filename);
+    return fileHandle.getFile();
+  }
+
+  // Write the content to the destination file.
+  public async write(dest: string, content: Blob) {
+    const path = splitPath(dest);
+    const filename = path.pop()!;
+    const dirHandle = await this.getDirs(path, { create: true });
+    const fileHandle = await dirHandle.getFileHandle(filename, {
+      create: true,
+    });
+    const writer = await fileHandle.createWritable();
     try {
-      await stream.write(body);
+      await writer.write(content);
     } finally {
-      await stream.close();
+      await writer.close();
+    }
+  }
+
+  public async *list(
+    dir?: FileSystemDirectoryHandle,
+  ): AsyncGenerator<File, void, unknown> {
+    const h = dir ?? (await this.getHandle());
+
+    for await (const entry of h.values()) {
+      if (entry.kind === "file") {
+        yield await entry.getFile();
+      } else if (entry.kind === "directory") {
+        yield* this.list(entry);
+      }
+    }
+  }
+
+  /**
+   * Retrieves file stats if it exists. Returns null if missing.
+   * re-throws critical storage or permission errors.
+   */
+  public async stat(source: string): Promise<FileStat | null> {
+    try {
+      const path = splitPath(source);
+      const filename = path.pop()!;
+      const targetDir = await this.getDirs(path);
+      const fileHandle = await targetDir.getFileHandle(filename);
+      const file = await fileHandle.getFile();
+      return {
+        name: file.name,
+        size: file.size,
+        lastModified: file.lastModified,
+      };
+    } catch (error) {
+      if (error instanceof DOMException && error.name === "NotFoundError") {
+        return null;
+      }
+
+      throw error;
+    }
+  }
+
+  private async getHandle(): Promise<FileSystemDirectoryHandle> {
+    switch (this.state.status) {
+      case "connected":
+        return this.state.value;
+      case "pending":
+        return this.state.promise;
+      case "rejected":
+        throw this.state.error;
+      case "uninitialized":
+        throw new Error("Storage is uninitialized. Please call init() first.");
     }
   }
 }
+
+function splitPath(path: string): string[] {
+  const segments = path.split("/").filter(Boolean);
+  if (segments.length === 0) {
+    throw new Error(
+      "Invalid path: You must provide at least one directory name.",
+    );
+  }
+
+  return segments;
+}
+
+export const _test = {
+  splitPath,
+  LocalDriver,
+};
