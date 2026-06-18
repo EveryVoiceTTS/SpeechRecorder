@@ -252,7 +252,7 @@ function splitPath(path: string): string[] {
   return segments;
 }
 
-export const _test = {
+export const _localStorageAdaptorTest = {
   splitPath,
   LocalDriver,
 };

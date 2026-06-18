@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
+import type { SdkStream } from "@smithy/types";
 import {
   S3Client,
   PutObjectCommand,
@@ -7,7 +8,11 @@ import {
   NoSuchKey,
 } from "@aws-sdk/client-s3";
 import { mockClient } from "aws-sdk-client-mock";
-import { newS3Client, S3StorageAdaptor, _test } from "./s3-storage-adaptor";
+import {
+  newS3Client,
+  S3StorageAdaptor,
+  _s3StorageAdaptorTest as _test,
+} from "./s3-storage-adaptor";
 import type { ClipRecord, S3Config } from "./types";
 
 describe("newS3Client", () => {
@@ -99,7 +104,7 @@ describe("S3StorageAdaptor", () => {
       s3Mock.on(GetObjectCommand).resolves({
         Body: {
           transformToString: async () => existingMetadataString,
-        } as any,
+        } as SdkStream<unknown>,
       });
       s3Mock.on(PutObjectCommand).resolves({});
 

@@ -3,7 +3,10 @@
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
-import { LocalStorageAdaptor, _test } from "./local-storage-adaptor";
+import {
+  LocalStorageAdaptor,
+  _localStorageAdaptorTest as _test,
+} from "./local-storage-adaptor";
 import { mock } from "fsa-mock";
 import { ClipRecord } from "./types";
 
