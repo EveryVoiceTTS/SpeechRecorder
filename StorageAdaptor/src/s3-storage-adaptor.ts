@@ -67,7 +67,7 @@ export class S3StorageAdaptor implements StorageAdaptor {
 
     // todo(swl) handle potential individual errors
     await Promise.allSettled([
-      this.write(this.wavPath(clip), clip.audioData),
+      this.write(this.wavPath(clip), audioData),
       this.appendMetadata([metadata], this.metadataPath(clip)),
     ]);
   }
@@ -83,6 +83,7 @@ export class S3StorageAdaptor implements StorageAdaptor {
     );
 
     const metadata = clips.map<AudioMetadata>(
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       ({ audioData, ...metadata }) => metadata,
     );
 
@@ -187,13 +188,14 @@ export class S3StorageAdaptor implements StorageAdaptor {
         }
         break;
 
-      case content instanceof Blob:
+      case content instanceof Blob: {
         const arrayBuffer = await content.arrayBuffer();
         body = new Uint8Array(arrayBuffer);
         if (!contentType) {
           contentType = content.type;
         }
         break;
+      }
 
       default:
         throw new Error(`Error ${typeof content} is not supported`);
@@ -229,7 +231,7 @@ function sanitizeS3Prefix(prefix: string | null): string {
   }
 
   const sanitized = prefix
-    .replace(/[^a-zA-Z0-9\/\-_\.]/g, "_") // sanitize list of allowed characters
+    .replace(/[^a-zA-Z0-9/\-_.]/g, "_") // sanitize list of allowed characters
     .replace(/_+/g, "_") // replace instances "__" (file__name to file_name)
     .replace(/\/+/g, "/") // replace instances "//" (file//name to file/name)
     .replace(/\/$/, "") // remove trailing / from prefix.
@@ -242,6 +244,6 @@ function sanitizeS3Prefix(prefix: string | null): string {
   return sanitized;
 }
 
-export const _test = {
+export const _s3StorageAdaptorTest = {
   sanitizeS3Prefix,
 };

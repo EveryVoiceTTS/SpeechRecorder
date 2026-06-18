@@ -73,7 +73,7 @@ export interface CommunityConfig {
     maxClipDurationMs: number;
     samplingRate: 16000 | 22050 | 24000 | 44100 | 48000 | 96000;
   };
-  backendConfig: GoogleDriveConfig | S3Config | {};
+  backendConfig: GoogleDriveConfig | S3Config | object;
 }
 
 export interface StorageAdaptor {

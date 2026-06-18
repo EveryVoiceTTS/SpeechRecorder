@@ -1,5 +1,9 @@
 import type { ClipRecord, HealthStatus, StorageAdaptor } from "./types";
 
+declare global {
+  var _mock_storage: unknown | undefined;
+}
+
 /**
  * MemoryStorageAdaptor an implementation of the StorageAdaptor
  * that stores data in memory.
@@ -8,9 +12,8 @@ export class MemoryStorageAdaptor implements StorageAdaptor {
   public recordings = new Map<string, ClipRecord>();
 
   constructor() {
-    // @ts-ignore
     if (import.meta.env.DEV) {
-      (globalThis as any)._mock_storage = this;
+      globalThis._mock_storage = this;
       console.log(
         "🛠️ Inspection ready: Type `_mock_storage` in the browser console.",
       );
