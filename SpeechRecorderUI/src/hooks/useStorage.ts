@@ -3,6 +3,7 @@ import {
   S3StorageAdaptor,
   LocalStorageAdaptor,
   MemoryStorageAdaptor,
+  TeeStorageAdaptor,
   type CommunityConfig,
   type S3Config,
   type StorageAdaptor,
@@ -32,8 +33,16 @@ export function useStorage(config: CommunityConfig | null): UseStorageResult {
       case "s3":
         const s3Config = config.backendConfig as S3Config;
         const s3Client = newS3Client(s3Config);
+        const s3Storage = new S3StorageAdaptor(
+          s3Client,
+          s3Config.bucket,
+          s3Config.prefix,
+        );
+
         setStorage(
-          new S3StorageAdaptor(s3Client, s3Config.bucket, s3Config.prefix),
+          config.localBackup
+            ? new TeeStorageAdaptor(new LocalStorageAdaptor(), s3Storage)
+            : s3Storage,
         );
         break;
 

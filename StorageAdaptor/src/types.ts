@@ -61,6 +61,7 @@ export interface S3Config {
 
 export interface CommunityConfig {
   backend: "google_drive" | "s3" | "nextcloud" | "local" | "memory";
+  localBackup?: boolean;
   community: {
     name: string;
     languageCode: string;
