@@ -50,6 +50,7 @@ export function parseCommunityConfig(yamlText: string): CommunityConfig | null {
 
   return {
     backend: yamlConfig.storage_backend,
+    localBackup: yamlConfig.local_backup || false,
     community: {
       name: yamlConfig.community.name,
       languageCode: yamlConfig.community.language_code,
