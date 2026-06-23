@@ -8,6 +8,7 @@ import CategorySelect from "./components/CategorySelect";
 import RecordingInterface from "./components/RecordingInterface";
 import { useConfig } from "./hooks/useConfig";
 import { useStorage } from "./hooks/useStorage";
+import { Toast } from "./components/Toast";
 
 type Screen = "categories" | "recording";
 
@@ -17,7 +18,7 @@ export default function App() {
     config = import.meta.env.VITE_COMMUNITY_CONFIG;
   }
 
-  const { communityConfig } = useConfig(config);
+  const { communityConfig, errors, isLoading } = useConfig(config);
   const { storage } = useStorage(communityConfig);
 
   const [speaker, setSpeaker] = useState<Speaker | null>(null);
@@ -144,8 +145,18 @@ export default function App() {
     loadCounts();
   };
 
+  if (isLoading) return null;
+
   if (!speaker) {
-    return <SpeakerNamePrompt onSubmit={handleAuth} />;
+    return errors?.length ? (
+      <Toast
+        title={errors.length > 1 ? "Configuration File Errors" : ""}
+        message={errors}
+        canClose={false} // Fatal errors block the UI
+      />
+    ) : (
+      <SpeakerNamePrompt onSubmit={handleAuth} />
+    );
   }
 
   if (loading) {

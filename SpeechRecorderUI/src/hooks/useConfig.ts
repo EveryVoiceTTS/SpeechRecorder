@@ -8,7 +8,7 @@ import {
 export interface UseConfigResult {
   communityConfig: CommunityConfig | null;
   isLoading: boolean;
-  error: string | null;
+  errors: string[] | null;
 }
 
 /**
@@ -20,7 +20,7 @@ export function useConfig(
   configPath: string = "/config/community-config.yaml",
 ): UseConfigResult {
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+  const [errors, setErrors] = useState<string[] | null>(null);
   const [communityConfig, setCommunityConfig] =
     useState<CommunityConfig | null>(null);
 
@@ -30,7 +30,7 @@ export function useConfig(
 
     async function fetchConfiguration() {
       try {
-        setError(null);
+        setErrors(null);
 
         // Fetch and parse YAML data
         const response = await fetch(configPath);
@@ -39,17 +39,21 @@ export function useConfig(
 
         if (!isMounted) return;
         setIsLoading(false);
-        parseConfig.match(setCommunityConfig, () => {
+        parseConfig.match(setCommunityConfig, (err) => {
           setCommunityConfig(null);
-          throw new Error("error: could not read the community config file");
+          if (err.source === "yaml") {
+            setErrors([err.message]);
+          } else {
+            setErrors(err.errors.map((e) => `${e.field}: ${e.message}`));
+          }
         });
       } catch (err) {
         if (isMounted) {
-          setError(
+          setErrors([
             err instanceof Error
               ? err.message
               : "Failed to load configuration file",
-          );
+          ]);
           setIsLoading(false);
         }
       }
@@ -62,5 +66,5 @@ export function useConfig(
     };
   }, [configPath]);
 
-  return { communityConfig, isLoading, error };
+  return { communityConfig, isLoading, errors };
 }
