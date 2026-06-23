@@ -1,3 +1,5 @@
+import { type CommunityConfig } from "./config";
+
 export interface Sentence {
   id: string;
   text: string;
@@ -42,38 +44,6 @@ export interface ExportResult {
 export interface HealthStatus {
   ok: boolean;
   message?: string;
-}
-
-export interface GoogleDriveConfig {
-  folderName: string;
-  credentialsFile: string;
-}
-
-export interface S3Config {
-  endpoint?: string;
-  bucket: string;
-  prefix: string;
-  region: string;
-  accessKeyId: string;
-  secretAccessKey: string;
-  forcePathStyle: boolean;
-}
-
-export interface CommunityConfig {
-  backend: "google_drive" | "s3" | "nextcloud" | "local" | "memory";
-  localBackup?: boolean;
-  community: {
-    name: string;
-    languageCode: string;
-    contactEmail: string;
-  };
-  recording: {
-    targetClipsPerSentence: number;
-    minClipDurationMs: number;
-    maxClipDurationMs: number;
-    samplingRate: 16000 | 22050 | 24000 | 44100 | 48000 | 96000;
-  };
-  backendConfig: GoogleDriveConfig | S3Config | object;
 }
 
 export interface StorageAdaptor {

@@ -7,12 +7,8 @@ import {
   S3Client,
   S3ServiceException,
 } from "@aws-sdk/client-s3";
-import type {
-  ClipRecord,
-  HealthStatus,
-  S3Config,
-  StorageAdaptor,
-} from "./types";
+import type { ClipRecord, HealthStatus, StorageAdaptor } from "./types";
+import type { S3Config } from "./config";
 
 type AudioMetadata = Omit<ClipRecord, "audioData">;
 
