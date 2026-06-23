@@ -5,7 +5,6 @@ import {
   MemoryStorageAdaptor,
   TeeStorageAdaptor,
   type CommunityConfig,
-  type S3Config,
   type StorageAdaptor,
 } from "@speech-recorder/storage-adaptor";
 import { useEffect, useState } from "react";
@@ -28,15 +27,14 @@ export function useStorage(config: CommunityConfig | null): UseStorageResult {
       setStorage(null);
       return;
     }
-
-    switch (config.backend) {
+    const backendType = config.backend.type;
+    switch (backendType) {
       case "s3":
-        const s3Config = config.backendConfig as S3Config;
-        const s3Client = newS3Client(s3Config);
+        const s3Client = newS3Client(config.backend);
         const s3Storage = new S3StorageAdaptor(
           s3Client,
-          s3Config.bucket,
-          s3Config.prefix,
+          config.backend.bucket,
+          config.backend.prefix,
         );
 
         setStorage(
@@ -50,10 +48,6 @@ export function useStorage(config: CommunityConfig | null): UseStorageResult {
         console.warn("todo: implement google drive storage integration");
         break;
 
-      case "nextcloud":
-        console.warn("todo: implement nextcloud storage integration");
-        break;
-
       case "local":
         setStorage(new LocalStorageAdaptor());
         break;
@@ -61,6 +55,11 @@ export function useStorage(config: CommunityConfig | null): UseStorageResult {
       case "memory":
         setStorage(new MemoryStorageAdaptor());
         break;
+
+      default: {
+        const exhaustiveCheck: never = backendType;
+        throw new Error(`Unhandled backend type: ${exhaustiveCheck}`);
+      }
     }
   }, [config]);
 

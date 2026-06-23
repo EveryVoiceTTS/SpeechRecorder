@@ -36,13 +36,13 @@ export function useConfig(
         const response = await fetch(configPath);
         const yamlText = await response.text();
         const parseConfig = parseCommunityConfig(yamlText);
+
         if (!isMounted) return;
         setIsLoading(false);
-        setCommunityConfig(parseConfig);
-
-        if (!parseConfig) {
+        parseConfig.match(setCommunityConfig, () => {
+          setCommunityConfig(null);
           throw new Error("error: could not read the community config file");
-        }
+        });
       } catch (err) {
         if (isMounted) {
           setError(
