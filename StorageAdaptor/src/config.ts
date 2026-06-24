@@ -128,6 +128,34 @@ const S3ConfigSchema = v.pipe(
   }),
 );
 
+/** Schema for Google Services authentication */
+const GoogleAuthServiceSchema = v.pipe(
+  v.object({
+    type: v.literal("google"),
+    client_id: v.pipe(v.string(), v.nonEmpty()),
+  }),
+
+  // transforms the snake_case fields to camelCase.
+  v.transform((input) => {
+    const { client_id, ...rest } = input;
+    return { ...rest, clientId: client_id };
+  }),
+);
+
+/** Schema for Auth0 authentication */
+const Auth0ServiceSchema = v.pipe(
+  v.object({
+    type: v.literal("auth0"),
+  }),
+);
+
+/** Schema for no authentication services */
+const NoAuthenticationSchema = v.pipe(
+  v.object({
+    type: v.literal("none"),
+  }),
+);
+
 /** Schema for the community configuration. */
 const CommunityConfigSchema = v.pipe(
   v.object({
@@ -159,6 +187,17 @@ const CommunityConfigSchema = v.pipe(
       MemorySchema,
     ]),
 
+    authentication: v.optional(
+      v.variant("type", [
+        GoogleAuthServiceSchema,
+        Auth0ServiceSchema,
+        NoAuthenticationSchema,
+      ]),
+      () => ({
+        type: "none",
+      }),
+    ),
+
     recording: v.pipe(
       v.object({
         target_clips_per_sentence: v.pipe(v.number(), v.minValue(1)),
@@ -185,6 +224,18 @@ const CommunityConfigSchema = v.pipe(
       })),
     ),
   }),
+
+  // Validate Google Drive storage solution uses Google authentication services.
+  v.forward(
+    v.check((val) => {
+      return (
+        val.backend.type !== "google_drive" ||
+        (val.backend.type === "google_drive" &&
+          val.authentication.type === "google")
+      );
+    }, "Google Authentication Services must be used when saving recordings to Google Drive."),
+    ["authentication"],
+  ),
 
   // transforms the snake_case fields to camelCase.
   v.transform((input) => {

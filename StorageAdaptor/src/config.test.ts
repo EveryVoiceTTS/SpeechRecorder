@@ -46,6 +46,10 @@ describe("parseCommunityConfig()", () => {
             min_clip_duration_ms: 200
             max_clip_duration_ms: 5000
             sampling_rate: 48000
+
+          authentication:
+            type: google
+            client_id: abc-123
         `;
       const result = parseCommunityConfig(yaml);
 
@@ -84,6 +88,42 @@ describe("parseCommunityConfig()", () => {
       if (result.isOk()) {
         expect(result.value.backend.type).toBe("s3");
       }
+    });
+
+    it("should verify that google drives are using google auth service", () => {
+      const yaml = `
+              local_backup: false
+              community:
+                name: Cloud Community
+                language_code: fr
+                contact_email: cloud@test.com
+
+              backend:
+                type: google_drive
+                folder_name: "backups"
+                credentials_file: "/path/to/creds.json"
+
+              recording:
+                target_clips_per_sentence: 1
+                min_clip_duration_ms: 200
+                max_clip_duration_ms: 5000
+                sampling_rate: 48000
+            `;
+      const result = parseCommunityConfig(yaml);
+
+      expect(result.isErr()).toBe(true);
+      result.match(
+        () => {
+          expect.fail("we should not have succeeded");
+        },
+        (err) => {
+          expect(err.source).toBe("validation");
+          if (err.source === "validation") {
+            expect(err.errors).toHaveLength(1);
+            expect(err.errors[0].field).toBe("authentication");
+          }
+        },
+      );
     });
   });
 
