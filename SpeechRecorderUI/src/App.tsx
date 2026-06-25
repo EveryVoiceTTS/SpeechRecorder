@@ -116,7 +116,7 @@ export default function App() {
     let first = keepFirst15 ? promptsCopy.slice(0, 15) : [];
     let last = keepFirst15 ? promptsCopy.slice(15) : promptsCopy;
 
-    let seed = speaker?.id ?? 0;
+    let seed = Date.now();
     // Source - https://stackoverflow.com/a/53758827
     // Posted by Ulf Aslak
     // Retrieved 2026-03-16, License - CC BY-SA 4.0
@@ -145,25 +145,23 @@ export default function App() {
     loadCounts();
   };
   useEffect(() => {
-    setTimeout(() => {
-      try {
-        const user = JSON.parse(window.localStorage.getItem("user"));
-        if (user)
-          setSpeaker({
-            id: user.displayName.replace(/[^a-zA-Z0-9\/\-_\.]/g, "_"),
-            photoUrl: user.photoLink,
-            name: user.displayName,
-            pin: 1234,
-          });
-      } catch (e) {
-        //DO nothing
-        console.log(e);
-      }
-    }, 800); //slight delay to let storage adaptor initialize
-  }, []);
-
-  if (isLoading) return null;
-
+    if (storage) {
+      setTimeout(() => {
+        try {
+          const user = JSON.parse(window.sessionStorage.getItem("user") || "");
+          if (user)
+            setSpeaker({
+              id: user.displayName.replace(/[^a-zA-Z0-9\/\-_\.]/g, "_"),
+              photoUrl: user.photoLink,
+              name: user.displayName,
+              pin: "1234",
+            });
+        } catch (_) {
+          //DO nothing
+        }
+      }, 800); //slight delay to let storage adaptor initialize
+    }
+  }, [storage]);
   if (!speaker) {
     return errors?.length ? (
       <Toast

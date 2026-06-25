@@ -1,7 +1,6 @@
 import type {
   ClipRecord,
   HealthStatus,
-  S3Config,
   StorageAdaptor,
   AudioMetadata,
   GoogleDriveConfig,
@@ -24,45 +23,127 @@ type GoogleCreateMeta = {
   mimeType: string;
   parents?: string[];
 };
+type GoogleAuthParams = {
+  client_id: string;
+  redirect_uri: string;
+  response_type: string;
+  scope: string;
+  include_granted_scopes?: string;
+  //prompt: "consent",
+  login_hint?: string;
+  state: string;
+};
+type GoogleUserInfo = {
+  emailAddress: string;
+};
 export class GoogleDriveClient {
   public token: string;
+  private driveConfig: GoogleDriveConfig;
 
-  constructor(private driveConfig: GoogleDriveConfig) {
-    this.token = window.localStorage.getItem(TOKEN_KEY) || "";
+  constructor(driveConfig: GoogleDriveConfig) {
+    this.driveConfig = driveConfig;
+    this.token = window.sessionStorage.getItem(TOKEN_KEY) || "";
   }
-  public oauthSignIn() {
-    if (this.token.length > 0) return;
-    // Google's OAuth 2.0 endpoint for requesting an access token
-    var oauth2Endpoint = "https://accounts.google.com/o/oauth2/v2/auth";
+  public async oauthSignIn(login_hint?: string | undefined): Promise<string> {
+    return new Promise(async (resolve) => {
+      //console.log("oauthSignIn login");
+      if (this.token.length > 0) {
+        //console.log("token already found");
+        resolve(this.token);
+        return;
+      }
+      // Google's OAuth 2.0 endpoint for requesting an access token
+      const oauth2Endpoint = "https://accounts.google.com/o/oauth2/v2/auth";
 
-    // Create <form> element to submit parameters to OAuth 2.0 endpoint.
-    var form = window.document.createElement("form");
-    form.setAttribute("method", "GET"); // Send as a GET request.
-    form.setAttribute("action", oauth2Endpoint);
+      // Create <form> element to submit parameters to OAuth 2.0 endpoint.
+      const form = window.document.createElement("form");
+      form.id = "loginForm";
+      form.setAttribute("method", "GET"); // Send as a GET request.
+      form.setAttribute("action", oauth2Endpoint);
 
-    // Parameters to pass to OAuth 2.0 endpoint.
-    var params = {
-      client_id: this.driveConfig.clientId,
-      redirect_uri: this.driveConfig.redirectUri,
-      response_type: "token",
-      scope: "https://www.googleapis.com/auth/drive",
-      include_granted_scopes: "true",
-      //prompt: "consent",
-      state: this.driveConfig.folderName,
-    };
+      // Parameters to pass to OAuth 2.0 endpoint.
+      let params: GoogleAuthParams = {
+        client_id: this.driveConfig.clientId,
+        redirect_uri: this.driveConfig.redirectUri,
+        response_type: "token",
+        scope: "https://www.googleapis.com/auth/drive.file",
+        include_granted_scopes: "true",
+        //prompt: "consent",
+        login_hint: login_hint,
+        state: login_hint ? "refresh" : "login",
+      };
 
-    // Add form parameters as hidden input values.
-    for (const p in params) {
-      var input = document.createElement("input");
-      input.setAttribute("type", "hidden");
-      input.setAttribute("name", p);
-      input.setAttribute("value", params[p]);
-      form.appendChild(input);
-    }
+      let popup = window.open(
+        "",
+        params.state,
+        "width=600,height=400,menubar=false,location=false",
+      );
 
-    // Add form to page and submit it to open the OAuth 2.0 endpoint.
-    window.document.body.appendChild(form);
-    form.submit();
+      if (popup) form.target = params.state || "_blank";
+
+      //console.log("setting up for  access token", popup);
+
+      // Add form parameters as hidden input values.
+      for (const p in params) {
+        const key = p as keyof GoogleAuthParams;
+        const val = params[key];
+        if (val !== undefined && val !== null) {
+          const input = document.createElement("input");
+          input.setAttribute("type", "hidden");
+          input.setAttribute("name", p);
+          input.setAttribute("value", String(val));
+          form.appendChild(input);
+        }
+      }
+
+      // Add form to page and submit it to open the OAuth 2.0 endpoint.
+      window.document.body.appendChild(form);
+      form.submit();
+      const checkResponse = async (
+        popup: Window | null,
+        resolve: {
+          (value: string | PromiseLike<string>): void;
+          (arg0: string): void;
+        },
+      ) => {
+        try {
+          if (popup !== null && popup.location.hash.indexOf("state=") > -1) {
+            //console.log("popup", popup.location.hash);
+            const data = popup.location.hash
+              .split("&")
+              .map((row) => row.split("="))
+              .filter((row) => row.includes("access_token"));
+            //console.log("popup tokens", data[0][0]);
+            if (data.length === 1) {
+              this.token = data[0][1];
+
+              //save token
+              window.sessionStorage.setItem(TOKEN_KEY, this.token);
+            }
+
+            popup?.close();
+
+            resolve(this.token);
+            //console.log("oauthSignIn got token");
+            //console.log("oauthSignIn login completed");
+          }
+        } catch (err) {
+          //ignore cross origin error
+          if (!(err.message as string).toLowerCase().includes("cross-origin"))
+            console.error(err.message);
+        }
+        if (popup) {
+          if (!popup.closed)
+            //keep checking the popup for access_token
+            setTimeout(() => checkResponse(popup, resolve), 800);
+        }
+      };
+
+      form.remove();
+      window.document.getElementById("loginForm")?.remove();
+      //console.log("checking response");
+      checkResponse(popup, resolve);
+    });
   }
 
   public getTokens(): string {
@@ -71,12 +152,12 @@ export class GoogleDriveClient {
         .split("&")
         .map((row) => row.split("="))
         .filter((row) => row.includes("access_token"));
-      console.log("tokens", data);
+      //console.log("get url tokens", data[0]);
       if (data.length === 1) {
         this.token = data[0][1];
 
         //save token
-        window.localStorage.setItem(TOKEN_KEY, this.token);
+        window.sessionStorage.setItem(TOKEN_KEY, this.token);
       }
     }
     return this.token;
@@ -94,7 +175,10 @@ export class GoogleDriveClient {
 export class GoogleDriveStorageAdaptor implements StorageAdaptor {
   private rootFolderId!: string;
   private foldersMetaCache: GoogleFolderMeta[] = [];
-  public userInfo!;
+  public userInfo!: GoogleUserInfo;
+  private driveConfig: GoogleDriveConfig;
+  private accessToken: string;
+  private printDebug: boolean = false;
 
   private speakerMetadataPath = (clip: ClipRecord) =>
     `clips-${clip.speakerId}.json`;
@@ -106,19 +190,18 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
    * @param printDebug optional flag to enter verbose mode
    */
   constructor(
-    private driveConfig: GoogleDriveConfig,
-    private accessToken: string,
-    private printDebug: boolean = false,
+    driveConfig: GoogleDriveConfig,
+    accessToken: string,
+    printDebug: boolean = false,
   ) {
+    this.driveConfig = driveConfig;
+    this.accessToken = accessToken;
+    this.printDebug = printDebug;
     this.initializeDriveClient()
       .then(() => {
         this.debugLog("✅ GoogleDriveStorageAdaptor is ready");
-        //set timeout to deal with access token expiration
-        setTimeout(
-          () => window.alert("You have 5mins before your session end"),
-          3240 * 1000, //more like 6mins
-        );
-        setTimeout(() => {
+
+        setInterval(() => {
           console.log("Session expired");
           this.reAuthenticate();
         }, 3590 * 1000);
@@ -130,12 +213,18 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
         }
       });
   }
-  private reAuthenticate() {
-    //re-login
-    window.localStorage.removeItem(TOKEN_KEY);
-    const client = new GoogleDriveClient(this.driveConfig);
-    client.oauthSignIn();
+  private reAuthenticate(): Promise<void> {
+    return new Promise(async (resolve) => {
+      //re-login
+      window.sessionStorage.removeItem(TOKEN_KEY);
+      const client = new GoogleDriveClient(this.driveConfig);
+      await client.oauthSignIn(this.userInfo?.emailAddress);
+      this.debugLog("Re authentication completed");
+      this.accessToken = window.sessionStorage.getItem(TOKEN_KEY) || "";
+      resolve();
+    });
   }
+
   /**
    * verbose debug messages
    * @param message
@@ -210,9 +299,7 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
     return new Promise(async (resolve, reject) => {
       // confirm the root folder id
       try {
-        this.rootFolderId =
-          this.driveConfig.folderId ||
-          (await this.getOrCreateFolder(this.driveConfig.folderName)).id!;
+        this.rootFolderId = this.driveConfig.folderId;
         this.debugLog(
           "initializeFolderStructure root folder id ",
           this.rootFolderId,
@@ -431,6 +518,7 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
           `${GOOGLE_DRIVE_API}/${fileId}?alt=media`,
           this.driveGetRequestHead(),
         );
+
         const data = await response.blob();
         return resolve(data);
       } catch (error) {
@@ -512,7 +600,7 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
             uri.substring(uri.indexOf(",") + 1) +
             close_delim;
 
-          const response = await fetch(
+          await fetch(
             `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart&fields=id`,
             {
               method: "PATCH",
@@ -523,9 +611,6 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
               body: multipartRequestBody,
             },
           );
-          //console.log("update response", response);
-
-          //const id = (await upload.json()).id;
 
           this.debugLog("✅ updateFile ", fileId);
           return resolve(fileId || "");
@@ -655,6 +740,14 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
    */
   async saveRecording(clip: ClipRecord): Promise<void> {
     this.debugLog("saveRecording", clip);
+    //check session and relogin
+    try {
+      const status = await this.healthCheck();
+      if (!status.ok) await this.reAuthenticate();
+    } catch (err) {
+      await this.reAuthenticate();
+    }
+
     return new Promise(async (resolve, reject) => {
       try {
         const { audioData, ...metadata } = clip;
@@ -687,6 +780,13 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
   // Stubs for your interface compliance
   async batchSaveRecordings(clips: ClipRecord[]): Promise<void> {
     this.debugLog("saveRecording", clips);
+    //check session and relogin
+    try {
+      const status = await this.healthCheck();
+      if (!status.ok) await this.reAuthenticate();
+    } catch (err) {
+      await this.reAuthenticate();
+    }
     return new Promise(async (resolve, reject) => {
       try {
         const subFolder = await this.getOrCreateSentenceFolder(
@@ -731,9 +831,12 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
             headers: { Authorization: `Bearer ${this.accessToken}` },
           },
         );
-        this.userInfo = (await response.json())?.user;
-        console.log(this.userInfo);
-        window.localStorage.setItem("user", JSON.stringify(this.userInfo));
+        const user = (await response.json())?.user;
+        if (user?.emailAddress) {
+          this.userInfo = user;
+          console.log(this.userInfo);
+          window.sessionStorage.setItem("user", JSON.stringify(this.userInfo));
+        }
         return resolve({
           ok: response.ok,
           message: response.ok
@@ -756,6 +859,14 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
    * @returns fileId
    */
   private async getOrCreateSentenceFolder(sentenceId: string): Promise<string> {
+    //check session and relogin
+    try {
+      this.debugLog("Check session");
+      const status = await this.healthCheck();
+      if (!status.ok) await this.reAuthenticate();
+    } catch (err) {
+      await this.reAuthenticate();
+    }
     return new Promise(async (resolve, reject) => {
       try {
         this.debugLog("getOrCreateSentenceFolder", sentenceId);

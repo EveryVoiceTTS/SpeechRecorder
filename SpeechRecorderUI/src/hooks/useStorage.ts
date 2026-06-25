@@ -48,17 +48,23 @@ export function useStorage(config: CommunityConfig | null): UseStorageResult {
         break;
 
       case "google_drive":
-        const gDriveConfig: GoogleDriveConfig =
-          config.backendConfig as GoogleDriveConfig;
-        let token: string = gDriveConfig.token || "";
-        if (token === "") {
-          const gClient = new GoogleDriveClient(gDriveConfig);
-          if (window.location.href.includes("token")) {
-            token = gClient.getTokens();
-          } else gClient.oauthSignIn();
-        }
+        async function initGoogleDrive() {
+          const gDriveConfig: GoogleDriveConfig =
+            config?.backendConfig as GoogleDriveConfig;
+          let token: string = "";
+          if (gDriveConfig) {
+            const gClient = new GoogleDriveClient(gDriveConfig);
+            if (!window.location.href.includes("token")) {
+              console.log("login required");
+              token = await gClient.oauthSignIn();
+              console.log("login completed");
+            } else token = gClient.getTokens();
+            console.log("token retrieved", token !== "");
+          }
 
-        setStorage(new GoogleDriveStorageAdaptor(gDriveConfig, token, true));
+          setStorage(new GoogleDriveStorageAdaptor(gDriveConfig, token, true));
+        }
+        initGoogleDrive();
 
         break;
 
