@@ -31,6 +31,10 @@ export interface AuthService {
 
   /** Retrieve a valid access token. */
   getValidAccessToken(): Promise<string>;
+
+  /** Evaluates whether the current browser URL contains OAuth 2.0 response
+   * parameters. */
+  hasCallbackInUrl(): boolean;
 }
 
 /**

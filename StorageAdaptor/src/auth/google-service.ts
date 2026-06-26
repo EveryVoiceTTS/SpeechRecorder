@@ -66,7 +66,7 @@ export class GoogleAuthService implements AuthService {
    * @throws {Error} If the OpenID Connect discovery request or response parsing
    * fails.
    */
-  async init(): Promise<void> {
+  public async init(): Promise<void> {
     // If already initialized, resolve instantly
     if (this.isInitialized && this.currentUser) {
       return;
@@ -116,7 +116,7 @@ export class GoogleAuthService implements AuthService {
    * @throws {Error} If called before the authorization server endpoint metadata
    * is resolved via `init()`.`
    */
-  async login(): Promise<void> {
+  public async login(): Promise<void> {
     const authorizationUrl = new URL(
       this.authorizationServer.authorization_endpoint!,
     );
@@ -155,7 +155,7 @@ export class GoogleAuthService implements AuthService {
    * @throws {Error} If cryptographic validation fails, or state tracking
    * parameters are missing.
    */
-  async handleCallback(): Promise<AuthUser> {
+  public async handleCallback(): Promise<AuthUser> {
     await this.init();
 
     // In implicit mode, params come back in hash segment rather than query strings
@@ -266,7 +266,7 @@ export class GoogleAuthService implements AuthService {
    *
    * @throws {Error} If the user is unauthenticated or an implicit session has expired.
    */
-  async getValidAccessToken(): Promise<string> {
+  public async getValidAccessToken(): Promise<string> {
     if (!this.currentUser) throw new Error("User is not authenticated.");
 
     // token is considered expired if it expires within the next 5 minutes.
@@ -337,7 +337,7 @@ export class GoogleAuthService implements AuthService {
    *
    * @returns A Promise that resolves once the local state cleanup is complete.
    */
-  async logout(): Promise<void> {
+  public async logout(): Promise<void> {
     this.currentUser = null;
     localStorage.removeItem("google_auth_user");
     sessionStorage.removeItem("google_code_verifier");
@@ -348,7 +348,28 @@ export class GoogleAuthService implements AuthService {
    *
    * @returns The active `AuthUser` profile dataset, or `null` if unauthenticated.
    */
-  async getUser(): Promise<AuthUser | null> {
+  public async getUser(): Promise<AuthUser | null> {
     return this.currentUser;
+  }
+
+  /**
+   * Evaluates whether the current browser URL contains OAuth 2.0 response parameters.
+   *
+   * @returns `true` if the URL contains recognizable callback parameters for the configured mode;
+   * otherwise `false`.
+   */
+  public hasCallbackInUrl(): boolean {
+    const urlParams = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.substring(1));
+
+    if (this.mode === "code") {
+      return urlParams.has("code");
+    } else {
+      return (
+        hashParams.has("access_token") ||
+        hashParams.has("id_token") ||
+        urlParams.has("error")
+      );
+    }
   }
 }
