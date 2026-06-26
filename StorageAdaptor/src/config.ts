@@ -72,6 +72,7 @@ const LocalSchema = v.pipe(
   v.object({
     type: v.literal("local"),
   }),
+  camelCaseTransform(),
 );
 
 /** Internal schema for the "memory" backend configuration. */
@@ -79,6 +80,7 @@ const MemorySchema = v.pipe(
   v.object({
     type: v.literal("memory"),
   }),
+  camelCaseTransform(),
 );
 
 /** Schema for the Google Drive backend configuration. */
@@ -88,17 +90,7 @@ const GoogleDriveConfigSchema = v.pipe(
     folder_name: v.pipe(v.string(), v.nonEmpty()),
     credentials_file: v.pipe(v.string(), v.nonEmpty()),
   }),
-
-  // transforms the snake_case fields to camelCase.
-  v.transform((input) => {
-    const { folder_name, credentials_file, ...rest } = input;
-
-    return {
-      ...rest,
-      folderName: folder_name,
-      credentialsFile: credentials_file,
-    };
-  }),
+  camelCaseTransform(),
 );
 
 /** Schema for the S3 backend configuration. */
@@ -113,19 +105,7 @@ const S3ConfigSchema = v.pipe(
     secret_access_key: v.pipe(v.string(), v.nonEmpty()),
     force_path_style: v.optional(v.boolean(), false),
   }),
-
-  // transforms the snake_case fields to camelCase.
-  v.transform((input) => {
-    const { access_key_id, secret_access_key, force_path_style, ...rest } =
-      input;
-
-    return {
-      ...rest,
-      accessKeyId: access_key_id,
-      secretAccessKey: secret_access_key,
-      forcePathStyle: force_path_style,
-    };
-  }),
+  camelCaseTransform(),
 );
 
 /** Schema for Google Services authentication */
@@ -134,12 +114,7 @@ const GoogleAuthServiceSchema = v.pipe(
     type: v.literal("google"),
     client_id: v.pipe(v.string(), v.nonEmpty()),
   }),
-
-  // transforms the snake_case fields to camelCase.
-  v.transform((input) => {
-    const { client_id, ...rest } = input;
-    return { ...rest, clientId: client_id };
-  }),
+  camelCaseTransform(),
 );
 
 /** Schema for Auth0 authentication */
@@ -147,6 +122,7 @@ const Auth0ServiceSchema = v.pipe(
   v.object({
     type: v.literal("auth0"),
   }),
+  camelCaseTransform(),
 );
 
 /** Schema for no authentication services */
@@ -154,6 +130,7 @@ const NoAuthenticationSchema = v.pipe(
   v.object({
     type: v.literal("none"),
   }),
+  v.transform((input) => camelCaseKeys(input) as Camelized<typeof input>),
 );
 
 /** Schema for the community configuration. */
@@ -165,17 +142,7 @@ const CommunityConfigSchema = v.pipe(
         language_code: v.pipe(v.string(), v.nonEmpty()),
         contact_email: v.pipe(v.string(), v.nonEmpty(), v.email()),
       }),
-
-      // transforms the snake_case fields to camelCase.
-      v.transform((input) => {
-        const { language_code, contact_email, ...rest } = input;
-
-        return {
-          ...rest,
-          languageCode: language_code,
-          contactEmail: contact_email,
-        };
-      }),
+      camelCaseTransform(),
     ),
 
     local_backup: v.optional(v.boolean(), false),
@@ -214,14 +181,7 @@ const CommunityConfigSchema = v.pipe(
         ),
         ["max_clip_duration_ms"],
       ),
-
-      // transforms the snake_case fields to camelCase.
-      v.transform((input) => ({
-        targetClipsPerSentence: input.target_clips_per_sentence,
-        minClipDurationMs: input.min_clip_duration_ms,
-        maxClipDurationMs: input.max_clip_duration_ms,
-        samplingRate: input.sampling_rate,
-      })),
+      camelCaseTransform(),
     ),
   }),
 
@@ -236,15 +196,7 @@ const CommunityConfigSchema = v.pipe(
     }, "Google Authentication Services must be used when saving recordings to Google Drive."),
     ["authentication"],
   ),
-
-  // transforms the snake_case fields to camelCase.
-  v.transform((input) => {
-    const { local_backup, ...rest } = input;
-    return {
-      ...rest,
-      localBackup: local_backup,
-    };
-  }),
+  camelCaseTransform(),
 );
 
 /**
@@ -266,3 +218,40 @@ const safeYamlParse: (text: string) => Result<unknown, ConfigError> =
       };
     },
   );
+
+type SnakeToCamel<S extends string> = S extends `${infer T}_${infer U}`
+  ? `${T}${Capitalize<SnakeToCamel<U>>}`
+  : S;
+
+type Camelized<T> = {
+  [K in keyof T as SnakeToCamel<string & K>]: T[K];
+};
+
+function camelCaseKey(key: string): string {
+  return key.replace(/_([a-z])/g, (_, c) => c.toUpperCase());
+}
+
+function camelCaseKeys<T extends Record<string, unknown>>(
+  obj: T,
+): Camelized<T> {
+  const out: any = {};
+  for (const [k, v] of Object.entries(obj)) {
+    out[camelCaseKey(k)] = v;
+  }
+  return out;
+}
+
+/**
+ * Creates a Valibot transform that converts object keys from snake_case to
+ * camelCase.
+ *
+ * Intended to be used in a `v.pipe(...)` after a schema that parses snake_case
+ * input (for example YAML or JSON configuration). The transform returns the
+ * same object with keys converted to camelCase while preserving TypeScript type
+ * inference through the `Camelized<T>` mapped type.
+ *
+ * @returns A Valibot transform that maps snake_case keys to camelCase.
+ */
+function camelCaseTransform<T extends Record<string, unknown>>() {
+  return v.transform((input: T) => camelCaseKeys(input));
+}
