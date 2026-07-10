@@ -3,9 +3,9 @@ import type {
   HealthStatus,
   StorageAdaptor,
   AudioMetadata,
-  GoogleDriveConfig,
 } from "./types";
 import { MAIN_FOLDERS } from "./types";
+import { type GoogleDriveConfig, type GoogleAuthServiceConfig } from "./config";
 
 const GOOGLE_DRIVE_API = "https://www.googleapis.com/drive/v3/files";
 const TOKEN_KEY = "drive";
@@ -38,16 +38,17 @@ type GoogleUserInfo = {
 };
 export class GoogleDriveClient {
   public token: string;
-  private driveConfig: GoogleDriveConfig;
+  private authConfig: GoogleAuthServiceConfig;
 
-  constructor(driveConfig: GoogleDriveConfig) {
-    this.driveConfig = driveConfig;
-    this.token = window.sessionStorage.getItem(TOKEN_KEY) || "";
+  constructor(authConfig: GoogleAuthServiceConfig) {
+    this.authConfig = authConfig;
+    this.token =
+      window.sessionStorage.getItem(TOKEN_KEY) || this.getTokens() || "";
   }
   public async oauthSignIn(login_hint?: string | undefined): Promise<string> {
-    return new Promise(async (resolve) => {
+    return new Promise((resolve) => {
       //console.log("oauthSignIn login");
-      if (this.token.length > 0) {
+      if (this.getTokens().length > 0) {
         //console.log("token already found");
         resolve(this.token);
         return;
@@ -62,9 +63,9 @@ export class GoogleDriveClient {
       form.setAttribute("action", oauth2Endpoint);
 
       // Parameters to pass to OAuth 2.0 endpoint.
-      let params: GoogleAuthParams = {
-        client_id: this.driveConfig.clientId,
-        redirect_uri: this.driveConfig.redirectUri,
+      const params: GoogleAuthParams = {
+        client_id: this.authConfig.clientId,
+        redirect_uri: this.authConfig.redirectUri,
         response_type: "token",
         scope: "https://www.googleapis.com/auth/drive.file",
         include_granted_scopes: "true",
@@ -73,7 +74,7 @@ export class GoogleDriveClient {
         state: login_hint ? "refresh" : "login",
       };
 
-      let popup = window.open(
+      const popup = window.open(
         "",
         params.state,
         "width=600,height=400,menubar=false,location=false",
@@ -129,8 +130,8 @@ export class GoogleDriveClient {
           }
         } catch (err) {
           //ignore cross origin error
-          if (!(err.message as string).toLowerCase().includes("cross-origin"))
-            console.error(err.message);
+          if (!(err as Error).message.toLowerCase().includes("cross-origin"))
+            console.error(err);
         }
         if (popup) {
           if (!popup.closed)
@@ -177,8 +178,10 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
   private foldersMetaCache: GoogleFolderMeta[] = [];
   public userInfo!: GoogleUserInfo;
   private driveConfig: GoogleDriveConfig;
-  private accessToken: string;
+  private accessToken!: string;
   private printDebug: boolean = false;
+  private authConfig: GoogleAuthServiceConfig;
+  public status: string = "initializing";
 
   private speakerMetadataPath = (clip: ClipRecord) =>
     `clips-${clip.speakerId}.json`;
@@ -186,52 +189,79 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
   /**
    * Use the GoogleAuthService to get the refresh token
    * @param driveConfig project configuration
-   * @param accessToken valid access token for the Oauth Credentials
+   * @param authConfig valid  Oauth Credentials
    * @param printDebug optional flag to enter verbose mode
    */
   constructor(
     driveConfig: GoogleDriveConfig,
-    accessToken: string,
+    authConfig: GoogleAuthServiceConfig,
+
     printDebug: boolean = false,
   ) {
     this.driveConfig = driveConfig;
-    this.accessToken = accessToken;
+    this.authConfig = authConfig;
     this.printDebug = printDebug;
-    this.initializeDriveClient()
-      .then(() => {
-        this.debugLog("✅ GoogleDriveStorageAdaptor is ready");
+    this.authenticate()
+      .then(() =>
+        this.initializeDriveClient()
+          .then(() => {
+            this.debugLog("✅ GoogleDriveStorageAdaptor is ready");
 
-        setInterval(() => {
-          console.log("Session expired");
-          this.reAuthenticate();
-        }, 3590 * 1000);
-      })
-      .catch((err) => {
-        console.log(typeof err);
-        if ((err.message as unknown as string).includes("401")) {
-          this.reAuthenticate();
-        }
-      });
+            setInterval(() => {
+              console.log("Session expired");
+              this.reAuthenticate();
+            }, 3590 * 1000);
+            this.status = "ready";
+          })
+          .catch((err) => {
+            console.log(err);
+            if ((err.message as unknown as string).includes("401")) {
+              this.reAuthenticate();
+            }
+          }),
+      )
+      .catch((err) => console.error(err));
+  }
+  private async authenticate(): Promise<void> {
+    this.status = "authenticating";
+    const client = new GoogleDriveClient(this.authConfig);
+    await client.oauthSignIn(this.userInfo?.emailAddress);
+    this.debugLog("authentication completed");
+    this.accessToken = window.sessionStorage.getItem(TOKEN_KEY) || client.token;
+    this.status = "authenticated";
   }
   private reAuthenticate(): Promise<void> {
-    return new Promise(async (resolve) => {
-      //re-login
-      window.sessionStorage.removeItem(TOKEN_KEY);
-      const client = new GoogleDriveClient(this.driveConfig);
-      await client.oauthSignIn(this.userInfo?.emailAddress);
-      this.debugLog("Re authentication completed");
-      this.accessToken = window.sessionStorage.getItem(TOKEN_KEY) || "";
-      resolve();
-    });
+    //re-login
+    window.sessionStorage.removeItem(TOKEN_KEY);
+    const popup = window.open("");
+    if (popup) {
+      popup.close();
+      return this.authenticate();
+    }
+
+    //TODO: save state before re-load
+    //no popup support
+    setTimeout(
+      () =>
+        (window.location.href = window.location.href.substring(
+          0,
+          window.location.href.indexOf("#"),
+        )),
+      800,
+    );
   }
 
+  private async validateSessionStatus(): Promise<void> {
+    const status = await this.healthCheck();
+    if (!status.ok) await this.reAuthenticate();
+  }
   /**
    * verbose debug messages
    * @param message
    * @param param
    * @param params
    */
-  private debugLog(message: string, param: any = "", ...params: any[]) {
+  private debugLog(message: string, param: unknown = "", ...params: unknown[]) {
     if (this.printDebug) console.log(`[DEBUG]${message}`, param, ...params);
   }
   private driveGetRequestHead(): RequestInit {
@@ -242,37 +272,23 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
   }
 
   private async driveFilesList(query: string): Promise<GoogleFolderMeta[]> {
-    return new Promise(async (resolve, reject) => {
-      try {
-        const listResponse = await fetch(
-          `${GOOGLE_DRIVE_API}?q=${encodeURIComponent(query + " and trashed = false")}`,
-          this.driveGetRequestHead(),
-        );
-        const listData = await listResponse.json();
-
-        return resolve((listData.files as GoogleFolderMeta[]) || []);
-      } catch (error) {
-        reject(error);
-      }
-    });
+    const listResponse = await fetch(
+      `${GOOGLE_DRIVE_API}?q=${encodeURIComponent(query + " and trashed = false")}`,
+      this.driveGetRequestHead(),
+    );
+    const list = await listResponse.json();
+    return list.files;
   }
 
   private async driveFileCreate(
     body: GoogleCreateMeta,
   ): Promise<GoogleFolderMeta> {
-    return new Promise(async (resolve, reject) => {
-      try {
-        const createResponse = await fetch(`${GOOGLE_DRIVE_API}`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${this.accessToken}` },
-          body: JSON.stringify(body),
-        });
-        const createData = await createResponse.json();
-        resolve(createData);
-      } catch (error) {
-        reject(error);
-      }
+    const createResponse = await fetch(`${GOOGLE_DRIVE_API}`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${this.accessToken}` },
+      body: JSON.stringify(body),
     });
+    return createResponse.json();
   }
   /**
    * Checks the connection to the Drive
@@ -280,15 +296,14 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
    * @returns instance of this class
    */
   public async initializeDriveClient(): Promise<GoogleDriveStorageAdaptor> {
-    return new Promise(async (resolve, reject) => {
-      this.debugLog("init GoogleDriveStorageAdaptor", this.driveConfig);
-      const status = await this.healthCheck();
-      this.debugLog("init GoogleDriveStorageAdaptor", status);
-      if (!status.ok) return reject(new Error(status.message));
-      await this.initializeFolderStructure();
-      console.info("✅ GoogleDriveStorageAdaptor is ready");
-      return resolve(this);
-    });
+    this.debugLog("init GoogleDriveStorageAdaptor", this.driveConfig);
+    const status = await this.healthCheck();
+    this.debugLog("init GoogleDriveStorageAdaptor", status);
+    if (!status.ok) throw new Error(status.message);
+    await this.initializeFolderStructure();
+    console.info("✅ GoogleDriveStorageAdaptor is ready");
+
+    return this;
   }
 
   /**
@@ -296,67 +311,56 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
    * Because of `drive.file`, the app MUST create these folders to see them.
    */
   private async initializeFolderStructure(): Promise<void> {
-    return new Promise(async (resolve, reject) => {
-      // confirm the root folder id
-      try {
-        this.rootFolderId = this.driveConfig.folderId;
-        this.debugLog(
-          "initializeFolderStructure root folder id ",
-          this.rootFolderId,
-        );
-        console.info("  ✅ Connected to Folder");
-      } catch (err) {
-        console.error(err);
-        return reject(
-          new Error(
-            `--The account does not have access to the folder '${this.driveConfig.folderName}' specified in the config--`,
-          ),
-        );
-      }
-      if (!(await this.canEditFile(this.rootFolderId))) {
-        return reject(
-          new Error(
-            `Editor/Owner permission to the folder '${this.driveConfig.folderName}' required`,
-          ),
-        );
-      }
-      console.info("   ✅ Can write to shared folder");
-      //load folders
-      this.debugLog("initializeFolderStructure get current folder list");
-      const list = await this.driveFilesList(
-        `mimeType = 'application/vnd.google-apps.folder' and '${this.rootFolderId}' in parents`,
+    // confirm the root folder id
+    this.rootFolderId = this.driveConfig.rootFolderId;
+    if (this.rootFolderId == null) {
+      throw new Error(
+        `--The account does not have access to the folder  specified in the config--`,
       );
-      this.debugLog("initializeFolderStructure folder found", list);
+    }
+    this.debugLog(
+      "initializeFolderStructure root folder id ",
+      this.rootFolderId,
+    );
+    console.info("  ✅ Connected to Folder");
 
-      if (list)
-        for (const folder of list)
-          if (folder.name && folder.id)
-            this.foldersMetaCache.push({
-              name: folder.name,
-              parents: [this.rootFolderId],
-              id: folder.id,
-            });
-      this.debugLog("cache folder list", this.foldersMetaCache);
-      console.info("  ✅ Cached shared folder subfolder list");
+    if (!(await this.canEditFile(this.rootFolderId))) {
+      throw new Error(`Editor/Owner permission to the folder  required`);
+    }
+    console.info("   ✅ Can write to shared folder");
 
-      // 2. Create nested subdirectories
-      for (const folderName of Object.values(MAIN_FOLDERS)) {
-        this.debugLog("initializeFolderStructure create or find ", folderName);
-        const folder = await this.getOrCreateFolder(
-          folderName,
-          this.rootFolderId,
+    //load folders
+    this.debugLog("initializeFolderStructure get current folder list");
+    const list = await this.driveFilesList(
+      `mimeType = 'application/vnd.google-apps.folder' and '${this.rootFolderId}' in parents`,
+    );
+    this.debugLog("initializeFolderStructure folder found", list);
+
+    if (list)
+      for (const folder of list)
+        if (folder.name && folder.id)
+          this.foldersMetaCache.push({
+            name: folder.name,
+            parents: [this.rootFolderId],
+            id: folder.id,
+          });
+    this.debugLog("cache folder list", this.foldersMetaCache);
+    console.info("  ✅ Cached shared folder subfolder list");
+
+    // 2. Create nested subdirectories
+    for (const folderName of Object.values(MAIN_FOLDERS)) {
+      this.debugLog("initializeFolderStructure create or find ", folderName);
+      const folder = await this.getOrCreateFolder(
+        folderName,
+        this.rootFolderId,
+      );
+      if (!(await this.canEditFile(folder.id))) {
+        throw new Error(
+          `Editor permission to the folder ${folder.name}' required`,
         );
-        if (!(await this.canEditFile(folder.id))) {
-          return reject(
-            new Error(
-              `Editor permission to the folder '${this.driveConfig.folderName}\\${folder.name}' required`,
-            ),
-          );
-        }
-        console.info("  ✅ Created or found ", folderName);
       }
-      return resolve();
-    });
+      console.info("  ✅ Created or found ", folderName);
+    }
   }
   /**
    * get user permissions for the file/folder
@@ -364,20 +368,12 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
    * @returns   list of roles
    */
   private async getPermissions(fileId: string): Promise<GooglePermission[]> {
-    return new Promise(async (resolve, reject) => {
-      try {
-        const permissionResponse = await fetch(
-          `${GOOGLE_DRIVE_API}/${fileId}/permissions`,
-          this.driveGetRequestHead(),
-        );
-        const permissionData = await permissionResponse.json();
-        this.debugLog("list of permissions for the drive", permissionData);
-        return resolve(permissionData.permissions);
-      } catch (err) {
-        this.debugLog("getPermissions", err);
-        return reject(new Error(err as string));
-      }
-    });
+    const permissionResponse = await fetch(
+      `${GOOGLE_DRIVE_API}/${fileId}/permissions`,
+      this.driveGetRequestHead(),
+    );
+    const permissions = await permissionResponse.json();
+    return permissions?.permissions;
   }
   /**
    * Looks for owner or editor role for the file
@@ -386,24 +382,16 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
    */
   private async canEditFile(fileId: string): Promise<boolean> {
     this.debugLog("checking permissions for the file", fileId);
-    return new Promise(async (resolve, reject) => {
-      //check permission
-      try {
-        const findWriterPermission =
-          (await this.getPermissions(fileId))?.filter(
-            (permission) =>
-              permission &&
-              permission.role &&
-              ["writer", "owner"].includes(permission.role),
-          ) || [];
 
-        return resolve(findWriterPermission.length > 0);
-      } catch (error) {
-        return reject(new Error(error as string));
-      }
+    const findWriterPermission =
+      (await this.getPermissions(fileId))?.filter(
+        (permission) =>
+          permission &&
+          permission.role &&
+          ["writer", "owner"].includes(permission.role),
+      ) || [];
 
-      return resolve(false);
-    });
+    return findWriterPermission.length > 0;
   }
 
   /**
@@ -417,59 +405,53 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
     parentId?: string,
   ): Promise<GoogleFolderMeta> {
     this.debugLog("getOrCreateFolder", name, parentId);
-    return new Promise(async (resolve, reject) => {
-      //check for if folder exists in local cache
-      const cache = this.foldersMetaCache.filter(
-        (folder) =>
-          folder.name === name &&
-          parentId &&
-          folder.parents?.includes(parentId),
-      );
-      if (cache.length === 1) {
-        this.debugLog(name + " found in cache");
-        return resolve(cache[0]);
-      }
-      //check for if folder already exists in drive
-      let query =
-        `name = '${name}' and mimeType = 'application/vnd.google-apps.folder'` +
-        (parentId ? ` and '${parentId}' in parents` : "");
-      this.debugLog("init GoogleDriveStorageAdaptor.getOrCreateFolder", query);
-      const find = await this.driveFilesList(query);
-      this.debugLog(
-        "init GoogleDriveStorageAdaptor.getOrCreateFolder query response",
-        find,
-      );
-      if (find.length === 1 && find[0].id) {
-        return resolve({
-          name: name,
-          parents: find[0].parents,
-          id: find[0].id,
-        });
-      }
-      try {
-        //create folder
-        const response = await this.driveFileCreate({
-          name: name,
-          mimeType: "application/vnd.google-apps.folder",
-          parents: parentId ? [parentId] : undefined,
-        });
-        if (response.id) {
-          const parents = parentId ? { parents: [parentId] } : {};
-          //add to the cache
-          this.foldersMetaCache.push({
-            name: name,
-            id: response.id,
-            ...parents,
-          });
 
-          return resolve({ name: name, id: response.id, ...parents });
-        }
-      } catch (error) {
-        return reject(Error(("Cannot create folder\n" + error) as string));
-      }
+    //check for if folder exists in local cache
+    const cache = this.foldersMetaCache.filter(
+      (folder) =>
+        folder.name === name && parentId && folder.parents?.includes(parentId),
+    );
+    if (cache.length === 1) {
+      this.debugLog(name + " found in cache");
+      return cache[0];
+    }
+    //check for if folder already exists in drive
+    const query =
+      `name = '${name}' and mimeType = 'application/vnd.google-apps.folder'` +
+      (parentId ? ` and '${parentId}' in parents` : "");
+    this.debugLog("init GoogleDriveStorageAdaptor.getOrCreateFolder", query);
+    const find = await this.driveFilesList(query);
+    this.debugLog(
+      "init GoogleDriveStorageAdaptor.getOrCreateFolder query response",
+      find,
+    );
+    if (find.length === 1 && find[0].id) {
+      return {
+        name: name,
+        parents: find[0].parents,
+        id: find[0].id,
+      };
+    }
 
-      return reject(Error("Failed to create folder"));
+    //create folder
+    const response = await this.driveFileCreate({
+      name: name,
+      mimeType: "application/vnd.google-apps.folder",
+      parents: parentId ? [parentId] : undefined,
     });
+    if (response.id) {
+      const parents = parentId ? { parents: [parentId] } : {};
+      //add to the cache
+      this.foldersMetaCache.push({
+        name: name,
+        id: response.id,
+        ...parents,
+      });
+
+      return { name: name, id: response.id, ...parents };
+    }
+
+    throw new Error("Failed to create folder");
   }
 
   /**
@@ -483,26 +465,15 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
     name: string,
     parentId: string,
   ): Promise<GoogleFolderMeta | null> {
-    return new Promise(async (resolve, reject) => {
-      try {
-        const file = await this.driveFilesList(
-          `name = '${name}' and '${parentId}' in parents and trashed = false`,
-        );
-
-        if (file?.length && file[0].id) {
-          const response = await fetch(
-            `${GOOGLE_DRIVE_API}/${file[0].id}`,
-            this.driveGetRequestHead(),
-          );
-          const data = await response.json();
-          return resolve(data);
-        }
-        this.debugLog(`getFile: ${name} not found`);
-        return resolve(null);
-      } catch (error) {
-        return reject(new Error(error as string));
-      }
-    });
+    const file = await this.driveFilesList(
+      `name = '${name}' and '${parentId}' in parents and trashed = false`,
+    );
+    if (!file?.length || !file[0].id) return null;
+    const response = await fetch(
+      `${GOOGLE_DRIVE_API}/${file[0].id}`,
+      this.driveGetRequestHead(),
+    );
+    return response.json();
   }
   /**
    * retrieves a file from the drive
@@ -512,19 +483,12 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
    * @returns the file Promise<GoogleFolderMeta | null>
    */
   private async driveGetFileData(fileId: string): Promise<Blob | null> {
-    return new Promise(async (resolve, reject) => {
-      try {
-        const response = await fetch(
-          `${GOOGLE_DRIVE_API}/${fileId}?alt=media`,
-          this.driveGetRequestHead(),
-        );
+    const response = await fetch(
+      `${GOOGLE_DRIVE_API}/${fileId}?alt=media`,
+      this.driveGetRequestHead(),
+    );
 
-        const data = await response.blob();
-        return resolve(data);
-      } catch (error) {
-        return reject(new Error(error as string));
-      }
-    });
+    return response.blob();
   }
   /**
    * writes a file to the drive
@@ -536,29 +500,22 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
    */
   private async writeFile(
     name: string,
-    mimeType: string,
     file: Blob,
     parents: string[],
   ): Promise<string> {
-    this.debugLog("writeFile", name, mimeType, parents.join(", "));
-    return new Promise(async (resolve, reject) => {
-      try {
-        const metadata = {
-          name,
-          mimeType,
-          parents,
-        };
-        const fileRecord = await this.driveFileCreate(metadata);
+    this.debugLog("writeFile", name, file.type, parents.join(", "));
 
-        const fileId = fileRecord.id;
-        await this.updateFile(fileId, mimeType, file);
-        this.debugLog("✅ writeFile ", name, fileRecord);
-        return resolve(fileId || "");
-      } catch (err) {
-        console.log("write error", err);
-        return reject(new Error(err as string));
-      }
-    });
+    const metadata = {
+      name,
+      mimeType: file.type,
+      parents,
+    };
+    const fileRecord = await this.driveFileCreate(metadata);
+
+    const fileId = fileRecord.id;
+    await this.updateFile(fileId, file);
+    this.debugLog("✅ writeFile ", name, fileRecord);
+    return fileId || "";
   }
 
   /**
@@ -569,13 +526,9 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
    * @param parents list of the unique Google Drive folder identifier
    * @returns The unique Google Drive file identifier
    */
-  private async updateFile(
-    fileId: string,
-    contentType: string,
-    file: Blob,
-  ): Promise<string> {
-    this.debugLog("updateFile", fileId, contentType);
-    return new Promise(async (resolve, reject) => {
+  private async updateFile(fileId: string, file: Blob): Promise<string> {
+    this.debugLog("updateFile", fileId, file.type);
+    return new Promise((resolve, reject) => {
       try {
         const metadata = {
           fileId,
@@ -593,7 +546,7 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
             JSON.stringify(metadata) +
             delimiter +
             "Content-Type: " +
-            contentType +
+            file.type +
             "\r\n" +
             "Content-Transfer-Encoding: base64\r\n" +
             "\r\n" +
@@ -613,12 +566,12 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
           );
 
           this.debugLog("✅ updateFile ", fileId);
-          return resolve(fileId || "");
+          return resolve(fileId);
         };
         reader.readAsDataURL(file);
       } catch (err) {
         console.log("update error", err);
-        return reject(new Error(err as string));
+        return reject(err);
       }
     });
   }
@@ -628,17 +581,10 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
    * @returns the content of the file a string
    */
   public async readTextFile(fileId: string): Promise<string> {
-    return new Promise<string>(async (resolve, reject) => {
-      try {
-        // 1. Request the file content using alt: 'media'
+    // 1. Request the file content using alt: 'media'
 
-        const response = await this.driveGetFileData(fileId);
-        const data = response?.text();
-        return resolve(data || "");
-      } catch (error: any) {
-        reject(new Error(`Google Drive read failure: ${error.message}`));
-      }
-    });
+    const response = await this.driveGetFileData(fileId);
+    return response?.text() || "";
   }
   /**
    * Downloads and parses a JSON file from Google Drive by its unique File ID.
@@ -646,24 +592,8 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
    * @returns the content of the file as JSON
    */
   public async readJsonFile<T>(fileId: string): Promise<T> {
-    try {
-      // 2. Consume the stream and assemble the string chunks
-      return new Promise<T>(async (resolve, reject) => {
-        try {
-          // 3. Parse and return the completed string as the typed object
-          const parsedData = JSON.parse(await this.readTextFile(fileId)) as T;
-          return resolve(parsedData);
-        } catch (parseError) {
-          return reject(
-            new Error(
-              `File downloaded, but failed to parse as valid JSON: ${(parseError as Error).message}`,
-            ),
-          );
-        }
-      });
-    } catch (error: any) {
-      throw new Error(`Google Drive read failure: ${error.message}`);
-    }
+    const text = await this.readTextFile(fileId);
+    return JSON.parse(text) as T;
   }
 
   /**
@@ -673,29 +603,21 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
    */
 
   async getSpeakerMetaData(path: string): Promise<[AudioMetadata[], string]> {
-    return new Promise(async (resolve, reject) => {
-      try {
-        const metaFolderInfo = this.getOrCreateFolder(
-          MAIN_FOLDERS.METADATA_FOLDER,
-          this.rootFolderId,
-        );
+    try {
+      const metaFolderInfo = await this.getOrCreateFolder(
+        MAIN_FOLDERS.METADATA_FOLDER,
+        this.rootFolderId,
+      );
 
-        const file = await this.driveGetFileMeta(
-          path,
-          (await metaFolderInfo).id,
-        );
-        console.log("got file", await file);
-        if (file && file.id)
-          return resolve([
-            await this.readJsonFile<AudioMetadata[]>(file.id),
-            file.id,
-          ]);
-      } catch (err) {
-        this.debugLog("ERROR getSpeakerMetaData " + path + "\n\n" + err);
-        return reject(new Error("Getting speaker data:\n" + err));
-      }
-      return resolve([[], ""]);
-    });
+      const file = await this.driveGetFileMeta(path, metaFolderInfo.id);
+      console.log("got file", file);
+      if (file && file.id)
+        return [await this.readJsonFile<AudioMetadata[]>(file.id), file.id];
+    } catch (err) {
+      this.debugLog("ERROR getSpeakerMetaData " + path + "\n\n" + err);
+      throw err;
+    }
+    return [[], ""];
   }
   private async saveSpeakerMetaData(
     path: string,
@@ -716,7 +638,6 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
       );
       return this.writeFile(
         path,
-        mimeType,
         new Blob([JSON.stringify(speakerRecord)], {
           type: mimeType,
         }),
@@ -725,7 +646,6 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
     }
     return this.updateFile(
       metaFileID,
-      mimeType,
       new Blob([JSON.stringify(speakerRecord)], {
         type: mimeType,
       }),
@@ -740,80 +660,49 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
    */
   async saveRecording(clip: ClipRecord): Promise<void> {
     this.debugLog("saveRecording", clip);
-    //check session and relogin
-    try {
-      const status = await this.healthCheck();
-      if (!status.ok) await this.reAuthenticate();
-    } catch (err) {
-      await this.reAuthenticate();
-    }
+    //check session
+    await this.validateSessionStatus();
 
-    return new Promise(async (resolve, reject) => {
-      try {
-        const { audioData, ...metadata } = clip;
+    const { audioData, ...metadata } = clip;
 
-        const targetFolderId = await this.getOrCreateSentenceFolder(
-          metadata.sentenceId,
-        );
-
-        try {
-          const fileIDstr = await Promise.allSettled([
-            this.writeFile(`${metadata.clipId}.wav`, "audio/wav", audioData, [
-              targetFolderId,
-            ]),
-            this.saveSpeakerMetaData(this.speakerMetadataPath(clip), [
-              metadata,
-            ]),
-          ]);
-          console.log("saved ", fileIDstr);
-        } catch (error) {
-          throw Error(error as string);
-        }
-        this.debugLog("✅ saveRecording ", metadata);
-        return resolve();
-      } catch (error) {
-        return reject(new Error(error as string));
-      }
-    });
+    const targetFolderId = await this.getOrCreateSentenceFolder(
+      metadata.sentenceId,
+    );
+    this.writeFile(`${metadata.clipId}.wav`, audioData, [targetFolderId]).then(
+      () => {
+        this.saveSpeakerMetaData(this.speakerMetadataPath(clip), [
+          metadata,
+        ]).then(() => {
+          this.debugLog("✅ saveRecording ", metadata);
+        });
+      },
+    );
   }
 
   // Stubs for your interface compliance
   async batchSaveRecordings(clips: ClipRecord[]): Promise<void> {
     this.debugLog("saveRecording", clips);
-    //check session and relogin
-    try {
-      const status = await this.healthCheck();
-      if (!status.ok) await this.reAuthenticate();
-    } catch (err) {
-      await this.reAuthenticate();
-    }
-    return new Promise(async (resolve, reject) => {
-      try {
-        const subFolder = await this.getOrCreateSentenceFolder(
-          clips[0].speakerId,
-        );
-        //save all the audio
-        const saveAudios = clips.map(async (clip) => {
-          return this.writeFile(
-            `${clip.clipId}.wav`,
-            "audio/wav",
-            clip.audioData,
-            [subFolder],
-          );
-        });
-        const metadata = clips.map<AudioMetadata>(
-          ({ audioData, ...metadata }) => metadata,
-        );
-        const metaFilename = this.speakerMetadataPath(clips[0]);
+    //check session
 
-        await Promise.allSettled([
-          ...saveAudios,
-          this.saveSpeakerMetaData(metaFilename, metadata),
-        ]);
-        resolve();
-      } catch (error) {
-        reject(error);
-      }
+    await this.validateSessionStatus();
+
+    const subFolder = await this.getOrCreateSentenceFolder(clips[0].speakerId);
+    //save all the audio
+    const saveAudios = clips.map(async (clip) => {
+      return this.writeFile(`${clip.clipId}.wav`, clip.audioData, [subFolder]);
+    });
+
+    Promise.allSettled(saveAudios).then(() => {
+      const metadata = clips.map<AudioMetadata>(
+        ({ audioData, ...metadata }) => {
+          void audioData;
+          return metadata;
+        },
+      );
+      const metaFilename = this.speakerMetadataPath(clips[0]);
+      this.saveSpeakerMetaData(metaFilename, metadata).then(() => {
+        this.debugLog("✅ batchSaveRecordings ", metadata);
+      });
     });
   }
   /**
@@ -821,35 +710,33 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
    * @returns the Health Status {ok:boolean, message:string}
    */
   async healthCheck(): Promise<HealthStatus> {
-    return new Promise(async (resolve, reject) => {
-      try {
-        // Small metadata check to evaluate API connection viability
-        const response = await fetch(
-          "https://www.googleapis.com/drive/v3/about?fields=user",
-          {
-            method: "GET",
-            headers: { Authorization: `Bearer ${this.accessToken}` },
-          },
-        );
-        const user = (await response.json())?.user;
-        if (user?.emailAddress) {
-          this.userInfo = user;
-          console.log(this.userInfo);
-          window.sessionStorage.setItem("user", JSON.stringify(this.userInfo));
-        }
-        return resolve({
-          ok: response.ok,
-          message: response.ok
-            ? "✅ Connected to Google Drive"
-            : `❌ Google API returned status ${response.status}`,
-        });
-      } catch (e) {
-        return reject({
-          ok: false,
-          message: "  ❌ not connected to Google Drive \n" + e,
-        });
+    try {
+      // Small metadata check to evaluate API connection viability
+      const response = await fetch(
+        "https://www.googleapis.com/drive/v3/about?fields=user",
+        {
+          method: "GET",
+          headers: { Authorization: `Bearer ${this.accessToken}` },
+        },
+      );
+      const user = (await response.json())?.user;
+      if (user?.emailAddress) {
+        this.userInfo = user;
+        //console.log(this.userInfo);
+        window.sessionStorage.setItem("user", JSON.stringify(this.userInfo));
       }
-    });
+      return {
+        ok: response.ok,
+        message: response.ok
+          ? "✅ Connected to Google Drive"
+          : `❌ Google API returned status ${response.status}`,
+      };
+    } catch (e) {
+      return {
+        ok: false,
+        message: "  ❌ not connected to Google Drive \n" + e,
+      };
+    }
   }
 
   /**
@@ -859,31 +746,16 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
    * @returns fileId
    */
   private async getOrCreateSentenceFolder(sentenceId: string): Promise<string> {
-    //check session and relogin
-    try {
-      this.debugLog("Check session");
-      const status = await this.healthCheck();
-      if (!status.ok) await this.reAuthenticate();
-    } catch (err) {
-      await this.reAuthenticate();
-    }
-    return new Promise(async (resolve, reject) => {
-      try {
-        this.debugLog("getOrCreateSentenceFolder", sentenceId);
-        const recordingFolder = await this.getOrCreateFolder(
-          MAIN_FOLDERS.RECORDINGS_FOLDER,
-          this.rootFolderId,
-        );
+    this.debugLog("Check session");
+    await this.validateSessionStatus();
 
-        const folder = await this.getOrCreateFolder(
-          sentenceId,
-          recordingFolder.id,
-        );
-        return resolve(folder.id);
-      } catch (err) {
-        this.debugLog("error creating recording sentence folder", err);
-        return reject(new Error(err as string));
-      }
-    });
+    this.debugLog("getOrCreateSentenceFolder", sentenceId);
+    const recordingFolder = await this.getOrCreateFolder(
+      MAIN_FOLDERS.RECORDINGS_FOLDER,
+      this.rootFolderId,
+    );
+
+    const folder = await this.getOrCreateFolder(sentenceId, recordingFolder.id);
+    return folder.id;
   }
 }

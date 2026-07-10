@@ -145,7 +145,7 @@ export default function App() {
     loadCounts();
   };
   useEffect(() => {
-    if (storage) {
+    if (storage && !isLoading) {
       setTimeout(() => {
         try {
           const user = JSON.parse(window.sessionStorage.getItem("user") || "");
@@ -161,7 +161,7 @@ export default function App() {
         }
       }, 800); //slight delay to let storage adaptor initialize
     }
-  }, [storage]);
+  }, [storage, isLoading]);
   if (!speaker) {
     return errors?.length ? (
       <Toast

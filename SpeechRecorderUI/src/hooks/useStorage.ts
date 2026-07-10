@@ -5,10 +5,10 @@ import {
   MemoryStorageAdaptor,
   TeeStorageAdaptor,
   GoogleDriveStorageAdaptor,
-  GoogleDriveClient,
   type CommunityConfig,
   type StorageAdaptor,
   type GoogleDriveConfig,
+  type GoogleAuthServiceConfig,
 } from "@speech-recorder/storage-adaptor";
 import { useEffect, useState } from "react";
 
@@ -32,7 +32,7 @@ export function useStorage(config: CommunityConfig | null): UseStorageResult {
     }
     const backendType = config.backend.type;
     switch (backendType) {
-      case "s3":
+      case "s3": {
         const s3Client = newS3Client(config.backend);
         const s3Storage = new S3StorageAdaptor(
           s3Client,
@@ -46,27 +46,56 @@ export function useStorage(config: CommunityConfig | null): UseStorageResult {
             : s3Storage,
         );
         break;
-
-      case "google_drive":
-        async function initGoogleDrive() {
+      }
+      case "google_drive": {
+        const initGoogleDrive = async () => {
           const gDriveConfig: GoogleDriveConfig =
-            config?.backendConfig as GoogleDriveConfig;
-          let token: string = "";
-          if (gDriveConfig) {
-            const gClient = new GoogleDriveClient(gDriveConfig);
-            if (!window.location.href.includes("token")) {
-              console.log("login required");
-              token = await gClient.oauthSignIn();
-              console.log("login completed");
-            } else token = gClient.getTokens();
-            console.log("token retrieved", token !== "");
-          }
+            config?.backend as GoogleDriveConfig;
+          const gAuthConfig: GoogleAuthServiceConfig =
+            config?.authentication as GoogleAuthServiceConfig;
 
-          setStorage(new GoogleDriveStorageAdaptor(gDriveConfig, token, true));
-        }
+          if (gDriveConfig && gAuthConfig) {
+            const googleStorage = new GoogleDriveStorageAdaptor(
+              gDriveConfig,
+              gAuthConfig,
+              //window.location.hostname.includes("localhost"),
+            );
+            //wait for authentication to be completed
+            const checkStatus = (resolve: () => void) => {
+              if (googleStorage.status === "ready") {
+                resolve();
+                return;
+              }
+              setTimeout(() => checkStatus(resolve), 800);
+            };
+            const waitForReady = (): Promise<void> =>
+              new Promise((resolve) => checkStatus(resolve));
+            await waitForReady();
+            setStorage(
+              config?.localBackup
+                ? new TeeStorageAdaptor(
+                    new LocalStorageAdaptor(),
+                    googleStorage,
+                  )
+                : googleStorage,
+            );
+          } else {
+            console.error(
+              gDriveConfig == undefined
+                ? "Missing Drive Config"
+                : "Drive Config: ok",
+            );
+            console.error(
+              gAuthConfig == undefined
+                ? "Missing Auth Config"
+                : "Auth Config: ok",
+            );
+          }
+        };
         initGoogleDrive();
 
         break;
+      }
 
       case "local":
         setStorage(new LocalStorageAdaptor());
