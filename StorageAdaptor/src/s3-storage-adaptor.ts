@@ -65,11 +65,10 @@ export class S3StorageAdaptor implements StorageAdaptor {
   async saveRecording(clip: ClipRecord) {
     const metadata = toAudioMetadata(clip);
 
-    // todo(swl) handle potential individual errors
-    await Promise.allSettled([
-      this.write(this.wavPath(clip), clip.audioData),
+    await this.write(this.wavPath(clip), clip.audioData).then(() =>
+      // only save the metadata if the audio was successfully saved.
       this.appendMetadata([metadata], this.metadataPath(clip)),
-    ]);
+    );
   }
 
   /**
@@ -77,19 +76,15 @@ export class S3StorageAdaptor implements StorageAdaptor {
    */
   async batchSaveRecordings(clips: ClipRecord[]) {
     // todo(swl) - is it possible to have multiple speaker ids in a single batch
-
     const uploadClips = clips.map((clip) =>
       this.write(this.wavPath(clip), clip.audioData),
     );
 
     const metadata = clips.map((c) => toAudioMetadata(c));
-    const appendMetadata = this.appendMetadata(
-      metadata,
-      this.metadataPath(clips[0]),
+    await Promise.all(uploadClips).then(() =>
+      // only save the metadata if the audio was successfully saved.
+      this.appendMetadata(metadata, this.metadataPath(clips[0])),
     );
-
-    // todo(swl) handle potential individual errors
-    await Promise.allSettled([...uploadClips, appendMetadata]);
   }
 
   /**
