@@ -31,7 +31,7 @@ A community member who records sentences. May have limited technical capabilitie
 A community member who reviews sentences and annotates recorded sentences. May have limited technical capabilities. Needs a simple, low-friction interface that works on a standard laptop or desktop browser. May review in short sessions of 10–30 minutes, or longer sessions of multiple hours. Might review in settings with intermittent network issues.
 
 ### Coordinator
-A community language coordinator or researcher who manages the recording project. Uploads sentence lists, monitors coverage, reviews and validates clips, and configures the instance. Has moderate technical literacy.
+A community language coordinator or researcher who manages the recording project. Uploads sentence lists, monitors coverage, reviews and validates clips, and configures the instance. The coordinator should have the ability to add/remove users. Has moderate technical literacy.
 
 ### Instance Operator
 A technically capable person (often the same as the coordinator in smaller communities) who deploys and maintains the app. Configures the storage backend and community settings via `community-config.yaml`.

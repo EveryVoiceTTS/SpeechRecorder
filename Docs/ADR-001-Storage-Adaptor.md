@@ -61,10 +61,10 @@ interface StorageAdaptor {
 
 ```typescript
 interface SentenceFilter {
-  languageId: string;
-  datasetId: string;
-  randomized: boolean;
-  // AP: Delaney, can you think of other filters for sentences that we'll need?
+  languageId: string; // In the UI, this should be selectable in the top-right by the Speaker
+  datasetId: string; // In the UI, this should be selectable in the middle of the screen by the Speaker
+  randomized: boolean; // In the UI, this should be selectable, but only in the settings (somewhat hidden)
+  pattern: string; // In the UI, if we need to filter for a particular pattern, this should be in the settings (somewhat hidden) 
 }
 
 interface ClipRecord {
