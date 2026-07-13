@@ -28,6 +28,8 @@ export interface ClipRecord {
   notes?: string;
 }
 
+export type AudioMetadata = Omit<ClipRecord, "audioData">;
+
 export type ExportFormat = "everyvoice" | "json";
 
 export interface ExportOptions {
@@ -72,4 +74,17 @@ export interface StorageAdaptor {
 
   // Return the active configuration (read-only, for display purposes)
   getConfig?(): CommunityConfig;
+}
+
+/**
+ * Creates an {@link AudioMetadata} object from a full {@link ClipRecord}
+ * by omitting the binary `audioData` payload.
+ *
+ * @param clip - The complete clip record including audio data.
+ * @returns The clip metadata without the `audioData` field.
+ */
+export function toAudioMetadata(clip: ClipRecord): AudioMetadata {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { audioData, ...metadata } = clip;
+  return metadata;
 }

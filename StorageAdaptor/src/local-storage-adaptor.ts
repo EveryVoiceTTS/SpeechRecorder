@@ -1,6 +1,10 @@
-import type { ClipRecord, HealthStatus, StorageAdaptor } from "./types";
-
-type AudioMetadata = Omit<ClipRecord, "audioData">;
+import {
+  type ClipRecord,
+  type HealthStatus,
+  type StorageAdaptor,
+  type AudioMetadata,
+  toAudioMetadata,
+} from "./types";
 
 export interface FileStat {
   size: number;
@@ -35,13 +39,13 @@ export class LocalStorageAdaptor implements StorageAdaptor {
 
     const metadataPath = this.metadataPath(clip);
     const metadataDB = await this.loadMetadata(metadataPath);
-    const { audioData, ...metadata } = clip;
+    const metadata = toAudioMetadata(clip);
 
     metadataDB.push(metadata);
 
     // todo(swl) handle potential individual errors
     await Promise.allSettled([
-      this.driver.write(this.wavPath(clip), audioData),
+      this.driver.write(this.wavPath(clip), clip.audioData),
       this.saveMetadata(metadataPath, metadataDB),
     ]);
   }
@@ -63,10 +67,7 @@ export class LocalStorageAdaptor implements StorageAdaptor {
       this.driver.write(this.wavPath(clip), clip.audioData),
     );
 
-    const metadata = clips.map<AudioMetadata>(
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      ({ audioData, ...metadata }) => metadata,
-    );
+    const metadata = clips.map((c) => toAudioMetadata(c));
     metadataDB.push(...metadata);
 
     await Promise.allSettled([
