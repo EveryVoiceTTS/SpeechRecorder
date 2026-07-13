@@ -6,6 +6,19 @@ import {
   toAudioMetadata,
 } from "./types";
 
+export interface UploadFailure {
+  metadata: AudioMetadata;
+  operation: "saveRecordings" | "batchSaveRecordings";
+  firstFailedAt: Date;
+  lastFailedAt: Date;
+  failureCount: number;
+  retryCount: number;
+  lastErrorMessage: string;
+  succeededAt?: Date;
+}
+
+type SaveRecordingOnly = Pick<StorageAdaptor, "saveRecording">;
+
 export interface FileStat {
   size: number;
   lastModified: number;
@@ -30,6 +43,8 @@ export class LocalStorageAdaptor implements StorageAdaptor {
 
   private metadataPath = (clip: AudioMetadata) =>
     `metadata/clips-${clip.speakerId}.json`;
+
+  private failuresPath = "metadata/upload-failures.json";
 
   /**
    * saveRecordings saves the audio file and the audio's metadata.
@@ -103,6 +118,55 @@ export class LocalStorageAdaptor implements StorageAdaptor {
     }
   }
 
+  /**
+   * Appends new upload failures to the persisted failures list.
+   *
+   * @param failures - The upload failure entries to retry.
+   */
+  public async appendUploadFailures(failures: UploadFailure[]) {
+    const currentFailures = await this.loadFailures(this.failuresPath);
+    currentFailures.push(...failures);
+    await this.saveFailures(this.failuresPath, currentFailures);
+  }
+
+  /**
+   * Retries previously failed uploads by reading saved audio data and sending it
+   * to the provided upload target.
+   *
+   * Each unsuccessful failure entry increments its retry counter before retrying.
+   * On success, the entry is marked with a success timestamp. On failure, failure
+   * metadata is updated with count, timestamp, and error message.
+   *
+   * After processing, only entries that still have not succeeded are persisted.
+   *
+   * @param target - The upload target used to save each recovered recording.
+   */
+  public async retryUploads(target: SaveRecordingOnly) {
+    const currentFailures = await this.loadFailures(this.failuresPath);
+    for (let i = 0; i < currentFailures.length; i++) {
+      if (currentFailures[i].succeededAt) continue;
+
+      currentFailures[i].retryCount++;
+      const clip = currentFailures[i].metadata;
+
+      try {
+        const audioData = await this.driver.read(this.wavPath(clip));
+        await target.saveRecording({ ...clip, audioData } as ClipRecord);
+        currentFailures[i].succeededAt = new Date();
+      } catch (err: unknown) {
+        currentFailures[i].failureCount++;
+        currentFailures[i].lastFailedAt = new Date();
+        currentFailures[i].lastErrorMessage =
+          err instanceof Error ? err.message : String(err);
+      }
+    }
+
+    await this.saveFailures(
+      this.failuresPath,
+      currentFailures.filter((f) => !f.succeededAt),
+    );
+  }
+
   private async loadMetadata(path: string): Promise<AudioMetadata[]> {
     if (await this.driver.stat(path)) {
       const file = await this.driver.read(path);
@@ -113,7 +177,23 @@ export class LocalStorageAdaptor implements StorageAdaptor {
   }
 
   private async saveMetadata(path: string, data: AudioMetadata[]) {
-    this.driver.write(
+    return this.driver.write(
+      path,
+      new Blob([JSON.stringify(data)], { type: "application/json" }),
+    );
+  }
+
+  private async loadFailures(path: string): Promise<UploadFailure[]> {
+    if (await this.driver.stat(path)) {
+      const file = await this.driver.read(path);
+      return JSON.parse(await file.text());
+    }
+
+    return [];
+  }
+
+  private async saveFailures(path: string, data: UploadFailure[]) {
+    return this.driver.write(
       path,
       new Blob([JSON.stringify(data)], { type: "application/json" }),
     );

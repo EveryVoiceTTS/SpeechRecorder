@@ -2,6 +2,9 @@
  * @vitest-environment jsdom
  */
 
+// AI-assisted: Code in this file was generated with help from GitHub Copilot
+// (model: Azure GPT 5.3 Codex) on 2026-07-13.
+
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   LocalStorageAdaptor,
@@ -9,6 +12,8 @@ import {
 } from "./local-storage-adaptor";
 import { mock } from "fsa-mock";
 import { ClipRecord } from "./types";
+import type { AudioMetadata } from "./types";
+import type { UploadFailure } from "./local-storage-adaptor";
 
 const sampleClip: Readonly<ClipRecord> = {
   clipId: "clip-123",
@@ -324,5 +329,157 @@ describe("LocalDriver Unit Tests", () => {
 
       expect(foundFiles).toHaveLength(0);
     });
+  });
+});
+
+describe("LocalStorageAdaptor upload failure tracking", () => {
+  const VIRTUAL_ROOT = "root";
+  let adaptor: LocalStorageAdaptor;
+
+  const baseMetadata: AudioMetadata = {
+    clipId: "clip-123",
+    speakerId: "speaker-456",
+    durationMs: 5500,
+    recordedAt: new Date(),
+    sampleRate: 48000,
+    sentenceId: "sentence1",
+  };
+
+  const makeFailure = (
+    overrides: Partial<UploadFailure> = {},
+  ): UploadFailure => ({
+    metadata: baseMetadata,
+    operation: "saveRecordings",
+    firstFailedAt: new Date("2026-01-01T00:00:00.000Z"),
+    lastFailedAt: new Date("2026-01-01T00:00:00.000Z"),
+    failureCount: 1,
+    retryCount: 0,
+    lastErrorMessage: "secondary unavailable",
+    ...overrides,
+  });
+
+  beforeEach(() => {
+    mock.install();
+    mock.makeDir(VIRTUAL_ROOT);
+    mock.onDirectoryPicker(() => VIRTUAL_ROOT);
+    adaptor = new LocalStorageAdaptor();
+  });
+
+  afterEach(() => {
+    mock.uninstall();
+    vi.restoreAllMocks();
+  });
+
+  it("appendUploadFailures should create and append failures in metadata/upload-failures.json", async () => {
+    const f1 = makeFailure({ metadata: { ...baseMetadata, clipId: "clip-1" } });
+    const f2 = makeFailure({ metadata: { ...baseMetadata, clipId: "clip-2" } });
+
+    await adaptor.saveRecording({
+      ...sampleClip,
+      clipId: "clip-1",
+    });
+
+    await adaptor.appendUploadFailures([f1]);
+    await adaptor.appendUploadFailures([f2]);
+
+    expect(mock.isFile(`${VIRTUAL_ROOT}/metadata/upload-failures.json`)).toBe(
+      true,
+    );
+
+    const failuresBuffer = mock.contents(
+      `${VIRTUAL_ROOT}/metadata/upload-failures.json`,
+    );
+
+    const failuresText = new TextDecoder().decode(failuresBuffer);
+    const failures = JSON.parse(failuresText);
+
+    expect(failures).toHaveLength(2);
+    expect(failures[0].metadata.clipId).toBe("clip-1");
+    expect(failures[1].metadata.clipId).toBe("clip-2");
+  });
+
+  it("retryUploads should replay pending uploads and remove successful entries", async () => {
+    const clip = { ...sampleClip, clipId: "clip-retry-ok" };
+
+    // Ensure local wav exists for retry source
+    await adaptor.saveRecording(clip);
+
+    const failure = makeFailure({
+      metadata: {
+        clipId: clip.clipId,
+        speakerId: clip.speakerId,
+        durationMs: clip.durationMs,
+        recordedAt: clip.recordedAt,
+        sampleRate: clip.sampleRate,
+        sentenceId: clip.sentenceId,
+      },
+    });
+
+    await adaptor.appendUploadFailures([failure]);
+
+    const saveRecording = vi.fn().mockResolvedValue(undefined);
+
+    await adaptor.retryUploads({ saveRecording });
+
+    expect(saveRecording).toHaveBeenCalledTimes(1);
+    expect(saveRecording).toHaveBeenCalledWith(
+      expect.objectContaining({
+        clipId: clip.clipId,
+        speakerId: clip.speakerId,
+        sentenceId: clip.sentenceId,
+      }),
+    );
+
+    const failuresBuffer = mock.contents(
+      `${VIRTUAL_ROOT}/metadata/upload-failures.json`,
+    );
+    const failuresText = new TextDecoder().decode(failuresBuffer);
+    const failures = JSON.parse(failuresText);
+
+    expect(failures).toHaveLength(0);
+  });
+
+  it("retryUploads should keep failed entries and update retry/failure fields", async () => {
+    const clip = { ...sampleClip, clipId: "clip-retry-fail" };
+
+    // Ensure local wav exists for retry source
+    await adaptor.saveRecording(clip);
+
+    const failure = makeFailure({
+      metadata: {
+        clipId: clip.clipId,
+        speakerId: clip.speakerId,
+        durationMs: clip.durationMs,
+        recordedAt: clip.recordedAt,
+        sampleRate: clip.sampleRate,
+        sentenceId: clip.sentenceId,
+      },
+      failureCount: 2,
+      retryCount: 1,
+      lastErrorMessage: "old error",
+    });
+
+    await adaptor.appendUploadFailures([failure]);
+
+    const saveRecording = vi
+      .fn()
+      .mockRejectedValue(new Error("still unavailable"));
+
+    await adaptor.retryUploads({ saveRecording });
+
+    expect(saveRecording).toHaveBeenCalledTimes(1);
+
+    const failuresBuffer = mock.contents(
+      `${VIRTUAL_ROOT}/metadata/upload-failures.json`,
+    );
+    const failuresText = new TextDecoder().decode(failuresBuffer);
+    const failures = JSON.parse(failuresText);
+
+    expect(failures).toHaveLength(1);
+    expect(failures[0].metadata.clipId).toBe("clip-retry-fail");
+    expect(failures[0].retryCount).toBe(2); // incremented
+    expect(failures[0].failureCount).toBe(3); // incremented
+    expect(failures[0].lastErrorMessage).toBe("still unavailable");
+    expect(failures[0].succeededAt).toBeUndefined();
   });
 });
