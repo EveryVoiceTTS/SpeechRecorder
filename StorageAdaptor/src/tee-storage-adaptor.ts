@@ -50,32 +50,22 @@ export class TeeStorageAdaptor implements StorageAdaptor {
    * Throws an error if either or both operations fail.
    */
   async saveRecording(clip: ClipRecord): Promise<void> {
-    const results = await Promise.allSettled([
-      this.primary.saveRecording(clip),
-      this.secondary.saveRecording(clip),
-    ]);
-
-    const primaryStatus = results[0].status;
-    const secondaryStatus = results[1].status;
-
-    // primary's saveRecordings was successful, we can ignore secondary's
-    // failure, but create an entry for future retries.
-    if (primaryStatus === "fulfilled" && secondaryStatus === "rejected") {
-      await this.registerFailedUploads(
-        [clip],
-        "saveRecording",
-        results[1].reason,
+    try {
+      await this.primary.saveRecording(clip);
+    } catch (err: unknown) {
+      throw new Error(
+        `TeeStorageAdaptor: local backend failed, error: ${err instanceof Error ? err.message : String(err)}`,
       );
+    }
+
+    try {
+      await this.secondary.saveRecording(clip);
+    } catch (err: unknown) {
+      await this.registerFailedUploads([clip], "saveRecording", err);
       return;
     }
 
-    // both have succeeded, attempt to replay previously failed uploads.
-    if (primaryStatus === "fulfilled" && secondaryStatus === "fulfilled") {
-      await this.primary.retryUploads(this.secondary);
-      return;
-    }
-
-    this.handleSettledResults(results, "saveRecording");
+    await this.primary.retryUploads(this.secondary);
   }
 
   /**
@@ -83,32 +73,22 @@ export class TeeStorageAdaptor implements StorageAdaptor {
    * Throws an error if either or both operations fail.
    */
   async batchSaveRecordings(clips: ClipRecord[]): Promise<void> {
-    const results = await Promise.allSettled([
-      this.primary.batchSaveRecordings(clips),
-      this.secondary.batchSaveRecordings(clips),
-    ]);
-
-    const primaryStatus = results[0].status;
-    const secondaryStatus = results[1].status;
-
-    // primary's saveRecordings was successful, we can ignore secondary's
-    // failure, but create an entry for future retries.
-    if (primaryStatus === "fulfilled" && secondaryStatus === "rejected") {
-      await this.registerFailedUploads(
-        clips,
-        "batchSaveRecordings",
-        results[1].reason,
+    try {
+      await this.primary.batchSaveRecordings(clips);
+    } catch (err: unknown) {
+      throw new Error(
+        `TeeStorageAdaptor: local backend failed, error: ${err instanceof Error ? err.message : String(err)}`,
       );
+    }
+
+    try {
+      await this.secondary.batchSaveRecordings(clips);
+    } catch (err: unknown) {
+      await this.registerFailedUploads(clips, "batchSaveRecordings", err);
       return;
     }
 
-    // both have succeeded, attempt to replay previously failed uploads.
-    if (primaryStatus === "fulfilled" && secondaryStatus === "fulfilled") {
-      await this.primary.retryUploads(this.secondary);
-      return;
-    }
-
-    this.handleSettledResults(results, "batchSaveRecordings");
+    await this.primary.retryUploads(this.secondary);
   }
 
   /**
@@ -123,7 +103,11 @@ export class TeeStorageAdaptor implements StorageAdaptor {
     // capture rejected promises and convert them to a failed HealthStatus type
     const [primaryHealth, secondaryHealth] = results.map((h) => {
       if (h.status === "fulfilled") return h.value;
-      return { ok: false, message: h.reason };
+      return {
+        ok: false,
+        message:
+          h.reason instanceof Error ? h.reason.message : String(h.reason),
+      };
     });
 
     switch (true) {
@@ -147,37 +131,11 @@ export class TeeStorageAdaptor implements StorageAdaptor {
     }
   }
 
-  /**
-   * Helper to evaluate Promise.allSettled outcomes and raise appropriate errors.
-   */
-  private handleSettledResults(
-    results: PromiseSettledResult<void>[],
-    operationName: string,
-  ): void {
-    const failures = results
-      .filter((r): r is PromiseRejectedResult => r.status === "rejected")
-      .map((r) => r.reason);
-
-    if (failures.length === 0) return;
-
-    if (failures.length === 2) {
-      throw new Error(
-        `TeeStorageAdaptor: Both backends failed during ${operationName}. Primary error: ${failures[0]}. Secondary error: ${failures[1]}`,
-      );
-    }
-
-    // Determine which one failed based on index
-    const location = results[0].status === "rejected" ? "Local" : "Cloud";
-    throw new Error(
-      `TeeStorageAdaptor: ${location} backend failed during ${operationName}. Error: ${failures[0]}`,
-    );
-  }
-
   // register uploads that have failed
   private async registerFailedUploads(
     clips: ClipRecord[],
     operation: UploadFailure["operation"],
-    reason: PromiseRejectedResult["reason"],
+    reason: unknown,
   ) {
     const now = new Date();
 
