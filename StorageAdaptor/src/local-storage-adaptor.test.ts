@@ -349,7 +349,7 @@ describe("LocalStorageAdaptor upload failure tracking", () => {
     overrides: Partial<UploadFailure> = {},
   ): UploadFailure => ({
     metadata: baseMetadata,
-    operation: "saveRecordings",
+    operation: "saveRecording",
     firstFailedAt: new Date("2026-01-01T00:00:00.000Z"),
     lastFailedAt: new Date("2026-01-01T00:00:00.000Z"),
     failureCount: 1,

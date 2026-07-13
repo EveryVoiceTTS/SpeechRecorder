@@ -8,7 +8,7 @@ import {
 
 export interface UploadFailure {
   metadata: AudioMetadata;
-  operation: "saveRecordings" | "batchSaveRecordings";
+  operation: "saveRecording" | "batchSaveRecordings";
   firstFailedAt: Date;
   lastFailedAt: Date;
   failureCount: number;

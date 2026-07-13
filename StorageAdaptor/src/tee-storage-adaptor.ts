@@ -1,5 +1,10 @@
-import { LocalStorageAdaptor } from "./local-storage-adaptor";
-import type { ClipRecord, HealthStatus, StorageAdaptor } from "./types";
+import { LocalStorageAdaptor, UploadFailure } from "./local-storage-adaptor";
+import {
+  toAudioMetadata,
+  type ClipRecord,
+  type HealthStatus,
+  type StorageAdaptor,
+} from "./types";
 
 /**
  * A composite storage adapter that mirrors operations across two underlying
@@ -47,6 +52,26 @@ export class TeeStorageAdaptor implements StorageAdaptor {
       this.secondary.saveRecording(clip),
     ]);
 
+    const primaryStatus = results[0].status;
+    const secondaryStatus = results[1].status;
+
+    // primary's saveRecordings was successful, we can ignore secondary's
+    // failure, but create an entry for future retries.
+    if (primaryStatus === "fulfilled" && secondaryStatus === "rejected") {
+      await this.registerFailedUploads(
+        [clip],
+        "saveRecording",
+        results[1].reason,
+      );
+      return;
+    }
+
+    // both have succeeded, attempt to replay previously failed uploads.
+    if (primaryStatus === "fulfilled" && secondaryStatus === "fulfilled") {
+      await this.primary.retryUploads(this.secondary);
+      return;
+    }
+
     this.handleSettledResults(results, "saveRecording");
   }
 
@@ -59,6 +84,26 @@ export class TeeStorageAdaptor implements StorageAdaptor {
       this.primary.batchSaveRecordings(clips),
       this.secondary.batchSaveRecordings(clips),
     ]);
+
+    const primaryStatus = results[0].status;
+    const secondaryStatus = results[1].status;
+
+    // primary's saveRecordings was successful, we can ignore secondary's
+    // failure, but create an entry for future retries.
+    if (primaryStatus === "fulfilled" && secondaryStatus === "rejected") {
+      await this.registerFailedUploads(
+        clips,
+        "batchSaveRecordings",
+        results[1].reason,
+      );
+      return;
+    }
+
+    // both have succeeded, attempt to replay previously failed uploads.
+    if (primaryStatus === "fulfilled" && secondaryStatus === "fulfilled") {
+      await this.primary.retryUploads(this.secondary);
+      return;
+    }
 
     this.handleSettledResults(results, "batchSaveRecordings");
   }
@@ -84,7 +129,7 @@ export class TeeStorageAdaptor implements StorageAdaptor {
       case !primaryHealth.ok && !secondaryHealth.ok:
         return {
           ok: false,
-          message: `Both storage are not available: ${primaryHealth.message} and ${secondaryHealth.message}`,
+          message: `Both storage backends are not available: ${primaryHealth.message} and ${secondaryHealth.message}`,
         };
       case primaryHealth.ok && !secondaryHealth.ok:
         return {
@@ -122,6 +167,28 @@ export class TeeStorageAdaptor implements StorageAdaptor {
     const location = results[0].status === "rejected" ? "Local" : "Cloud";
     throw new Error(
       `TeeStorageAdaptor: ${location} backend failed during ${operationName}. Error: ${failures[0]}`,
+    );
+  }
+
+  // register uploads that have failed
+  private async registerFailedUploads(
+    clips: ClipRecord[],
+    operation: UploadFailure["operation"],
+    reason: PromiseRejectedResult["reason"],
+  ) {
+    const now = new Date();
+
+    await this.primary.appendUploadFailures(
+      clips.map((clip) => ({
+        metadata: toAudioMetadata(clip),
+        failureCount: 1,
+        retryCount: 0,
+        firstFailedAt: now,
+        lastFailedAt: now,
+        lastErrorMessage:
+          reason instanceof Error ? reason.message : String(reason),
+        operation: operation,
+      })),
     );
   }
 }
