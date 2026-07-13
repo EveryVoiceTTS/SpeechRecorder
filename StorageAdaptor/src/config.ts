@@ -234,6 +234,7 @@ function camelCaseKey(key: string): string {
 function camelCaseKeys<T extends Record<string, unknown>>(
   obj: T,
 ): Camelized<T> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const out: any = {};
   for (const [k, v] of Object.entries(obj)) {
     out[camelCaseKey(k)] = v;
