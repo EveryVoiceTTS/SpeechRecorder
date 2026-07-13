@@ -7,10 +7,14 @@ import {
   S3Client,
   S3ServiceException,
 } from "@aws-sdk/client-s3";
-import type { ClipRecord, HealthStatus, StorageAdaptor } from "./types";
+import {
+  type ClipRecord,
+  type HealthStatus,
+  type StorageAdaptor,
+  type AudioMetadata,
+  toAudioMetadata,
+} from "./types";
 import type { S3Config } from "./config";
-
-type AudioMetadata = Omit<ClipRecord, "audioData">;
 
 /**
  * Creates a new S3 client using the provided configurations.
@@ -59,11 +63,11 @@ export class S3StorageAdaptor implements StorageAdaptor {
    * configured bucket.
    */
   async saveRecording(clip: ClipRecord) {
-    const { audioData, ...metadata } = clip;
+    const metadata = toAudioMetadata(clip);
 
     // todo(swl) handle potential individual errors
     await Promise.allSettled([
-      this.write(this.wavPath(clip), audioData),
+      this.write(this.wavPath(clip), clip.audioData),
       this.appendMetadata([metadata], this.metadataPath(clip)),
     ]);
   }
@@ -78,11 +82,7 @@ export class S3StorageAdaptor implements StorageAdaptor {
       this.write(this.wavPath(clip), clip.audioData),
     );
 
-    const metadata = clips.map<AudioMetadata>(
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      ({ audioData, ...metadata }) => metadata,
-    );
-
+    const metadata = clips.map((c) => toAudioMetadata(c));
     const appendMetadata = this.appendMetadata(
       metadata,
       this.metadataPath(clips[0]),
