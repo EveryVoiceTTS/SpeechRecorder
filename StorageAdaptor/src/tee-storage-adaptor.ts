@@ -1,4 +1,7 @@
-import { LocalStorageAdaptor, UploadFailure } from "./local-storage-adaptor";
+import {
+  LocalStorageAdaptor,
+  type UploadFailure,
+} from "./local-storage-adaptor";
 import {
   toAudioMetadata,
   type ClipRecord,

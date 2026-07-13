@@ -58,11 +58,10 @@ export class LocalStorageAdaptor implements StorageAdaptor {
 
     metadataDB.push(metadata);
 
-    // todo(swl) handle potential individual errors
-    await Promise.allSettled([
-      this.driver.write(this.wavPath(clip), clip.audioData),
+    await this.driver.write(this.wavPath(clip), clip.audioData).then(() =>
+      // only save the metadata if the audio was successfully saved.
       this.saveMetadata(metadataPath, metadataDB),
-    ]);
+    );
   }
 
   /**
@@ -85,10 +84,10 @@ export class LocalStorageAdaptor implements StorageAdaptor {
     const metadata = clips.map((c) => toAudioMetadata(c));
     metadataDB.push(...metadata);
 
-    await Promise.allSettled([
-      ...uploadClips,
+    await Promise.all(uploadClips).then(() =>
+      // only save the metadata if the audio was successfully saved.
       this.saveMetadata(metadataPath, metadataDB),
-    ]);
+    );
   }
 
   /**
