@@ -1,0 +1,10 @@
+<div
+  class="progress"
+  role="progressbar"
+  [attr.aria-valuenow]="completed()"
+  [attr.aria-valuemin]="0"
+  [attr.aria-valuemax]="total()"
+>
+  <div class="progress__bar" [style.width.%]="percent()"></div>
+</div>
+<p class="progress__label">{{ completed() }} of {{ total() }} in this batch</p>

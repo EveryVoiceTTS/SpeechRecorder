@@ -1,0 +1,19 @@
+.progress {
+  height: 0.5rem;
+  border-radius: 999px;
+  background: #e2e2e2;
+  overflow: hidden;
+}
+
+.progress__bar {
+  height: 100%;
+  background: #2f6f4f;
+  transition: width 0.2s ease;
+}
+
+.progress__label {
+  margin: 0.5rem 0 0;
+  font-size: 0.875rem;
+  color: #555;
+  text-align: center;
+}

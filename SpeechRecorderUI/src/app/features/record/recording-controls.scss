@@ -1,0 +1,51 @@
+.recording-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.record-button {
+  width: 6rem;
+  height: 6rem;
+  border-radius: 50%;
+  border: none;
+  background: #c62828;
+  color: white;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.record-button--active {
+  background: #8e0000;
+  box-shadow: 0 0 0 6px rgba(198, 40, 40, 0.2);
+}
+
+.level-meter {
+  width: 12rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: #e2e2e2;
+  overflow: hidden;
+}
+
+.level-meter__bar {
+  height: 100%;
+  background: #2f6f4f;
+}
+
+.recording-controls__error {
+  color: #c62828;
+  margin: 0;
+}
+
+.recording-controls__actions {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.recording-controls__skip {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
