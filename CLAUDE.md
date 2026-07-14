@@ -59,6 +59,22 @@ comment tags consistently so we can grep for them later:
 
 Don't block on ambiguity — make the most reasonable simple choice, mark it, and move on.
 
+## Keeping Docs/status.md current
+
+`Docs/status.md` is the team's triage log for this build. After implementing any
+feature or fixing any bug, update it in the same change:
+
+- Move the relevant item into "what's implemented" (or add it if new), and trim
+  "what was deliberately left basic" to match.
+- Re-sync the consolidated `// TODO` / `// QUESTION` list with the codebase —
+  add new ones, and when a change resolves one, mark it resolved (with a short
+  note of what was decided and why) rather than silently deleting it.
+- Update the build-health line if the build/test/lint results changed.
+
+An outdated status doc is worse than none, since it actively misleads whoever
+reads it next — treat this update as part of finishing the task, not a
+follow-up.
+
 ## Scope discipline — don't gold-plate
 
 - Don't add auth, complex state libraries, CI, Docker, or infra unless the PRD/ADR calls for it.
