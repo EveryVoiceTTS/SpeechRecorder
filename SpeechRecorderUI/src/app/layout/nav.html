@@ -1,7 +1,8 @@
-<header class="nav">
+<mat-toolbar class="nav">
   <span class="nav__brand">{{ communityName }}</span>
   <nav class="nav__links" aria-label="Main">
     <a
+      mat-button
       routerLink="/record"
       routerLinkActive="nav__link--active"
       #recordLink="routerLinkActive"
@@ -9,6 +10,7 @@
       >Record</a
     >
     <a
+      mat-button
       routerLink="/sentences"
       routerLinkActive="nav__link--active"
       #sentencesLink="routerLinkActive"
@@ -16,6 +18,7 @@
       >Sentences</a
     >
     <a
+      mat-button
       routerLink="/review"
       routerLinkActive="nav__link--active"
       #reviewLink="routerLinkActive"
@@ -23,6 +26,7 @@
       >Review</a
     >
     <a
+      mat-button
       routerLink="/export"
       routerLinkActive="nav__link--active"
       #exportLink="routerLinkActive"
@@ -30,6 +34,7 @@
       >Export</a
     >
     <a
+      mat-button
       routerLink="/admin"
       routerLinkActive="nav__link--active"
       #adminLink="routerLinkActive"
@@ -37,4 +42,4 @@
       >Admin</a
     >
   </nav>
-</header>
+</mat-toolbar>

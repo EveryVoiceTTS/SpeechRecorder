@@ -8,6 +8,11 @@
 
 We would like to build the web UI in Angular. The site should have i18n support even though we will only start with English for now. The web UI should be completely modular and separated from the StorageAdapator interface. The UI should be serverless and easy to deploy.
 
+### Styling
+
+**Decision (2026-07-14):** use [Angular Material](https://material.angular.dev) for all styled UI components throughout the app -- buttons, navigation/toolbars, cards, form fields, progress indicators, and similar chrome. Installed via `ng add @angular/material` (Material 3 theming via the `mat.theme()` Sass mixin). Component-specific SCSS should be limited to layout (spacing, sizing) and content that has no Material equivalent (e.g., the large sentence-prompt text required by PRD 6.1/7); it should not re-implement styling Material already provides. Where a custom color is still needed, use the theme's system-level CSS variables (`var(--mat-sys-*)`) instead of hardcoded values, so custom styles stay in sync with the active theme.
+
+This resolves the styling gap this ADR previously left open (component-scoped SCSS with no framework was used as an interim default -- see `Docs/implementation-plan.md` open question 2).
 
 ## Application DB
 

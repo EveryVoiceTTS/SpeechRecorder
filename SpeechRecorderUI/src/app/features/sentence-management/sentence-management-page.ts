@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { MatCardModule } from '@angular/material/card';
 
 /**
  * Placeholder for coordinator sentence uploads (PRD 5.2, 6.2). Deferred for
@@ -7,12 +8,18 @@ import { Component } from '@angular/core';
  */
 @Component({
   selector: 'app-sentence-management-page',
-  imports: [],
+  imports: [MatCardModule],
   template: `
-    <section class="placeholder">
-      <h1>Sentence Management</h1>
-      <p>Coming soon: upload a CSV or text file of sentences for speakers to record.</p>
-    </section>
+    <div class="placeholder">
+      <mat-card appearance="outlined">
+        <mat-card-header>
+          <mat-card-title>Sentence Management</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          <p>Coming soon: upload a CSV or text file of sentences for speakers to record.</p>
+        </mat-card-content>
+      </mat-card>
+    </div>
   `,
   styles: `
     .placeholder {

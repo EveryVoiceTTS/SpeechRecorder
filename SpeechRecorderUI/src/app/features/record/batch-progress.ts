@@ -1,9 +1,10 @@
 import { Component, computed, input } from '@angular/core';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 
 /** Shows how far a speaker is through the current batch of sentences (PRD 6.1). */
 @Component({
   selector: 'app-batch-progress',
-  imports: [],
+  imports: [MatProgressBarModule],
   templateUrl: './batch-progress.html',
   styleUrl: './batch-progress.scss',
 })

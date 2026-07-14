@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { MatCardModule } from '@angular/material/card';
 
 /**
  * Placeholder for the reviewer valid/invalid clip workflow (PRD 5.3, 6.4).
@@ -8,12 +9,18 @@ import { Component } from '@angular/core';
  */
 @Component({
   selector: 'app-review-page',
-  imports: [],
+  imports: [MatCardModule],
   template: `
-    <section class="placeholder">
-      <h1>Review</h1>
-      <p>Coming soon: listen to recorded clips and mark them valid or invalid.</p>
-    </section>
+    <div class="placeholder">
+      <mat-card appearance="outlined">
+        <mat-card-header>
+          <mat-card-title>Review</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          <p>Coming soon: listen to recorded clips and mark them valid or invalid.</p>
+        </mat-card-content>
+      </mat-card>
+    </div>
   `,
   styles: `
     .placeholder {

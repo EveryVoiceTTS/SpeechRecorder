@@ -21,9 +21,9 @@ describe('RecordingControls', () => {
     expect(component).toBeTruthy();
   });
 
-  it('shows a Record button when idle', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Record');
+  it('shows a labeled record button when idle', () => {
+    const button = fixture.nativeElement.querySelector('.record-button') as HTMLButtonElement;
+    expect(button.getAttribute('aria-label')).toBe('Start recording');
   });
 
   it('emits record on click', () => {
