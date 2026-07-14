@@ -1,4 +1,5 @@
 import { Component } from '@angular/core';
+import { MatCardModule } from '@angular/material/card';
 
 /**
  * Placeholder for dataset export (PRD 5.4, 6.5). Deferred for this first
@@ -8,12 +9,18 @@ import { Component } from '@angular/core';
  */
 @Component({
   selector: 'app-export-page',
-  imports: [],
+  imports: [MatCardModule],
   template: `
-    <section class="placeholder">
-      <h1>Export</h1>
-      <p>Coming soon: generate an EveryVoice-format export of validated clips.</p>
-    </section>
+    <div class="placeholder">
+      <mat-card appearance="outlined">
+        <mat-card-header>
+          <mat-card-title>Export</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          <p>Coming soon: generate an EveryVoice-format export of validated clips.</p>
+        </mat-card-content>
+      </mat-card>
+    </div>
   `,
   styles: `
     .placeholder {

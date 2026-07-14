@@ -43,7 +43,7 @@ Indigenous languages.
 | Rendering | Static SPA, not SSR | ADR says the UI must be "serverless and easy to deploy." This is reinforced by the existing `Dockerfile`/`compose.yaml`, which build a static `dist/` and serve it via plain nginx — no Node server at runtime. |
 | Routing | Not specified explicitly | Implied by the PRD's distinct panels (Record, Sentence Management, Review, Export, Admin). We'll use lazy-loaded feature routes per `CLAUDE.md` conventions. |
 | State | Signals, no state library | Per `CLAUDE.md`/Angular best practices — `signal`/`computed`, no NgRx or similar. |
-| Styling | **Not specified in the ADR** | Gap — see §4. `CLAUDE.md` says to follow the ADR's styling choice, but the ADR never makes one. |
+| Styling | **Angular Material**, SCSS | Resolved 2026-07-14 — see §4 open question 2. All styled components (buttons, nav/toolbars, cards, form fields, progress indicators) should use Angular Material; custom SCSS is limited to layout and content Material has no equivalent for. |
 | Data/persistence | `StorageAdaptor` interface, backend chosen at startup from `community-config.yaml` | Already implemented as a standalone package at `StorageAdaptor/` (not part of this Angular workspace) with `Memory`, `Local`, and `S3` adaptors, plus config parsing (`valibot` + `yaml`). Google Drive is designed for in the ADR but not yet implemented in code. The app DB question (SQLite vs. flat files, for sentences/sessions) is explicitly marked **undecided** in the ADR. |
 
 **Important:** the *actual* `community-config.yaml` schema implemented in
@@ -98,9 +98,10 @@ open question 5). The implementation must follow the real schema, not the ADR's 
    json flat file." This blocks any real design for sentence-queue persistence, per-speaker
    dedupe, and session state. For v1 we'll keep this in-memory/mocked and mark it clearly.
 
-2. **Styling approach is never specified in the ADR**, even though `CLAUDE.md` instructs us to
-   follow it. We'll default to plain component-scoped CSS (Angular's built-in styling) unless told
-   otherwise, and flag this with a `// QUESTION` comment.
+2. ~~**Styling approach is never specified in the ADR**~~ **Resolved 2026-07-14:** Angular Material,
+   used throughout for styled components (buttons, nav/toolbars, cards, form fields, progress
+   indicators). Custom SCSS is limited to layout and content Material has no equivalent for (e.g.
+   the large sentence-prompt text). The ADR and `CLAUDE.md` were both updated accordingly.
 
 3. **Authentication is a stated v1 requirement (PRD §6.3) but has no defined contract.** There's a
    separate `AuthenticationService/` directory in the repo, but it currently contains no application

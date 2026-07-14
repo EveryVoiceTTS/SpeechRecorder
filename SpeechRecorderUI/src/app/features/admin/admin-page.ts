@@ -1,4 +1,5 @@
 import { Component, inject } from '@angular/core';
+import { MatCardModule } from '@angular/material/card';
 
 import { ConfigService } from '../../core/services/config';
 
@@ -10,13 +11,19 @@ import { ConfigService } from '../../core/services/config';
  */
 @Component({
   selector: 'app-admin-page',
-  imports: [],
+  imports: [MatCardModule],
   template: `
-    <section class="placeholder">
-      <h1>Admin</h1>
-      <p>Community: {{ config.community.name }} ({{ config.community.languageCode }})</p>
-      <p>Coming soon: usage dashboard (clips recorded today, total clips, sentences complete).</p>
-    </section>
+    <div class="placeholder">
+      <mat-card appearance="outlined">
+        <mat-card-header>
+          <mat-card-title>Admin</mat-card-title>
+        </mat-card-header>
+        <mat-card-content>
+          <p>Community: {{ config.community.name }} ({{ config.community.languageCode }})</p>
+          <p>Coming soon: usage dashboard (clips recorded today, total clips, sentences complete).</p>
+        </mat-card-content>
+      </mat-card>
+    </div>
   `,
   styles: `
     .placeholder {

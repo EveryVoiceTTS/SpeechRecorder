@@ -47,6 +47,11 @@ lazy-loaded routes. If best practices and this list ever conflict, best practice
 - Clarity over cleverness, and clarity over feature-completeness.
 - Short functions; avoid premature abstraction and indirection.
 - Follow the styling approach specified in the ADR; don't introduce a new one.
+- **Use Angular Material for styled components throughout** (buttons, nav bars/toolbars,
+  cards, form fields, progress indicators, and similar chrome) per the ADR. Reach for a
+  Material component before hand-rolling one. Keep custom SCSS to layout (spacing, sizing)
+  and content Material has no equivalent for; if a custom color is still needed, use the
+  theme's `var(--mat-sys-*)` tokens rather than hardcoding one.
 
 ## Leaving questions and gaps — encouraged
 

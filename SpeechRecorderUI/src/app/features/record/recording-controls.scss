@@ -5,37 +5,19 @@
   gap: 1rem;
 }
 
-.record-button {
-  width: 6rem;
-  height: 6rem;
-  border-radius: 50%;
-  border: none;
-  background: #c62828;
-  color: white;
-  font-size: 1rem;
-  cursor: pointer;
-}
-
+// mat-fab's default color isn't distinguishable between idle/recording (the
+// `color` input is a no-op under this app's M3 theme), so the active state
+// gets its own ring using the theme's error token instead.
 .record-button--active {
-  background: #8e0000;
-  box-shadow: 0 0 0 6px rgba(198, 40, 40, 0.2);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--mat-sys-error) 25%, transparent);
 }
 
 .level-meter {
   width: 12rem;
-  height: 0.5rem;
-  border-radius: 999px;
-  background: #e2e2e2;
-  overflow: hidden;
-}
-
-.level-meter__bar {
-  height: 100%;
-  background: #2f6f4f;
 }
 
 .recording-controls__error {
-  color: #c62828;
+  color: var(--mat-sys-error);
   margin: 0;
 }
 
@@ -48,4 +30,8 @@
   display: flex;
   gap: 0.5rem;
   align-items: center;
+}
+
+.recording-controls__skip-reason {
+  width: 16rem;
 }

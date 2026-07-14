@@ -1,4 +1,9 @@
 import { Component, input, output, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
+import { MatFormFieldModule } from '@angular/material/form-field';
+import { MatIconModule } from '@angular/material/icon';
+import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 
 import { RecorderState } from '../../core/services/audio-recorder';
 
@@ -9,7 +14,13 @@ import { RecorderState } from '../../core/services/audio-recorder';
  */
 @Component({
   selector: 'app-recording-controls',
-  imports: [],
+  imports: [
+    MatButtonModule,
+    MatFormFieldModule,
+    MatIconModule,
+    MatInputModule,
+    MatProgressBarModule,
+  ],
   templateUrl: './recording-controls.html',
   styleUrl: './recording-controls.scss',
 })

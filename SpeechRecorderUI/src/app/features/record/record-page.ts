@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { MatButtonModule } from '@angular/material/button';
 
 import { Sentence } from '../../core/models/sentence';
 import { DEFAULT_BATCH_SIZE } from '../../core/models/session';
@@ -30,7 +31,7 @@ const MOCK_SPEAKER_ID = 'demo-speaker';
  */
 @Component({
   selector: 'app-record-page',
-  imports: [BatchProgress, SentencePrompt, RecordingControls],
+  imports: [BatchProgress, SentencePrompt, RecordingControls, MatButtonModule],
   templateUrl: './record-page.html',
   styleUrl: './record-page.scss',
   host: {
