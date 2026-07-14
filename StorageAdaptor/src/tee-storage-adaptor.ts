@@ -47,46 +47,59 @@ export class TeeStorageAdaptor implements StorageAdaptor {
 
   /**
    * Saves a recording to both adapters simultaneously.
-   * Throws an error if either or both operations fail.
+   * Throws an error if the local storage fails.
    */
   async saveRecording(clip: ClipRecord): Promise<void> {
-    try {
-      await this.primary.saveRecording(clip);
-    } catch (err: unknown) {
-      throw new Error(
-        `TeeStorageAdaptor: local backend failed, error: ${err instanceof Error ? err.message : String(err)}`,
-      );
-    }
+    await this.primary.saveRecording(clip).catch((err: unknown) => {
+      throw wrapError("TeeStorageAdaptor: local backend failed", err);
+    });
 
-    try {
-      await this.secondary.saveRecording(clip);
-    } catch (err: unknown) {
-      await this.registerFailedUploads([clip], "saveRecording", err);
-      return;
-    }
+    const secondarySaved = await this.secondary
+      .saveRecording(clip)
+      .then(() => true)
+      .catch(async (err: unknown) => {
+        await this.registerFailedUploads([clip], "saveRecording", err).catch(
+          (registerErr: unknown) => {
+            throw wrapError(
+              "TeeStorageAdaptor: could not register failed uploads",
+              registerErr,
+            );
+          },
+        );
+        return false;
+      });
+
+    if (!secondarySaved) return;
 
     await this.primary.retryUploads(this.secondary);
   }
 
   /**
    * Saves a batch of recordings to both adapters simultaneously.
-   * Throws an error if either or both operations fail.
+   * Throws an error if the local storage fails.
    */
   async batchSaveRecordings(clips: ClipRecord[]): Promise<void> {
-    try {
-      await this.primary.batchSaveRecordings(clips);
-    } catch (err: unknown) {
-      throw new Error(
-        `TeeStorageAdaptor: local backend failed, error: ${err instanceof Error ? err.message : String(err)}`,
-      );
-    }
+    await this.primary.batchSaveRecordings(clips).catch((err: unknown) => {
+      throw wrapError("TeeStorageAdaptor: local backend failed", err);
+    });
 
-    try {
-      await this.secondary.batchSaveRecordings(clips);
-    } catch (err: unknown) {
-      await this.registerFailedUploads(clips, "batchSaveRecordings", err);
-      return;
-    }
+    const secondarySaved = await this.secondary
+      .batchSaveRecordings(clips)
+      .then(() => true)
+      .catch(async (err: unknown) => {
+        await this.registerFailedUploads(
+          clips,
+          "batchSaveRecordings",
+          err,
+        ).catch((registerErr: unknown) => {
+          throw wrapError(
+            "TeeStorageAdaptor: could not register failed uploads",
+            registerErr,
+          );
+        });
+      });
+
+    if (!secondarySaved) return;
 
     await this.primary.retryUploads(this.secondary);
   }
@@ -152,4 +165,10 @@ export class TeeStorageAdaptor implements StorageAdaptor {
       })),
     );
   }
+}
+
+function wrapError(msg: string, err: unknown): Error {
+  return new Error(
+    msg + `, cause: ${err instanceof Error ? err.message : String(err)}`,
+  );
 }

@@ -31,6 +31,9 @@ type ConnectionState =
   | { status: "connected"; value: FileSystemDirectoryHandle }
   | { status: "rejected"; error: unknown };
 
+// maximum number of attempts to re-upload a single file
+const maxRetries = 5;
+
 /**
  * LocalStorageAdaptor an implementation of the StorageAdaptor
  * that stores data on the user's local disk.
@@ -144,6 +147,7 @@ export class LocalStorageAdaptor implements StorageAdaptor {
     const currentFailures = await this.loadFailures(this.failuresPath);
     for (let i = 0; i < currentFailures.length; i++) {
       if (currentFailures[i].succeededAt) continue;
+      if (currentFailures[i].retryCount >= maxRetries) continue;
 
       currentFailures[i].retryCount++;
       const clip = currentFailures[i].metadata;
