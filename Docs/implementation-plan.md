@@ -155,9 +155,12 @@ open question 5). The implementation must follow the real schema, not the ADR's 
     code, source, domain... for filtering" — not a firm requirement. Deferred anyway (§3), so low
     urgency, but worth flagging since it affects the `Sentence` shape if/when built.
 
-12. **Anonymous vs. registered contributors.** `community-config.yaml` already has
-    `allow_anonymous_contributors: true`, but PRD §5.1 only describes a "sign in and continue as a
-    registered speaker" flow. The anonymous path is never described. Relevant to open question 3.
+12. ~~**Anonymous vs. registered contributors.**~~ **Resolved 2026-07-14:** anonymous contributors
+    are not allowed -- every recording must be attributed to a registered speaker account. The ADR's
+    `community-config.yaml` example was corrected to drop `allow_anonymous_contributors` accordingly
+    (it never existed in the real parser schema anyway). This sharpens, but doesn't fully resolve,
+    open question 3: real sign-in is now unambiguously required, but how/when to build it is still
+    open.
 
 13. **No defined route/URL structure** for the role-based panels (Record, Sentence Management,
     Review, Export, Admin). We'll propose one during scaffolding rather than wait on this.
