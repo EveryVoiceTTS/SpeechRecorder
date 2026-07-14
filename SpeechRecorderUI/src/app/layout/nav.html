@@ -1,0 +1,40 @@
+<header class="nav">
+  <span class="nav__brand">{{ communityName }}</span>
+  <nav class="nav__links" aria-label="Main">
+    <a
+      routerLink="/record"
+      routerLinkActive="nav__link--active"
+      #recordLink="routerLinkActive"
+      [attr.aria-current]="recordLink.isActive ? 'page' : null"
+      >Record</a
+    >
+    <a
+      routerLink="/sentences"
+      routerLinkActive="nav__link--active"
+      #sentencesLink="routerLinkActive"
+      [attr.aria-current]="sentencesLink.isActive ? 'page' : null"
+      >Sentences</a
+    >
+    <a
+      routerLink="/review"
+      routerLinkActive="nav__link--active"
+      #reviewLink="routerLinkActive"
+      [attr.aria-current]="reviewLink.isActive ? 'page' : null"
+      >Review</a
+    >
+    <a
+      routerLink="/export"
+      routerLinkActive="nav__link--active"
+      #exportLink="routerLinkActive"
+      [attr.aria-current]="exportLink.isActive ? 'page' : null"
+      >Export</a
+    >
+    <a
+      routerLink="/admin"
+      routerLinkActive="nav__link--active"
+      #adminLink="routerLinkActive"
+      [attr.aria-current]="adminLink.isActive ? 'page' : null"
+      >Admin</a
+    >
+  </nav>
+</header>
