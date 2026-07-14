@@ -188,7 +188,10 @@ community:
 recording:
   target_clips_per_sentence: 5
   min_clip_duration_ms: 1000
-  allow_anonymous_contributors: true
+  # Decision: anonymous contributors are not allowed. Every recording must
+  # be attributed to a registered speaker account (see PRD 6.3), so there is
+  # no allow_anonymous_contributors flag -- registration is mandatory, not
+  # configurable per community.
 
 storage_backend: google_drive  # or: s3
 
