@@ -3,7 +3,7 @@
 **Date:** 2026-07-14
 **Scope:** Angular front end only (`SpeechRecorderUI/`), built per `Docs/implementation-plan.md` and `CLAUDE.md`. Nothing in `StorageAdaptor/` or `AuthenticationService/` was touched.
 
-**Build health:** `ng build` — green (5 routes, each its own lazy chunk). `ng test --watch=false` — 13 spec files, 27 tests, all passing. `ng serve` smoke-tested on port 4300 (`/` and `/record` both returned HTTP 200 with `<app-root>` rendered), then stopped cleanly.
+**Build health:** `ng build` — green (5 routes, each its own lazy chunk). `ng test --watch=false` — 14 spec files, 29 tests, all passing. `ng serve` smoke-tested on port 4300 (`/`, `/record`, `/sentences`, `/admin` all returned HTTP 200 with `<app-root>` rendered), then stopped cleanly.
 
 ---
 
@@ -25,7 +25,7 @@
 
 **Routing** — `/record`, `/sentences`, `/review`, `/export`, `/admin`, all lazy-loaded via `loadComponent`; `''` redirects to `/record`.
 
-**App shell** — `app.html` is a bare `<router-outlet />`. **No header/nav chrome exists yet** — that's the plan's step 4, not built in this pass.
+**App shell / navigation** (`src/app/layout/nav.ts`) — a header (`app-nav`, wraps `<router-outlet />` in `app.html`) showing the active community's name (from `ConfigService`) and `RouterLink`s to all five routes, with `routerLinkActive` styling and `aria-current="page"` on the active link.
 
 **Tests** — one spec per model-backed service/component; mostly "creates successfully" plus a handful of behavior assertions (filtering, dedupe tracking, output emission). Intentionally not exhaustive per `CLAUDE.md` ("don't over-invest").
 
@@ -34,8 +34,7 @@
 ## 2. What was deliberately left basic
 
 - **No real authentication.** Speaker identity is a hardcoded `MOCK_SPEAKER_ID` constant in `record-page.ts`.
-- **No navigation UI.** The four non-Record routes are only reachable by typing the URL — there's no header/menu linking them yet.
-- **Sentence Management / Review / Export / Admin have no real functionality** — placeholders only.
+- **Sentence Management / Review / Export / Admin have no real functionality** — placeholders only, now reachable via the nav bar but with nothing behind them yet.
 - **Everything is in-memory.** Nothing survives a page reload; there's no real backend or `StorageAdaptor` wiring from the Angular app.
 - **Only a minimum-duration quality check** — no silence/clipping detection (PRD 6.1 asks for both).
 - **No i18n implementation** (explicitly out of scope for v1 per PRD).
@@ -45,15 +44,13 @@
 
 ## 3. Recently resolved
 
-- **Anonymous contributors are not allowed** (decided during this pass). Every recording must be attributed to a registered speaker account. `Docs/ADR-001-Storage-Adaptor.md`'s example `community-config.yaml` was corrected to drop the `allow_anonymous_contributors` flag it previously showed (that flag never existed in the real `StorageAdaptor/src/config.ts` parser either). This sharpens open question 3 below — real sign-in is now unambiguously required — without fully resolving it.
+- **Anonymous contributors are not allowed** (decided during the previous pass). Every recording must be attributed to a registered speaker account. `Docs/ADR-001-Storage-Adaptor.md`'s example `community-config.yaml` was corrected to drop the `allow_anonymous_contributors` flag it previously showed (that flag never existed in the real `StorageAdaptor/src/config.ts` parser either). This sharpens open question 3 below — real sign-in is now unambiguously required — without fully resolving it.
 - **Styling approach resolved as SCSS** (not the plain-CSS default originally proposed in the plan), per direct correction during scaffolding.
+- **App layout and navigation built** (implementation-plan step 4, this pass) — see `src/app/layout/nav.ts`. Its own `TODO`, tracking the missing nav shell, is now gone from the codebase (see the list below).
 
 ---
 
 ## 4. Consolidated `// TODO` / `// QUESTION` list, by file
-
-### `src/app/app.ts`
-- **TODO:** this will grow a header/nav shell around the router-outlet — see the "app layout and navigation" step in `Docs/implementation-plan.md`.
 
 ### `src/app/core/models/clip.ts`
 - **TODO:** enforce the 150-char limit on skip reasons (PRD 5.1 step 4) once the skip UI is built.
@@ -104,6 +101,6 @@ Ranked by how much they block further work:
 
 1. **StorageAdaptor wiring (implementation-plan Q16).** The Angular app currently duplicates types and uses mock services instead of depending on the already-implemented `StorageAdaptor` package. Someone needs to decide how that dependency gets wired (npm workspace? `file:` dependency? published package?) before any service can talk to a real backend.
 2. **App DB / persistence strategy (Q1).** Still explicitly "decision to make" in the ADR itself. Blocks real per-speaker sentence dedupe, session durability across reloads, and where `ClipService`/`SentenceService` ultimately read/write.
-3. **Authentication approach and timeline (Q3).** Sharpened this pass — anonymous contributors are now explicitly disallowed, so real sign-in is mandatory, not optional. But `AuthenticationService` still has no defined API, so it's unclear whether to build a lightweight stand-in now or wait.
+3. **Authentication approach and timeline (Q3).** Sharpened in the previous pass — anonymous contributors are now explicitly disallowed, so real sign-in is mandatory, not optional. But `AuthenticationService` still has no defined API, so it's unclear whether to build a lightweight stand-in now or wait.
 4. **Where sentence data lives (Q4).** The StorageAdaptor interface's own author doubts sentences belong behind the storage adaptor at all. Needs a decision before `SentenceService` can move off mock data.
 5. **Export flow: in-app vs. external (Q6).** PRD offers two competing flows and the ADR author is explicitly unsure. Currently just a placeholder route either way, but the decision shapes whether `ExportPage` gets built at all.
