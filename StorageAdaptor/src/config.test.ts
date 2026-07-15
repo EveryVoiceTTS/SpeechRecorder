@@ -38,8 +38,8 @@ describe("parseCommunityConfig()", () => {
 
           backend:
             type: google_drive
-            folder_name: "backups"
-            credentials_file: "/path/to/creds.json"
+            rootFolderId: 1234
+            
 
           recording:
             target_clips_per_sentence: 1
@@ -100,8 +100,7 @@ describe("parseCommunityConfig()", () => {
 
               backend:
                 type: google_drive
-                folder_name: "backups"
-                credentials_file: "/path/to/creds.json"
+                rootFolderId: 1234
 
               recording:
                 target_clips_per_sentence: 1

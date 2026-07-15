@@ -36,6 +36,11 @@ type GoogleAuthParams = {
 type GoogleUserInfo = {
   emailAddress: string;
 };
+export type GoogleDriveStorageAdaptorStatus =
+  | "initializing"
+  | "authenticating"
+  | "authenticated"
+  | "ready";
 export class GoogleDriveClient {
   public token: string;
   private authConfig: GoogleAuthServiceConfig;
@@ -181,7 +186,7 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
   private accessToken!: string;
   private printDebug: boolean = false;
   private authConfig: GoogleAuthServiceConfig;
-  public status: string = "initializing";
+  public status: GoogleDriveStorageAdaptorStatus = "initializing";
 
   private speakerMetadataPath = (clip: ClipRecord) =>
     `clips-${clip.speakerId}.json`;
@@ -249,6 +254,8 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
         )),
       800,
     );
+
+    return Promise.resolve();
   }
 
   private async validateSessionStatus(): Promise<void> {
@@ -722,7 +729,7 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
       const user = (await response.json())?.user;
       if (user?.emailAddress) {
         this.userInfo = user;
-        //console.log(this.userInfo);
+        //console.log(this.userInfo, response);
         window.sessionStorage.setItem("user", JSON.stringify(this.userInfo));
       }
       return {
