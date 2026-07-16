@@ -42,13 +42,19 @@ describe('ConfigService', () => {
     expect(service).toBeTruthy();
   });
 
-  it('throws when getConfig() is called before load()', () => {
+  it('throws when getter are called before load()', () => {
     expect(() => service.getConfig()).toThrow(
+      'Config not loaded. Ensure ConfigService.load() runs at app startup.',
+    );
+    expect(() => service.getAuthConfig()).toThrow(
+      'Config not loaded. Ensure ConfigService.load() runs at app startup.',
+    );
+    expect(() => service.getStorageConfig()).toThrow(
       'Config not loaded. Ensure ConfigService.load() runs at app startup.',
     );
   });
 
-  it('loads config via fetch and exposes it through getConfig()', async () => {
+  it('loads community config via fetch and exposes it through getConfig()', async () => {
     globalThis.fetch = vi
       .fn()
       .mockResolvedValue(new Response(validCommunityConfig, { status: 200 }));
@@ -58,6 +64,29 @@ describe('ConfigService', () => {
     const config = service.getConfig();
     expect(config.community.languageCode).toBe('en');
     expect(config.recording.targetClipsPerSentence).toBe(1);
+  });
+
+  it('loads authentication config via fetch and exposes it through getAuthConfig()', async () => {
+    globalThis.fetch = vi
+      .fn()
+      .mockResolvedValue(new Response(validCommunityConfig, { status: 200 }));
+
+    await service.load();
+
+    const config = service.getAuthConfig();
+    expect(config.type).toBe('none');
+  });
+
+  it('loads storage config via fetch and exposes it through getStorageConfig()', async () => {
+    globalThis.fetch = vi
+      .fn()
+      .mockResolvedValue(new Response(validCommunityConfig, { status: 200 }));
+
+    await service.load();
+
+    const config = service.getStorageConfig();
+    expect(config.backend.type).toBe('local');
+    expect(config.localBackup).toBe(false);
   });
 
   it('throws a detailed error when fetch fails', async () => {
