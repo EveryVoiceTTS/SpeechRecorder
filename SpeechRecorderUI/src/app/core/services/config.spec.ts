@@ -3,7 +3,7 @@
 
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
+import { environment } from '@/environments/environment';
 import { ConfigService } from './config';
 
 const validCommunityConfig = `
@@ -24,16 +24,19 @@ recording:
 describe('ConfigService', () => {
   let service: ConfigService;
   let originalFetch: typeof globalThis.fetch;
+  let originalAllowConfigPathOverride: boolean;
 
   beforeEach(() => {
     TestBed.configureTestingModule({});
     service = TestBed.inject(ConfigService);
     originalFetch = globalThis.fetch;
+    originalAllowConfigPathOverride = environment.allowConfigPathOverride;
     sessionStorage.clear();
   });
 
   afterEach(() => {
     globalThis.fetch = originalFetch;
+    environment.allowConfigPathOverride = originalAllowConfigPathOverride;
     sessionStorage.clear();
     vi.restoreAllMocks();
   });
@@ -103,39 +106,117 @@ describe('ConfigService', () => {
     await expect(service.load()).rejects.toThrow(/Invalid YAML in/);
   });
 
-  it('uses query param override in dev mode and persists it to sessionStorage', async () => {
-    const overridePath = '/config/community-config-mock.yaml';
-    vi.spyOn(window, 'location', 'get').mockReturnValue({
-      ...window.location,
-      search: `?communityConfig=${encodeURIComponent(overridePath)}`,
-    } as Location);
+  it('resolves dev config path from query/session with local-only rules (table test)', async () => {
+    const fallbackPath = '/config/community-config.yaml';
 
-    const yaml = validCommunityConfig.replace('en', 'xyz');
+    const cases: Array<{
+      name: string;
+      overridesEnabled: boolean;
+      queryValue: string | null;
+      initialSessionValue: string | null;
+      expectedFetchPath: string;
+      expectedStoredPath: string | null;
+    }> = [
+      {
+        name: 'uses valid query override and persists it',
+        overridesEnabled: true,
+        queryValue: '/config/community-config-mock.yaml',
+        initialSessionValue: null,
+        expectedFetchPath: '/config/community-config-mock.yaml',
+        expectedStoredPath: '/config/community-config-mock.yaml',
+      },
+      {
+        name: 'uses valid session when query is absent',
+        overridesEnabled: true,
+        queryValue: null,
+        initialSessionValue: '/config/community-config-local.yaml',
+        expectedFetchPath: '/config/community-config-local.yaml',
+        expectedStoredPath: '/config/community-config-local.yaml',
+      },
+      {
+        name: 'rejects https query and falls back to valid session',
+        overridesEnabled: true,
+        queryValue: 'https://evil.example/config.yaml',
+        initialSessionValue: '/config/community-config-local.yaml',
+        expectedFetchPath: '/config/community-config-local.yaml',
+        expectedStoredPath: '/config/community-config-local.yaml',
+      },
+      {
+        name: 'rejects protocol-relative query and falls back to fallback',
+        overridesEnabled: true,
+        queryValue: '//evil.example/config.yaml',
+        initialSessionValue: null,
+        expectedFetchPath: fallbackPath,
+        expectedStoredPath: null,
+      },
+      {
+        name: 'rejects traversal query and falls back to fallback',
+        overridesEnabled: true,
+        queryValue: '../config/community-config-local.yaml',
+        initialSessionValue: null,
+        expectedFetchPath: fallbackPath,
+        expectedStoredPath: null,
+      },
+      {
+        name: 'accepts local /config query',
+        overridesEnabled: true,
+        queryValue: '/config/community-config-local.yaml',
+        initialSessionValue: null,
+        expectedFetchPath: '/config/community-config-local.yaml',
+        expectedStoredPath: '/config/community-config-local.yaml',
+      },
+      {
+        name: 'rejects invalid session and uses fallback',
+        overridesEnabled: true,
+        queryValue: null,
+        initialSessionValue: 'https://evil.example/config.yaml',
+        expectedFetchPath: fallbackPath,
+        expectedStoredPath: 'https://evil.example/config.yaml',
+      },
+      {
+        name: 'overrides disabled ignores valid query and uses fallback',
+        overridesEnabled: false,
+        queryValue: '/config/community-config-mock.yaml',
+        initialSessionValue: null,
+        expectedFetchPath: fallbackPath,
+        expectedStoredPath: null,
+      },
+      {
+        name: 'overrides disabled ignores valid session and uses fallback',
+        overridesEnabled: false,
+        queryValue: null,
+        initialSessionValue: '/config/community-config-local.yaml',
+        expectedFetchPath: fallbackPath,
+        expectedStoredPath: '/config/community-config-local.yaml',
+      },
+    ];
 
-    const fetchSpy = vi.fn().mockResolvedValue(new Response(yaml, { status: 200 }));
-    globalThis.fetch = fetchSpy;
+    for (const tc of cases) {
+      sessionStorage.clear();
+      if (tc.initialSessionValue !== null) {
+        sessionStorage.setItem('speechrecorder.dev.communityConfigPath', tc.initialSessionValue);
+      }
 
-    await service.load();
+      const search = tc.queryValue ? `?communityConfig=${encodeURIComponent(tc.queryValue)}` : '';
+      vi.spyOn(window, 'location', 'get').mockReturnValue({
+        ...window.location,
+        search,
+      } as Location);
 
-    expect(fetchSpy).toHaveBeenCalledWith(overridePath);
-    expect(sessionStorage.getItem('speechrecorder.dev.communityConfigPath')).toBe(overridePath);
-  });
+      const fetchSpy = vi
+        .fn()
+        .mockResolvedValue(new Response(validCommunityConfig, { status: 200 }));
+      globalThis.fetch = fetchSpy;
 
-  it('uses previously selected session override when no query param is present', async () => {
-    const sessionPath = '/config/community-config-local.yaml';
-    sessionStorage.setItem('speechrecorder.dev.communityConfigPath', sessionPath);
-    vi.spyOn(window, 'location', 'get').mockReturnValue({
-      ...window.location,
-      search: '',
-    } as Location);
+      environment.allowConfigPathOverride = tc.overridesEnabled;
+      await service.load();
 
-    const yaml = validCommunityConfig.replace('en', 'xyz');
+      expect(fetchSpy, tc.name).toHaveBeenCalledWith(tc.expectedFetchPath);
+      expect(sessionStorage.getItem('speechrecorder.dev.communityConfigPath'), tc.name).toBe(
+        tc.expectedStoredPath,
+      );
 
-    const fetchSpy = vi.fn().mockResolvedValue(new Response(yaml, { status: 200 }));
-    globalThis.fetch = fetchSpy;
-
-    await service.load();
-
-    expect(fetchSpy).toHaveBeenCalledWith(sessionPath);
+      vi.restoreAllMocks();
+    }
   });
 });

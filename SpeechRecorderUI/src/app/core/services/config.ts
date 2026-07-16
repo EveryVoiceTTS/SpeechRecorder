@@ -68,24 +68,75 @@ export class ConfigService {
     throw loadNotCalledError;
   }
 
+  /**
+   * Resolves the community config path to load at runtime.
+   *
+   * This override behavior is intentionally non-production: it is enabled only
+   * when `environment.allowConfigPathOverride` is true (used for development
+   * and user-testing on deployed environments).
+   *
+   * Purpose:
+   * - Supports a `communityConfig` query parameter so testers can provide a
+   *   local app-relative config path override.
+   * - Persists a valid override in `sessionStorage` so page reloads continue to
+   *   use the same config.
+   *
+   * Behavior:
+   * - Returns `environment.communityConfigPath` when overrides are disabled.
+   * - Otherwise, prefers a valid `communityConfig` query value.
+   * - Falls back to the last valid session-stored override.
+   * - Finally falls back to `environment.communityConfigPath`.
+   */
   private resolveConfigPath(): string {
     const fallback = environment.communityConfigPath;
 
-    // Production: fixed config path only.
-    if (environment.production) {
+    // fixed config path only
+    if (!environment.allowConfigPathOverride) {
       return fallback;
     }
 
-    // Dev-only override from query param.
+    // Dev and QAT only override from query param.
     const params = new URLSearchParams(window.location.search);
-    const fromQuery = params.get('communityConfig');
+    const fromQuery = this.toLocalConfigPath(params.get('communityConfig'));
     if (fromQuery) {
       sessionStorage.setItem(DEV_CONFIG_KEY, fromQuery);
       return fromQuery;
     }
 
-    // Dev-only fallback to previously selected override.
-    const fromSession = sessionStorage.getItem(DEV_CONFIG_KEY);
+    // fallback to previously selected override.
+    const fromSession = this.toLocalConfigPath(sessionStorage.getItem(DEV_CONFIG_KEY));
     return fromSession || fallback;
+  }
+
+  /**
+   * Allows only local app-relative config paths.
+   * Rejects absolute/protocol URLs and traversal attempts.
+   */
+  private toLocalConfigPath(candidate: string | null): string | null {
+    if (!candidate) {
+      return null;
+    }
+
+    const trimmed = candidate.trim();
+    if (!trimmed) {
+      return null;
+    }
+
+    // Reject protocol URLs and protocol-relative URLs.
+    if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) || trimmed.startsWith('//')) {
+      return null;
+    }
+
+    // Keep path local and predictable.
+    if (trimmed.includes('..') || trimmed.includes('\\')) {
+      return null;
+    }
+
+    // Optionally constrain to config area.
+    if (!(trimmed.startsWith('/config/') || trimmed.startsWith('./config/'))) {
+      return null;
+    }
+
+    return trimmed;
   }
 }
