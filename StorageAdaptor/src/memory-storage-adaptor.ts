@@ -11,8 +11,8 @@ declare global {
 export class MemoryStorageAdaptor implements StorageAdaptor {
   public recordings = new Map<string, ClipRecord>();
 
-  constructor() {
-    if (import.meta.env.DEV) {
+  constructor(devMode = false) {
+    if (devMode) {
       globalThis._mock_storage = this;
       console.log(
         "🛠️ Inspection ready: Type `_mock_storage` in the browser console.",

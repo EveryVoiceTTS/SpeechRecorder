@@ -8,8 +8,10 @@
     "nextcloud",
     "picklist",
     "PUNCT",
+    "speechrecorder",
     "Unvalidated",
-    "Vali"
+    "Vali",
+    "wicg"
   ],
   "ignoreWords": [],
   "import": []

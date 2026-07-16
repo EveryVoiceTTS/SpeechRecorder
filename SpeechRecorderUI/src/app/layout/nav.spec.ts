@@ -2,6 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 
 import { Nav } from './nav';
+import { provideTestConfigService } from '../../testing/config-service.testing';
 
 describe('Nav', () => {
   let component: Nav;
@@ -10,7 +11,7 @@ describe('Nav', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Nav],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), provideTestConfigService()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Nav);
