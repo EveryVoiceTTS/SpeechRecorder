@@ -4,7 +4,11 @@
 import { Provider } from '@angular/core';
 
 import { ConfigService } from '@/app/core/services/config';
-import { createTestCommunityConfig } from './community-config.fixture';
+import {
+  createStorageConfig,
+  createTestAuthConfig,
+  createTestCommunityConfig,
+} from './community-config.fixture';
 
 /**
  * Provides ConfigService with a stable default config for unit tests.
@@ -14,6 +18,8 @@ export function provideTestConfigService(): Provider {
     provide: ConfigService,
     useValue: {
       getConfig: createTestCommunityConfig,
+      getAuthConfig: createTestAuthConfig,
+      getStorageConfig: createStorageConfig,
     },
   };
 }

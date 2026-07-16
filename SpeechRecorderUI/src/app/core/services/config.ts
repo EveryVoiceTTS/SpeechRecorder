@@ -5,9 +5,13 @@ import { Service } from '@angular/core';
 import { parseCommunityConfig } from '@speech-recorder/storage-adaptor';
 
 import { environment } from '@/environments/environment';
-import { CommunityConfig } from '../models/community-config';
+import type { CommunityConfig, AuthConfig, StorageConfig } from '../models/config';
 
 const DEV_CONFIG_KEY = 'speechrecorder.dev.communityConfigPath';
+
+const loadNotCalledError = new Error(
+  'Config not loaded. Ensure ConfigService.load() runs at app startup.',
+);
 
 /**
  * Provides the active community configuration.
@@ -15,6 +19,8 @@ const DEV_CONFIG_KEY = 'speechrecorder.dev.communityConfigPath';
 @Service()
 export class ConfigService {
   private config: CommunityConfig | null = null;
+  private authConfig: AuthConfig | null = null;
+  private storageConfig: StorageConfig | null = null;
 
   async load(): Promise<void> {
     const configPath = this.resolveConfigPath();
@@ -29,7 +35,9 @@ export class ConfigService {
 
     parseResult.match(
       (parsed) => {
-        this.config = parsed;
+        this.config = { community: parsed.community, recording: parsed.recording };
+        this.authConfig = parsed.authentication;
+        this.storageConfig = { backend: parsed.backend, localBackup: parsed.localBackup };
       },
       (err) => {
         if (err.source === 'yaml') {
@@ -46,10 +54,18 @@ export class ConfigService {
   }
 
   getConfig(): CommunityConfig {
-    if (!this.config) {
-      throw new Error('Config not loaded. Ensure ConfigService.load() runs at app startup.');
-    }
-    return this.config;
+    if (this.config) return this.config;
+    throw loadNotCalledError;
+  }
+
+  getStorageConfig(): StorageConfig {
+    if (this.storageConfig) return this.storageConfig;
+    throw loadNotCalledError;
+  }
+
+  getAuthConfig(): AuthConfig {
+    if (this.authConfig) return this.authConfig;
+    throw loadNotCalledError;
   }
 
   private resolveConfigPath(): string {

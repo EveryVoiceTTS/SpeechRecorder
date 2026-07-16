@@ -1,7 +1,7 @@
 // AI-assisted: Code in this file was generated with help from GitHub Copilot
 // (model: Azure GPT 5.3 Codex) on 2026-07-16.
 
-import { CommunityConfig } from '@/app/core/models/community-config';
+import type { CommunityConfig, AuthConfig, StorageConfig } from '@/app/core/models/config';
 
 /**
  * Default typed community config fixture for unit tests.
@@ -18,6 +18,20 @@ export function createTestCommunityConfig(): CommunityConfig {
       minClipDurationMs: 100,
       maxClipDurationMs: 10000,
       samplingRate: 48000,
+    },
+  };
+}
+
+export function createTestAuthConfig(): AuthConfig {
+  return {
+    type: 'none',
+  };
+}
+
+export function createStorageConfig(): StorageConfig {
+  return {
+    backend: {
+      type: 'memory',
     },
     localBackup: false,
   };
