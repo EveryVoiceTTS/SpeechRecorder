@@ -71,21 +71,53 @@ export class ConfigService {
   private resolveConfigPath(): string {
     const fallback = environment.communityConfigPath;
 
-    // Production: fixed config path only.
-    if (environment.production) {
+    // fixed config path only
+    if (!environment.allowConfigPathOverride) {
       return fallback;
     }
 
-    // Dev-only override from query param.
+    // Dev and QAT only override from query param.
     const params = new URLSearchParams(window.location.search);
-    const fromQuery = params.get('communityConfig');
+    const fromQuery = this.toLocalConfigPath(params.get('communityConfig'));
     if (fromQuery) {
       sessionStorage.setItem(DEV_CONFIG_KEY, fromQuery);
       return fromQuery;
     }
 
-    // Dev-only fallback to previously selected override.
-    const fromSession = sessionStorage.getItem(DEV_CONFIG_KEY);
+    // fallback to previously selected override.
+    const fromSession = this.toLocalConfigPath(sessionStorage.getItem(DEV_CONFIG_KEY));
     return fromSession || fallback;
+  }
+
+  /**
+   * Allows only local app-relative config paths.
+   * Rejects absolute/protocol URLs and traversal attempts.
+   */
+  private toLocalConfigPath(candidate: string | null): string | null {
+    if (!candidate) {
+      return null;
+    }
+
+    const trimmed = candidate.trim();
+    if (!trimmed) {
+      return null;
+    }
+
+    // Reject protocol URLs and protocol-relative URLs.
+    if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed) || trimmed.startsWith('//')) {
+      return null;
+    }
+
+    // Keep path local and predictable.
+    if (trimmed.includes('..') || trimmed.includes('\\')) {
+      return null;
+    }
+
+    // Optionally constrain to config area.
+    if (!(trimmed.startsWith('/config/') || trimmed.startsWith('./config/'))) {
+      return null;
+    }
+
+    return trimmed;
   }
 }
