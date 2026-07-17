@@ -38,9 +38,8 @@ describe("parseCommunityConfig()", () => {
 
           backend:
             type: google_drive
-            rootFolderId: 1234
+            root_folder_id: a1234bc
             
-
           recording:
             target_clips_per_sentence: 1
             min_clip_duration_ms: 200
@@ -49,7 +48,8 @@ describe("parseCommunityConfig()", () => {
 
           authentication:
             type: google
-            client_id: abc-123
+            client_id: abc123
+            redirect_uri: http://redirect.com
         `;
       const result = parseCommunityConfig(yaml);
 
@@ -100,7 +100,7 @@ describe("parseCommunityConfig()", () => {
 
               backend:
                 type: google_drive
-                rootFolderId: 1234
+                root_folder_id: a1234
 
               recording:
                 target_clips_per_sentence: 1
@@ -117,6 +117,7 @@ describe("parseCommunityConfig()", () => {
         },
         (err) => {
           expect(err.source).toBe("validation");
+
           if (err.source === "validation") {
             expect(err.errors).toHaveLength(1);
             expect(err.errors[0].field).toBe("authentication");

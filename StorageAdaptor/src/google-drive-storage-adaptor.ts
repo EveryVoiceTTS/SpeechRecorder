@@ -40,16 +40,33 @@ export type GoogleDriveStorageAdaptorStatus =
   | "initializing"
   | "authenticating"
   | "authenticated"
+  | "incorrect_configuration"
+  | "insufficient_permission"
   | "ready";
+
+/**
+ * class GoogleDriveClient
+ *
+ * Get's access_token from google auth
+ */
 export class GoogleDriveClient {
   public token: string;
   private authConfig: GoogleAuthServiceConfig;
 
+  /**
+   *
+   * @param authConfig : GoogleAuthServiceConfig
+   */
   constructor(authConfig: GoogleAuthServiceConfig) {
     this.authConfig = authConfig;
     this.token =
       window.sessionStorage.getItem(TOKEN_KEY) || this.getTokens() || "";
   }
+  /**
+   *
+   * @param login_hint string user address
+   * @returns
+   */
   public async oauthSignIn(login_hint?: string | undefined): Promise<string> {
     return new Promise((resolve) => {
       //console.log("oauthSignIn login");
@@ -105,15 +122,9 @@ export class GoogleDriveClient {
       // Add form to page and submit it to open the OAuth 2.0 endpoint.
       window.document.body.appendChild(form);
       form.submit();
-      const checkResponse = async (
-        popup: Window | null,
-        resolve: {
-          (value: string | PromiseLike<string>): void;
-          (arg0: string): void;
-        },
-      ) => {
+      const checkResponse = async (popup: Window | null) => {
         try {
-          if (popup !== null && popup.location.hash.indexOf("state=") > -1) {
+          if (popup && popup.location.hash.indexOf("state=") > -1) {
             //console.log("popup", popup.location.hash);
             const data = popup.location.hash
               .split("&")
@@ -129,9 +140,10 @@ export class GoogleDriveClient {
 
             popup?.close();
 
-            resolve(this.token);
+            //resolve(this.token);
             //console.log("oauthSignIn got token");
             //console.log("oauthSignIn login completed");
+            return Promise.resolve(this.token);
           }
         } catch (err) {
           //ignore cross origin error
@@ -141,17 +153,25 @@ export class GoogleDriveClient {
         if (popup) {
           if (!popup.closed)
             //keep checking the popup for access_token
-            setTimeout(() => checkResponse(popup, resolve), 800);
+            await new Promise((resolve) => setTimeout(resolve, 800));
+          return checkResponse(popup);
+        } else {
+          throw new Error("Popup closed prematurely");
         }
       };
 
       form.remove();
       window.document.getElementById("loginForm")?.remove();
       //console.log("checking response");
-      checkResponse(popup, resolve);
+      if (popup) checkResponse(popup);
+      resolve("");
     });
   }
 
+  /**
+   *
+   * @returns string: access_token
+   */
   public getTokens(): string {
     if (this.token === "") {
       const data = window.location.hash
@@ -170,13 +190,25 @@ export class GoogleDriveClient {
   }
 }
 /**
- * class GoogleDriveStorageAdaptor
+ * class **GoogleDriveStorageAdaptor**
  * implements StorageAdaptor
- * Connects to a google drive by impersonation a user
- *  Use the GoogleAuthService to get the refresh token
- * @param driveConfig project configuration
- * @param coordinatorRefreshToken valid refresh_token for the Oauth Credentials
- * @param printDebug optional flag to enter verbose mode
+ *
+ * Connects to a google drive using a user's google account
+ *
+ * Configuration, Session and Permission issues are thrown as Errors.
+ * Your Application logic must  handle these
+ *
+ * **RISK INFORMATION**
+ *
+ * The folder provided via config must be shared with the user, granting write access to that folder.
+ * Any account with write access to the shared folder can create, modify, or delete files in it,
+ * whether through this application or directly via Drive (web UI, desktop sync, other API clients).
+ * This adaptor has no way to prevent or detect such changes, so data integrity depends entirely on
+ * trusting every account the folder is shared with and on Drive's own sharing/permission controls.
+ *
+ * @param driveConfig **GoogleDriveConfig**, project configuration
+ * @param authConfig **GoogleAuthServiceConfig**, valid  Oauth Credentials
+ * @param printDebug **boolean**, optional flag to enter verbose mode
  */
 export class GoogleDriveStorageAdaptor implements StorageAdaptor {
   private rootFolderId!: string;
@@ -196,6 +228,8 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
    * @param driveConfig project configuration
    * @param authConfig valid  Oauth Credentials
    * @param printDebug optional flag to enter verbose mode
+  
+   * ]
    */
   constructor(
     driveConfig: GoogleDriveConfig,
@@ -206,29 +240,10 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
     this.driveConfig = driveConfig;
     this.authConfig = authConfig;
     this.printDebug = printDebug;
-    this.authenticate()
-      .then(() =>
-        this.initializeDriveClient()
-          .then(() => {
-            this.debugLog("✅ GoogleDriveStorageAdaptor is ready");
-
-            setInterval(() => {
-              console.log("Session expired");
-              this.reAuthenticate();
-            }, 3590 * 1000);
-            this.status = "ready";
-          })
-          .catch((err) => {
-            console.log(err);
-            if ((err.message as unknown as string).includes("401")) {
-              this.reAuthenticate();
-            }
-          }),
-      )
-      .catch((err) => console.error(err));
   }
   private async authenticate(): Promise<void> {
     this.status = "authenticating";
+    this.debugLog("authenticating");
     const client = new GoogleDriveClient(this.authConfig);
     await client.oauthSignIn(this.userInfo?.emailAddress);
     this.debugLog("authentication completed");
@@ -257,10 +272,58 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
 
     return Promise.resolve();
   }
+  private async checkSessionStatus(): Promise<boolean> {
+    // Small metadata check to evaluate API connection viability
+    const response = await fetch(
+      "https://www.googleapis.com/drive/v3/about?fields=user",
+      {
+        method: "GET",
+        headers: { Authorization: `Bearer ${this.accessToken}` },
+      },
+    );
 
-  private async validateSessionStatus(): Promise<void> {
-    const status = await this.healthCheck();
-    if (!status.ok) await this.reAuthenticate();
+    if (response.ok && response.status < 400) {
+      const user = (await response.json())?.user;
+
+      if (user?.emailAddress) {
+        this.userInfo = user;
+        //console.log(this.userInfo, response);
+        window.sessionStorage.setItem("user", JSON.stringify(this.userInfo));
+        return true;
+      } else {
+        throw new Error("Account not found");
+      }
+    } else {
+      throw new Error(response.status + ": " + response.statusText);
+    }
+  }
+
+  private async validateSessionStatus(): Promise<boolean> {
+    try {
+      await this.checkSessionStatus();
+    } catch (err) {
+      console.log(err);
+      if (((err as Error).message as unknown as string).includes("401")) {
+        await this.reAuthenticate();
+        return this.checkSessionStatus();
+      }
+    }
+    return true;
+  }
+  private async waitForStatus(
+    status: GoogleDriveStorageAdaptorStatus,
+  ): Promise<void> {
+    if (status === this.status) {
+      return;
+    }
+    if (this.hasErrorState()) throw new Error(this.status);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    return this.waitForStatus(status);
+  }
+  private hasErrorState(): boolean {
+    return ["incorrect_configuration", "insufficient_permission"].includes(
+      this.status,
+    );
   }
   /**
    * verbose debug messages
@@ -271,6 +334,7 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
   private debugLog(message: string, param: unknown = "", ...params: unknown[]) {
     if (this.printDebug) console.log(`[DEBUG]${message}`, param, ...params);
   }
+
   private driveGetRequestHead(): RequestInit {
     return {
       method: "GET",
@@ -299,17 +363,24 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
   }
   /**
    * Checks the connection to the Drive
-   * Initializes the folder structure
+   * Initializes the folder structure.
+   * **You must call this function before using the Adaptor**
    * @returns instance of this class
+   * @throws Promise.reject
+   * `Failed to validate session`
+   * `--The account does not have access to the folder specified in the config--`,
+   * `Editor/Owner permission to the folder required`
    */
   public async initializeDriveClient(): Promise<GoogleDriveStorageAdaptor> {
     this.debugLog("init GoogleDriveStorageAdaptor", this.driveConfig);
-    const status = await this.healthCheck();
-    this.debugLog("init GoogleDriveStorageAdaptor", status);
-    if (!status.ok) throw new Error(status.message);
-    await this.initializeFolderStructure();
-    console.info("✅ GoogleDriveStorageAdaptor is ready");
+    await this.authenticate();
+    if (await this.validateSessionStatus()) {
+      this.debugLog("init GoogleDriveStorageAdaptor", this.status);
 
+      await this.initializeFolderStructure();
+    } else {
+      throw new Error("Failed to validate session");
+    }
     return this;
   }
 
@@ -321,8 +392,9 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
     // confirm the root folder id
     this.rootFolderId = this.driveConfig.rootFolderId;
     if (this.rootFolderId == null) {
+      this.status = "incorrect_configuration";
       throw new Error(
-        `--The account does not have access to the folder  specified in the config--`,
+        `--The account does not have access to the folder specified in the config--`,
       );
     }
     this.debugLog(
@@ -332,7 +404,8 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
     console.info("  ✅ Connected to Folder");
 
     if (!(await this.canEditFile(this.rootFolderId))) {
-      throw new Error(`Editor/Owner permission to the folder  required`);
+      this.status = "insufficient_permission";
+      throw new Error(`Editor/Owner permission to the folder required`);
     }
     console.info("   ✅ Can write to shared folder");
 
@@ -361,13 +434,16 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
         folderName,
         this.rootFolderId,
       );
-      if (!(await this.canEditFile(folder.id))) {
+      if (folder && !(await this.canEditFile(folder.id))) {
+        this.status = "insufficient_permission";
         throw new Error(
           `Editor permission to the folder ${folder.name}' required`,
         );
       }
       console.info("  ✅ Created or found ", folderName);
     }
+    this.status = "ready";
+    console.info("✅ GoogleDriveStorageAdaptor is ready");
   }
   /**
    * get user permissions for the file/folder
@@ -410,7 +486,7 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
   private async getOrCreateFolder(
     name: string,
     parentId?: string,
-  ): Promise<GoogleFolderMeta> {
+  ): Promise<GoogleFolderMeta | null> {
     this.debugLog("getOrCreateFolder", name, parentId);
 
     //check for if folder exists in local cache
@@ -429,7 +505,7 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
     this.debugLog("init GoogleDriveStorageAdaptor.getOrCreateFolder", query);
     const find = await this.driveFilesList(query);
     this.debugLog(
-      "init GoogleDriveStorageAdaptor.getOrCreateFolder query response",
+      "init GoogleDriveStorageAdaptor.getOrCreatefolder query response",
       find,
     );
     if (find.length === 1 && find[0].id) {
@@ -615,11 +691,12 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
         MAIN_FOLDERS.METADATA_FOLDER,
         this.rootFolderId,
       );
-
-      const file = await this.driveGetFileMeta(path, metaFolderInfo.id);
-      console.log("got file", file);
-      if (file && file.id)
-        return [await this.readJsonFile<AudioMetadata[]>(file.id), file.id];
+      if (metaFolderInfo) {
+        const file = await this.driveGetFileMeta(path, metaFolderInfo.id);
+        //console.log("got file", file);
+        if (file && file.id)
+          return [await this.readJsonFile<AudioMetadata[]>(file.id), file.id];
+      }
     } catch (err) {
       this.debugLog("ERROR getSpeakerMetaData " + path + "\n\n" + err);
       throw err;
@@ -634,22 +711,23 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
     let speakerRecord: AudioMetadata[] = metaInfo[0] || [];
     const metaFileID: string = metaInfo[1];
     speakerRecord = speakerRecord.concat(metadata);
-    console.log("speaker record", speakerRecord, metadata);
+    //console.log("speaker record", speakerRecord, metadata);
     const mimeType = "application/json";
     //decide if this is a new file or it is an update
     if (metaFileID === "") {
       //is a new file
-      const metaFolderInfo = this.getOrCreateFolder(
+      const metaFolderInfo = await this.getOrCreateFolder(
         MAIN_FOLDERS.METADATA_FOLDER,
         this.rootFolderId,
       );
-      return this.writeFile(
-        path,
-        new Blob([JSON.stringify(speakerRecord)], {
-          type: mimeType,
-        }),
-        [(await metaFolderInfo).id],
-      );
+      if (metaFolderInfo)
+        return this.writeFile(
+          path,
+          new Blob([JSON.stringify(speakerRecord)], {
+            type: mimeType,
+          }),
+          [metaFolderInfo?.id],
+        );
     }
     return this.updateFile(
       metaFileID,
@@ -664,86 +742,113 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
    * The audio would be save in the folder {project_folder}/recordings/{sentence_id}/{clip_id}.wav
    * The meta data of the speaker would be updated
    * @param clip
+   * @throws Error "incorrect configuration", "insufficient permission",
+   * "Failed to validate session","Failed to save the file, could not create folder"
    */
   async saveRecording(clip: ClipRecord): Promise<void> {
     this.debugLog("saveRecording", clip);
-    //check session
-    await this.validateSessionStatus();
-
+    //check status
+    if (this.hasErrorState()) {
+      throw new Error(this.status.replace("_", " "));
+    }
+    if (this.status !== "ready") {
+      await this.waitForStatus("ready");
+    }
+    if (!(await this.validateSessionStatus())) {
+      //check session
+      throw new Error("Failed to validate session");
+    }
     const { audioData, ...metadata } = clip;
 
     const targetFolderId = await this.getOrCreateSentenceFolder(
       metadata.sentenceId,
     );
-    this.writeFile(`${metadata.clipId}.wav`, audioData, [targetFolderId]).then(
-      () => {
+    if (targetFolderId) {
+      this.writeFile(`${metadata.clipId}.wav`, audioData, [
+        targetFolderId,
+      ]).then(() => {
         this.saveSpeakerMetaData(this.speakerMetadataPath(clip), [
           metadata,
         ]).then(() => {
           this.debugLog("✅ saveRecording ", metadata);
         });
-      },
-    );
+      });
+    } else {
+      throw new Error("Failed to save the file, could not create folder");
+    }
   }
 
-  // Stubs for your interface compliance
+  /**
+   * Takes a list of clips and saves it the drive.
+   * The audio would be save in the folder {project_folder}/recordings/{sentence_id}/{clip_id}.wav
+   * The meta data of the speaker would be updated
+   * @param clips
+   * @throws Error "incorrect configuration", "insufficient permission",
+   * "Failed to validate session","Failed to save the file, could not create folder"
+   */
   async batchSaveRecordings(clips: ClipRecord[]): Promise<void> {
     this.debugLog("saveRecording", clips);
+    //check status
+    if (this.hasErrorState()) {
+      throw new Error(this.status.replace("_", " "));
+    }
+
+    if (this.status !== "ready") {
+      await this.waitForStatus("ready");
+    }
     //check session
 
-    await this.validateSessionStatus();
-
+    if (!(await this.validateSessionStatus())) {
+      throw new Error("Failed to validate session");
+    }
     const subFolder = await this.getOrCreateSentenceFolder(clips[0].speakerId);
-    //save all the audio
-    const saveAudios = clips.map(async (clip) => {
-      return this.writeFile(`${clip.clipId}.wav`, clip.audioData, [subFolder]);
-    });
-
-    Promise.allSettled(saveAudios).then(() => {
-      const metadata = clips.map<AudioMetadata>(
-        ({ audioData, ...metadata }) => {
-          void audioData;
-          return metadata;
-        },
-      );
-      const metaFilename = this.speakerMetadataPath(clips[0]);
-      this.saveSpeakerMetaData(metaFilename, metadata).then(() => {
-        this.debugLog("✅ batchSaveRecordings ", metadata);
+    if (subFolder) {
+      //save all the audio
+      const saveAudios = clips.map(async (clip) => {
+        return this.writeFile(`${clip.clipId}.wav`, clip.audioData, [
+          subFolder,
+        ]);
       });
-    });
+
+      Promise.allSettled(saveAudios).then(() => {
+        const metadata = clips.map<AudioMetadata>(
+          ({ audioData, ...metadata }) => {
+            void audioData;
+            return metadata;
+          },
+        );
+        const metaFilename = this.speakerMetadataPath(clips[0]);
+        this.saveSpeakerMetaData(metaFilename, metadata).then(() => {
+          this.debugLog("✅ batchSaveRecordings ", metadata);
+        });
+      });
+    } else {
+      throw new Error("Failed to save, could not create folder");
+    }
   }
   /**
    * check API connection viability
    * @returns the Health Status {ok:boolean, message:string}
    */
   async healthCheck(): Promise<HealthStatus> {
-    try {
-      // Small metadata check to evaluate API connection viability
-      const response = await fetch(
-        "https://www.googleapis.com/drive/v3/about?fields=user",
-        {
-          method: "GET",
-          headers: { Authorization: `Bearer ${this.accessToken}` },
-        },
-      );
-      const user = (await response.json())?.user;
-      if (user?.emailAddress) {
-        this.userInfo = user;
-        //console.log(this.userInfo, response);
-        window.sessionStorage.setItem("user", JSON.stringify(this.userInfo));
-      }
-      return {
-        ok: response.ok,
-        message: response.ok
-          ? "✅ Connected to Google Drive"
-          : `❌ Google API returned status ${response.status}`,
-      };
-    } catch (e) {
+    if (this.hasErrorState()) {
       return {
         ok: false,
-        message: "  ❌ not connected to Google Drive \n" + e,
+        message: this.status.replace("_", " "),
       };
     }
+    try {
+      await this.validateSessionStatus();
+    } catch (err) {
+      return {
+        ok: false,
+        message: (err as Error).message || "failed to validate session",
+      };
+    }
+    return {
+      ok: true,
+      message: this.status.replace("_", " "),
+    };
   }
 
   /**
@@ -752,17 +857,29 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
    * @param sentenceId
    * @returns fileId
    */
-  private async getOrCreateSentenceFolder(sentenceId: string): Promise<string> {
+  private async getOrCreateSentenceFolder(
+    sentenceId: string,
+  ): Promise<string | null> {
+    //check status
+    if (this.hasErrorState()) {
+      throw new Error(this.status.replace("_", " "));
+    }
     this.debugLog("Check session");
-    await this.validateSessionStatus();
-
+    if (!(await this.validateSessionStatus())) {
+      throw new Error("failed to validate session");
+    }
     this.debugLog("getOrCreateSentenceFolder", sentenceId);
     const recordingFolder = await this.getOrCreateFolder(
       MAIN_FOLDERS.RECORDINGS_FOLDER,
       this.rootFolderId,
     );
-
-    const folder = await this.getOrCreateFolder(sentenceId, recordingFolder.id);
-    return folder.id;
+    if (recordingFolder) {
+      const folder = await this.getOrCreateFolder(
+        sentenceId,
+        recordingFolder.id,
+      );
+      if (folder) return folder.id;
+    }
+    return null;
   }
 }

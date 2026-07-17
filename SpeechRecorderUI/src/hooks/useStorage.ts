@@ -55,30 +55,29 @@ export function useStorage(config: CommunityConfig | null): UseStorageResult {
             config?.authentication as GoogleAuthServiceConfig;
 
           if (gDriveConfig && gAuthConfig) {
-            const googleStorage = new GoogleDriveStorageAdaptor(
-              gDriveConfig,
-              gAuthConfig,
-              //window.location.hostname.includes("localhost"),
-            );
-            //wait for authentication to be completed
-            const checkStatus = (resolve: () => void) => {
+            try {
+              let googleStorage = new GoogleDriveStorageAdaptor(
+                gDriveConfig,
+                gAuthConfig,
+              );
+              //wait for authentication to be completed
+              googleStorage = await googleStorage.initializeDriveClient();
+
               if (googleStorage.status === "ready") {
-                resolve();
-                return;
+                setStorage(
+                  config?.localBackup
+                    ? new TeeStorageAdaptor(
+                        new LocalStorageAdaptor(),
+                        googleStorage,
+                      )
+                    : googleStorage,
+                );
               }
-              setTimeout(() => checkStatus(resolve), 800);
-            };
-            const waitForReady = (): Promise<void> =>
-              new Promise((resolve) => checkStatus(resolve));
-            await waitForReady();
-            setStorage(
-              config?.localBackup
-                ? new TeeStorageAdaptor(
-                    new LocalStorageAdaptor(),
-                    googleStorage,
-                  )
-                : googleStorage,
-            );
+            } catch (err) {
+              console.error(err);
+              //TODO: need to handle incorrect configuration
+              //TODO: need to handle insufficient permission
+            }
           } else {
             console.error(
               gDriveConfig == undefined

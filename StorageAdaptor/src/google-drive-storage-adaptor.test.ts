@@ -1,8 +1,16 @@
-import { describe, it, expect, beforeEach, beforeAll, vi } from "vitest";
-import { setupServer } from "msw/node";
+import {
+  describe,
+  it,
+  expect,
+  beforeEach,
+  beforeAll,
+  afterAll,
+  vi,
+} from "vitest";
+import { SetupServer, setupServer } from "msw/node";
 import { http, HttpResponse } from "msw";
 import { ClipRecord } from "./types";
-import type { AudioMetadata } from "./types";
+
 import type { GoogleDriveConfig, GoogleAuthServiceConfig } from "./config";
 import { GoogleDriveStorageAdaptor } from "./google-drive-storage-adaptor";
 
@@ -15,8 +23,8 @@ const sampleClip: Readonly<ClipRecord> = {
   sampleRate: 48000,
   sentenceId: "sentence1",
 };
-const responses = [
-  http.get(/permissions$/, () => {
+const responses = {
+  permissions: http.get(/permissions$/, () => {
     return HttpResponse.json({
       permissions: [
         {
@@ -41,7 +49,7 @@ const responses = [
       kind: "drive#permissionList",
     });
   }),
-  http.get(/about/, () =>
+  about: http.get(/about/, () =>
     HttpResponse.json({
       user: {
         kind: "drive#user",
@@ -54,7 +62,7 @@ const responses = [
       },
     }),
   ),
-  http.get(/files/, ({ request }) => {
+  getFiles: http.get(/files/, ({ request }) => {
     const url = new URL(request.url);
     if (
       url.searchParams.get("q")?.includes("application/vnd.google-apps.folder")
@@ -105,64 +113,234 @@ const responses = [
       incompleteSearch: false,
     });
   }),
-  http.post(/files/, () => {
+  postFiles: http.post(/files/, async ({ request }) => {
+    const postData = await request.json();
+    //if creating a folder
+    if (
+      postData &&
+      postData["mimeType"] &&
+      postData["mimeType"] === "application/vnd.google-apps.folder"
+    ) {
+      return HttpResponse.json({
+        kind: "drive#file",
+        id: "someId",
+        name: (postData && postData["name"]) || "folder",
+        mimeType: "application/vnd.google-apps.folder",
+      });
+    }
+
     return HttpResponse.json({
       kind: "drive#file",
       id: "10",
-      name: "4acd4288-91b5-43e8-8837-543ecd58da2b.wav",
-      mimeType: "audio/wav",
+      name: "somefile",
+      mimeType: (postData && postData["mimeType"]) || "audio/wav",
     });
   }),
-  http.patch(/file/, () =>
+  pathFile: http.patch(/file/, () =>
     HttpResponse.json({
       id: "saveid",
     }),
   ),
-];
-const server = setupServer(...responses);
+};
 
-beforeAll(() => {
-  server.listen({ onUnhandledRequest: "error" });
-});
+const driveConfig: GoogleDriveConfig = {
+  rootFolderId: "abc",
+  type: "google_drive",
+};
+const authConfig: GoogleAuthServiceConfig = {
+  type: "google",
+  clientId: "someid",
+  redirectUri: "http://redirect.com",
+};
+
 describe("GoogleDriveStorageAdaptor basics ", () => {
-  let adaptor: GoogleDriveStorageAdaptor;
-  const driveConfig: GoogleDriveConfig = {
-    rootFolderId: "abc",
-    type: "google_drive",
-  };
-  const authConfig: GoogleAuthServiceConfig = {
-    type: "google",
-    clientId: "someid",
-    redirectUri: "http://redirect.com",
-  };
-  adaptor = new GoogleDriveStorageAdaptor(driveConfig, authConfig, true);
-  let logSpy;
-  const healthCheckSpy = vi.spyOn(adaptor, "healthCheck");
+  const adaptor: GoogleDriveStorageAdaptor = new GoogleDriveStorageAdaptor(
+    driveConfig,
+    authConfig,
+    false,
+  );
+
+  const validateSessionStatus = vi.spyOn(
+    adaptor as unknown as Record<string, unknown>,
+    "validateSessionStatus",
+  );
 
   const getOrCreateSentenceFolderSpy = vi.spyOn(
-    adaptor as unknown,
+    adaptor as unknown as Record<string, unknown>,
     "getOrCreateSentenceFolder",
   );
-  const writeFileSpy = vi.spyOn(adaptor as unknown, "writeFile");
-  beforeEach(() => {
-    expect(window).toBeDefined();
-    logSpy = vi.spyOn(console, "log");
+  const writeFileSpy = vi.spyOn(
+    adaptor as unknown as Record<string, unknown>,
+    "writeFile",
+  );
+  const updateFileSpy = vi.spyOn(
+    adaptor as unknown as Record<string, unknown>,
+    "updateFile",
+  );
+  adaptor.initializeDriveClient();
+  const server = setupServer(...Object.values(responses));
+  beforeAll(() => {
+    server.listen({ onUnhandledRequest: "error" });
+  });
+  afterAll(() => {
+    // Disable request interception and clean up.
+    server.close();
+  });
+  beforeEach(async () => {
+    await expect(window).toBeDefined();
   });
   it("should pass health check", async () => {
     const status = await adaptor.healthCheck();
 
-    expect(status.ok).toBe(true);
+    await expect(status.ok).toBe(true);
   });
   it("should save a recording", async () => {
     await adaptor.saveRecording(sampleClip);
-    expect(healthCheckSpy).toHaveBeenCalled();
-    expect(getOrCreateSentenceFolderSpy).toHaveBeenCalled();
-    expect(writeFileSpy).toHaveBeenCalled();
+    await expect(validateSessionStatus).toHaveBeenCalled();
+    await expect(getOrCreateSentenceFolderSpy).toHaveBeenCalled();
+    await expect(writeFileSpy).toHaveBeenCalled();
   });
   it("should batch save recordings", async () => {
     await adaptor.batchSaveRecordings([sampleClip, sampleClip]);
-    expect(healthCheckSpy).toHaveBeenCalled();
-    expect(getOrCreateSentenceFolderSpy).toHaveBeenCalled();
-    expect(writeFileSpy).toHaveBeenCalled();
+    await expect(validateSessionStatus).toHaveBeenCalled();
+    await expect(getOrCreateSentenceFolderSpy).toHaveBeenCalled();
+    await expect(writeFileSpy).toHaveBeenCalled();
+    await expect(updateFileSpy).toHaveBeenCalled();
+  });
+});
+describe("GoogleDriveStorageAdaptor error handling", async () => {
+  let server: SetupServer;
+  let adaptor: GoogleDriveStorageAdaptor;
+
+  beforeAll(async () => {
+    server = setupServer(...Object.values(responses));
+    server.listen();
+    adaptor = new GoogleDriveStorageAdaptor(driveConfig, authConfig, false);
+    await adaptor.initializeDriveClient();
+    server.close();
+    await expect(window).toBeDefined();
+    window.sessionStorage.setItem("drive", "1");
+  });
+
+  it("should try to reauthenticate after expired session", async () => {
+    const abnormalResponse = {
+      ...responses,
+      about: http.get(
+        /about/,
+        () =>
+          new HttpResponse(null, {
+            status: 401,
+            statusText: "(Unauthorized)",
+          }), //access_token has expired
+      ),
+    };
+
+    server = setupServer(...Object.values(abnormalResponse));
+    server.listen();
+
+    const validateSessionStatus = vi.spyOn(
+      adaptor as unknown as Record<string, unknown>,
+      "validateSessionStatus",
+    );
+    const reAuthenticate = vi.spyOn(
+      adaptor as unknown as Record<string, unknown>,
+      "reAuthenticate",
+    );
+
+    await expect(async () =>
+      adaptor.saveRecording(sampleClip),
+    ).rejects.toThrow();
+
+    await expect(validateSessionStatus).toHaveBeenCalled();
+    await expect(reAuthenticate).toHaveBeenCalled();
+    await expect((await adaptor.healthCheck()).ok).toBe(false);
+    server.close();
+  });
+  it("should try to create folders on initialization if folder is empty", async () => {
+    const abnormalResponse = {
+      ...responses,
+      getFiles: http.get(/files/, () => HttpResponse.json({ files: [] })),
+    }; //
+
+    server = setupServer(...Object.values(abnormalResponse));
+    server.listen();
+    const storage = new GoogleDriveStorageAdaptor(
+      driveConfig,
+      authConfig,
+      false,
+    );
+
+    const driveFilesListSpy = vi.spyOn(
+      storage as unknown as Record<string, unknown>,
+      "driveFilesList",
+    );
+    const driveFileCreateSpy = vi.spyOn(
+      storage as unknown as Record<string, unknown>,
+      "driveFileCreate",
+    );
+    const validateSessionStatus = vi.spyOn(
+      storage as unknown as Record<string, unknown>,
+      "validateSessionStatus",
+    );
+    await storage.initializeDriveClient();
+    await expect(driveFilesListSpy).toHaveBeenCalled();
+    await expect(driveFileCreateSpy).toHaveBeenCalled();
+    await expect(validateSessionStatus).toHaveBeenCalled();
+    await expect((await storage.healthCheck()).ok).toBe(true);
+    server.close();
+  });
+  it("should fail to initialize adaptor when user does not have access to the shared folder", async () => {
+    const abnormalResponse = {
+      ...responses,
+      permissions: http.get(/permissions$/, () =>
+        HttpResponse.json({
+          permissions: [],
+        }),
+      ),
+    };
+
+    server = setupServer(...Object.values(abnormalResponse));
+    server.listen();
+    const storage = new GoogleDriveStorageAdaptor(
+      driveConfig,
+      authConfig,
+      false,
+    );
+    await expect(async () => storage.initializeDriveClient()).rejects.toThrow();
+    await expect(storage.status).toBe("insufficient_permission");
+    await expect((await storage.healthCheck()).ok).toBe(false);
+
+    server.close();
+  });
+  it("should fail to initialize adaptor when user only has read permission to the shared folder", async () => {
+    const abnormalResponse = {
+      ...responses,
+      permissions: http.get(/permissions$/, () =>
+        HttpResponse.json({
+          permissions: [
+            {
+              id: "1",
+              type: "user",
+              kind: "drive#permission",
+              role: "reader",
+            },
+          ],
+        }),
+      ),
+    }; //
+
+    server = setupServer(...Object.values(abnormalResponse));
+    server.listen();
+    const storage = new GoogleDriveStorageAdaptor(
+      driveConfig,
+      authConfig,
+      false,
+    );
+
+    await expect(async () => storage.initializeDriveClient()).rejects.toThrow();
+
+    await expect(storage.status).toBe("insufficient_permission");
+    await expect((await storage.healthCheck()).ok).toBe(false);
+    server.close();
   });
 });
