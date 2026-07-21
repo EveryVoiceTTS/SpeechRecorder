@@ -56,9 +56,8 @@ export class GoogleAuthService implements AuthService {
    *
    * This method incorporates a short-circuit optimization for active sessions
    * and handles concurrency deduplication. If called multiple times
-   * concurrently (e.g., during React component strict-mode double renders),
-   * subsequent invocations will await the in-flight discovery request rather
-   * than spawning redundant network overhead.
+   * concurrently subsequent invocations will await the in-flight discovery
+   * request rather than spawning redundant network overhead.
    *
    * @returns A Promise that resolves once server metadata is loaded and local
    * session state is hydrated.
@@ -68,7 +67,7 @@ export class GoogleAuthService implements AuthService {
    */
   public async init(): Promise<void> {
     // If already initialized, resolve instantly
-    if (this.isInitialized && this.currentUser) {
+    if (this.isInitialized) {
       return;
     }
 
@@ -117,18 +116,29 @@ export class GoogleAuthService implements AuthService {
    * is resolved via `init()`.`
    */
   public async login(): Promise<void> {
+    await this.init();
+
+    if (!this.authorizationServer.authorization_endpoint) {
+      throw new Error(
+        "OAuth discovery did not provide an authorization endpoint.",
+      );
+    }
+
     const authorizationUrl = new URL(
-      this.authorizationServer.authorization_endpoint!,
+      this.authorizationServer.authorization_endpoint,
     );
     authorizationUrl.searchParams.set("client_id", this.clientId);
     authorizationUrl.searchParams.set("redirect_uri", this.redirectUri);
     authorizationUrl.searchParams.set("scope", this.scope);
 
+    //  Generate state parameter for CSRF mitigation
+    const state = oauth.generateRandomState();
+    sessionStorage.setItem("google_auth_state", state);
+    authorizationUrl.searchParams.set("state", state);
+
     if (this.mode === "implicit") {
-      // Configures Direct Token return bypass path
-      authorizationUrl.searchParams.set("response_type", "token");
+      authorizationUrl.searchParams.set("response_type", "token id_token");
     } else {
-      // Authorization Code Flow configuration
       const codeVerifier = oauth.generateRandomCodeVerifier();
       const codeChallenge =
         await oauth.calculatePKCECodeChallenge(codeVerifier);
@@ -137,8 +147,6 @@ export class GoogleAuthService implements AuthService {
       authorizationUrl.searchParams.set("response_type", "code");
       authorizationUrl.searchParams.set("code_challenge", codeChallenge);
       authorizationUrl.searchParams.set("code_challenge_method", "S256");
-
-      // generates a refresh token
       authorizationUrl.searchParams.set("access_type", "offline");
       authorizationUrl.searchParams.set("prompt", "consent");
     }
@@ -158,17 +166,22 @@ export class GoogleAuthService implements AuthService {
   public async handleCallback(): Promise<AuthUser> {
     await this.init();
 
-    // In implicit mode, params come back in hash segment rather than query strings
     const searchSrc =
       this.mode === "implicit"
         ? new URL(window.location.href.replace("#", "?"))
         : new URL(window.location.href);
 
+    const expectedState =
+      sessionStorage.getItem("google_auth_state") || undefined;
+
     const params = oauth.validateAuthResponse(
       this.authorizationServer,
       this.client,
       searchSrc,
+      expectedState,
     );
+
+    sessionStorage.removeItem("google_auth_state");
 
     let accessToken: string;
     let refreshToken: string | undefined;
@@ -176,21 +189,21 @@ export class GoogleAuthService implements AuthService {
     let expiresIn = 3600;
 
     if (this.mode === "implicit") {
-      // Extract properties directly out of URL fragments
       accessToken = params.get("access_token")!;
       idToken = params.get("id_token") || undefined;
       const expParam = params.get("expires_in");
       if (expParam) expiresIn = parseInt(expParam, 10);
     } else {
-      // Authorization Code Flow handshake paths
       const codeVerifier = sessionStorage.getItem("google_code_verifier");
       if (!codeVerifier)
-        throw new Error("Missing system transaction state (code_verifier).");
+        throw new Error("Missing transaction state (code_verifier).");
 
       const response = await oauth.authorizationCodeGrantRequest(
         this.authorizationServer,
         this.client,
-        oauth.ClientSecretPost(this.clientSecret!),
+        this.clientSecret
+          ? oauth.ClientSecretPost(this.clientSecret)
+          : oauth.None(),
         params,
         this.redirectUri,
         codeVerifier,
@@ -210,35 +223,22 @@ export class GoogleAuthService implements AuthService {
       sessionStorage.removeItem("google_code_verifier");
     }
 
-    // Attempt profile retrieval fallback paths if implicit flow doesn't bundle OIDC JWT
-    let email = "";
-    let name = "";
-    let id = "";
-
-    if (idToken) {
-      const claims = oauth.getValidatedIdTokenClaims({
-        id_token: idToken,
-        access_token: accessToken,
-        token_type: "bearer",
-      })!;
-      id = claims.sub;
-      email = (claims.email as string) || "";
-      name = (claims.name as string) || "";
-    } else {
-      // Fallback profile lookup if OIDC properties are missing in raw token hashes
-      const userInfoRes = await fetch(
-        "https://www.googleapis.com/oauth2/v3/userinfo",
-        {
-          headers: { Authorization: `Bearer ${accessToken}` },
-        },
+    // Validate the ID token claims to extract user profile data
+    if (!idToken) {
+      throw new Error(
+        "Protocol violation: Authorization server failed to return an ID token.",
       );
-      if (userInfoRes.ok) {
-        const profile = await userInfoRes.json();
-        id = profile.sub;
-        email = profile.email;
-        name = profile.name;
-      }
     }
+
+    const claims = oauth.getValidatedIdTokenClaims({
+      id_token: idToken,
+      access_token: accessToken,
+      token_type: "bearer",
+    })!;
+
+    const id = claims.sub;
+    const email = (claims.email as string) || "";
+    const name = (claims.name as string) || "";
 
     this.currentUser = {
       id,
@@ -281,7 +281,6 @@ export class GoogleAuthService implements AuthService {
     }
 
     if (this.currentUser.refreshToken) {
-      console.log("Access token expired. Refreshing...");
       return await this.refreshAccessToken(this.currentUser.refreshToken);
     }
 
@@ -300,7 +299,7 @@ export class GoogleAuthService implements AuthService {
    * if the runtime network token exchange fails.
    */
   private async refreshAccessToken(refreshToken: string): Promise<string> {
-    if (this.mode === "implicit") {
+    if (this.mode === "implicit" || !this.clientSecret) {
       throw new Error("Client secret required for refresh workflows.");
     }
 
@@ -309,7 +308,7 @@ export class GoogleAuthService implements AuthService {
     const response = await oauth.refreshTokenGrantRequest(
       this.authorizationServer,
       this.client,
-      oauth.ClientSecretPost(this.clientSecret!),
+      oauth.ClientSecretPost(this.clientSecret),
       refreshToken,
     );
 
@@ -341,6 +340,7 @@ export class GoogleAuthService implements AuthService {
     this.currentUser = null;
     localStorage.removeItem("google_auth_user");
     sessionStorage.removeItem("google_code_verifier");
+    sessionStorage.removeItem("google_auth_state");
   }
 
   /**
@@ -363,7 +363,7 @@ export class GoogleAuthService implements AuthService {
     const hashParams = new URLSearchParams(window.location.hash.substring(1));
 
     if (this.mode === "code") {
-      return urlParams.has("code");
+      return urlParams.has("code") || urlParams.has("error");
     } else {
       return (
         hashParams.has("access_token") ||
