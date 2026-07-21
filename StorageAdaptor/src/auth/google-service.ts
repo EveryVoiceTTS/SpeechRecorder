@@ -3,6 +3,26 @@ import { AuthService, AuthUser, isSessionExpired } from "./types";
 
 type AuthMode = "implicit" | "code";
 
+type CallbackResult = {
+  accessToken: string;
+  refreshToken?: string;
+  expiresIn: number;
+  claims: Record<string, unknown>;
+};
+
+function decodeJwtPayload(token: string): Record<string, unknown> {
+  const parts = token.split(".");
+  if (parts.length < 2) {
+    throw new Error("Invalid ID token format.");
+  }
+
+  const base64Url = parts[1];
+  const base64 = base64Url.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+  const json = atob(padded);
+  return JSON.parse(json) as Record<string, unknown>;
+}
+
 /**
  * A client-side service managing Google OAuth 2.0 and OpenID Connect (OIDC) authentication.
  *
@@ -137,7 +157,11 @@ export class GoogleAuthService implements AuthService {
     authorizationUrl.searchParams.set("state", state);
 
     if (this.mode === "implicit") {
+      const nonce = oauth.generateRandomNonce();
+      sessionStorage.setItem("google_auth_nonce", nonce);
+
       authorizationUrl.searchParams.set("response_type", "token id_token");
+      authorizationUrl.searchParams.set("nonce", nonce);
     } else {
       const codeVerifier = oauth.generateRandomCodeVerifier();
       const codeChallenge =
@@ -166,14 +190,71 @@ export class GoogleAuthService implements AuthService {
   public async handleCallback(): Promise<AuthUser> {
     await this.init();
 
-    const searchSrc =
-      this.mode === "implicit"
-        ? new URL(window.location.href.replace("#", "?"))
-        : new URL(window.location.href);
-
     const expectedState =
       sessionStorage.getItem("google_auth_state") || undefined;
+    const expectedNonce =
+      sessionStorage.getItem("google_auth_nonce") || undefined;
 
+    const callbackResult =
+      this.mode === "implicit"
+        ? await this.handleImplicitCallback(expectedState, expectedNonce)
+        : await this.handleCodeCallback(expectedState);
+
+    this.currentUser = this.finalizeUserSession(callbackResult);
+    window.history.replaceState({}, document.title, window.location.pathname);
+
+    return this.currentUser;
+  }
+
+  private async handleImplicitCallback(
+    expectedState?: string,
+    expectedNonce?: string,
+  ): Promise<CallbackResult> {
+    const params = new URLSearchParams(window.location.hash.substring(1));
+
+    const returnedState = params.get("state") || undefined;
+    if (!expectedState || !returnedState || returnedState !== expectedState) {
+      throw new Error("Invalid state in authentication response.");
+    }
+
+    const callbackError = params.get("error");
+    if (callbackError) {
+      const description = params.get("error_description") || "";
+      throw new Error(
+        `OAuth error: ${callbackError}${description ? ` (${description})` : ""}`,
+      );
+    }
+
+    sessionStorage.removeItem("google_auth_state");
+
+    const accessToken = params.get("access_token")!;
+    const idToken = params.get("id_token") || undefined;
+    const expParam = params.get("expires_in");
+    const expiresIn = expParam ? parseInt(expParam, 10) : 3600;
+
+    if (!idToken) {
+      throw new Error(
+        "Protocol violation: Authorization server failed to return an ID token.",
+      );
+    }
+
+    const claims = decodeJwtPayload(idToken);
+    const returnedNonce = claims?.nonce as string | undefined;
+    if (!expectedNonce || !returnedNonce || returnedNonce !== expectedNonce) {
+      throw new Error("Invalid nonce in ID token response.");
+    }
+
+    sessionStorage.removeItem("google_auth_nonce");
+
+    return {
+      accessToken,
+      expiresIn,
+      claims,
+    };
+  }
+
+  private async handleCodeCallback(expectedState?: string): Promise<CallbackResult> {
+    const searchSrc = new URL(window.location.href);
     const params = oauth.validateAuthResponse(
       this.authorizationServer,
       this.client,
@@ -183,76 +264,66 @@ export class GoogleAuthService implements AuthService {
 
     sessionStorage.removeItem("google_auth_state");
 
-    let accessToken: string;
-    let refreshToken: string | undefined;
-    let idToken: string | undefined;
-    let expiresIn = 3600;
-
-    if (this.mode === "implicit") {
-      accessToken = params.get("access_token")!;
-      idToken = params.get("id_token") || undefined;
-      const expParam = params.get("expires_in");
-      if (expParam) expiresIn = parseInt(expParam, 10);
-    } else {
-      const codeVerifier = sessionStorage.getItem("google_code_verifier");
-      if (!codeVerifier)
-        throw new Error("Missing transaction state (code_verifier).");
-
-      const response = await oauth.authorizationCodeGrantRequest(
-        this.authorizationServer,
-        this.client,
-        this.clientSecret
-          ? oauth.ClientSecretPost(this.clientSecret)
-          : oauth.None(),
-        params,
-        this.redirectUri,
-        codeVerifier,
-      );
-
-      const result = await oauth.processAuthorizationCodeResponse(
-        this.authorizationServer,
-        this.client,
-        response,
-      );
-
-      accessToken = result.access_token;
-      refreshToken = result.refresh_token;
-      idToken = result.id_token;
-      if (result.expires_in) expiresIn = result.expires_in;
-
-      sessionStorage.removeItem("google_code_verifier");
+    const codeVerifier = sessionStorage.getItem("google_code_verifier");
+    if (!codeVerifier) {
+      throw new Error("Missing transaction state (code_verifier).");
     }
 
-    // Validate the ID token claims to extract user profile data
+    const response = await oauth.authorizationCodeGrantRequest(
+      this.authorizationServer,
+      this.client,
+      this.clientSecret
+        ? oauth.ClientSecretPost(this.clientSecret)
+        : oauth.None(),
+      params,
+      this.redirectUri,
+      codeVerifier,
+    );
+
+    const authResponse = await oauth.processAuthorizationCodeResponse(
+      this.authorizationServer,
+      this.client,
+      response,
+    );
+
+    const idToken = authResponse.id_token;
     if (!idToken) {
       throw new Error(
         "Protocol violation: Authorization server failed to return an ID token.",
       );
     }
 
-    const claims = oauth.getValidatedIdTokenClaims({
-      id_token: idToken,
-      access_token: accessToken,
-      token_type: "bearer",
-    })!;
+    const claims = oauth.getValidatedIdTokenClaims(authResponse) as Record<
+      string,
+      unknown
+    >;
 
-    const id = claims.sub;
-    const email = (claims.email as string) || "";
-    const name = (claims.name as string) || "";
+    sessionStorage.removeItem("google_code_verifier");
 
-    this.currentUser = {
+    return {
+      accessToken: authResponse.access_token,
+      refreshToken: authResponse.refresh_token,
+      expiresIn: authResponse.expires_in || 3600,
+      claims,
+    };
+  }
+
+  private finalizeUserSession(callbackResult: CallbackResult): AuthUser {
+    const id = String(callbackResult.claims.sub || "");
+    const email = String(callbackResult.claims.email || "");
+    const name = String(callbackResult.claims.name || "");
+
+    const user: AuthUser = {
       id,
       email,
       name,
-      accessToken,
-      refreshToken,
-      expiresAt: Date.now() + expiresIn * 1000,
+      accessToken: callbackResult.accessToken,
+      refreshToken: callbackResult.refreshToken,
+      expiresAt: Date.now() + callbackResult.expiresIn * 1000,
     };
 
-    localStorage.setItem("google_auth_user", JSON.stringify(this.currentUser));
-    window.history.replaceState({}, document.title, window.location.pathname);
-
-    return this.currentUser;
+    localStorage.setItem("google_auth_user", JSON.stringify(user));
+    return user;
   }
 
   /**
@@ -341,6 +412,7 @@ export class GoogleAuthService implements AuthService {
     localStorage.removeItem("google_auth_user");
     sessionStorage.removeItem("google_code_verifier");
     sessionStorage.removeItem("google_auth_state");
+    sessionStorage.removeItem("google_auth_nonce");
   }
 
   /**

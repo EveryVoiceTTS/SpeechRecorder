@@ -152,34 +152,28 @@ describe("GoogleAuthService", () => {
     vi.useFakeTimers();
     vi.setSystemTime(now);
 
+    const idTokenPayload = {
+      sub: "user-123",
+      email: "user@example.com",
+      name: "User",
+      aud: "client-id",
+      exp: Math.floor(now / 1000) + 3600,
+      iat: Math.floor(now / 1000),
+      iss: "https://accounts.google.com",
+      nonce: "nonce-1",
+    };
+    const idToken = `header.${btoa(JSON.stringify(idTokenPayload))}.signature`;
+
     Object.defineProperty(window, "location", {
       value: new URL(
-        "http://localhost:3000/callback#access_token=atk&id_token=idt&expires_in=1200&state=ok",
+        `http://localhost:3000/callback#access_token=atk&id_token=${idToken}&expires_in=1200&state=ok`,
       ),
       writable: true,
       configurable: true,
     });
 
     sessionStorage.setItem("google_auth_state", "ok");
-
-    vi.mocked(oauth.validateAuthResponse).mockReturnValue(
-      new URLSearchParams({
-        access_token: "atk",
-        id_token: "idt",
-        expires_in: "1200",
-        state: "ok",
-      }),
-    );
-
-    vi.mocked(oauth.getValidatedIdTokenClaims).mockReturnValue({
-      sub: "user-123",
-      email: "user@example.com",
-      name: "User",
-      aud: "client-id",
-      exp: Math.floor(Date.now() / 1000) + 3600,
-      iat: Math.floor(Date.now() / 1000),
-      iss: "https://accounts.google.com",
-    });
+    sessionStorage.setItem("google_auth_nonce", "nonce-1");
 
     const service = new GoogleAuthService("client-id", redirectUri);
 
