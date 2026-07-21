@@ -38,7 +38,7 @@ describe("parseCommunityConfig()", () => {
           backend:
             type: google_drive
             root_folder_id: a1234bc
-            
+
           recording:
             min_clip_duration_ms: 200
             max_clip_duration_ms: 5000
@@ -46,8 +46,9 @@ describe("parseCommunityConfig()", () => {
 
           authentication:
             type: google
-            client_id: abc123
-            redirect_uri: http://redirect.com
+            client_id: abc-123
+            redirect_url: http://localhost:3000
+
         `;
       const result = parseCommunityConfig(yaml);
 
