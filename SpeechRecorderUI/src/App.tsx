@@ -9,6 +9,7 @@ import RecordingInterface from "./components/RecordingInterface";
 import { useConfig } from "./hooks/useConfig";
 import { useStorage } from "./hooks/useStorage";
 import { Toast } from "./components/Toast";
+import type { GoogleDriveStorageAdaptor } from "@speech-recorder/storage-adaptor";
 
 type Screen = "categories" | "recording";
 
@@ -95,6 +96,9 @@ export default function App() {
     setCompletedCounts({ grammar: 0, words: 0, sentences: 0, questions: 0 });
     setLatestPrompts({ grammar: "", words: "", sentences: "", questions: "" });
     setTotalCounts({ grammar: 0, words: 0, sentences: 0, questions: 0 });
+    if (isGoogleBackEnd()) {
+      window.sessionStorage.clear();
+    }
   };
 
   const handleSelectCategory = async (category: Category) => {
@@ -144,20 +148,54 @@ export default function App() {
     setScreen("categories");
     loadCounts();
   };
+  const isGoogleBackEnd = (): boolean =>
+    communityConfig?.backend.type === "google_drive";
+  const handleGoogleLogin = async () => {
+    try {
+      if (isGoogleBackEnd()) {
+        await (
+          storage as GoogleDriveStorageAdaptor
+        ).initializeDriveConnection();
+        const user = JSON.parse(window.sessionStorage.getItem("user") || "");
+        if (user)
+          setSpeaker({
+            id: user.displayName.replace(/[^a-zA-Z0-9\/\-_\.]/g, "_"),
+            photoUrl: user.photoLink,
+            name: user.displayName,
+            pin: "1234",
+          });
+      }
+    } catch (error) {
+      console.log(error);
+    }
+  };
+
   useEffect(() => {
-    if (storage && !isLoading) {
+    if (storage && !isLoading && isGoogleBackEnd()) {
       setTimeout(() => {
-        try {
-          const user = JSON.parse(window.sessionStorage.getItem("user") || "");
-          if (user)
-            setSpeaker({
-              id: user.displayName.replace(/[^a-zA-Z0-9\/\-_\.]/g, "_"),
-              photoUrl: user.photoLink,
-              name: user.displayName,
-              pin: "1234",
-            });
-        } catch (_) {
-          //DO nothing
+        if (
+          window.location.hash.includes("access_token") ||
+          window.sessionStorage.getItem("user")
+        ) {
+          (storage as GoogleDriveStorageAdaptor)
+            .initializeDriveConnection()
+            .then(() => {
+              try {
+                const user = JSON.parse(
+                  window.sessionStorage.getItem("user") || "",
+                );
+                if (user)
+                  setSpeaker({
+                    id: user.displayName.replace(/[^a-zA-Z0-9\/\-_\.]/g, "_"),
+                    photoUrl: user.photoLink,
+                    name: user.displayName,
+                    pin: "1234",
+                  });
+              } catch (_) {
+                //DO nothing
+              }
+            })
+            .catch((err) => console.error("init error", err));
         }
       }, 800); //slight delay to let storage adaptor initialize
     }
@@ -170,7 +208,14 @@ export default function App() {
         canClose={false} // Fatal errors block the UI
       />
     ) : (
-      <SpeakerNamePrompt onSubmit={handleAuth} />
+      <SpeakerNamePrompt
+        onSubmit={handleAuth}
+        handleGoogleLogin={
+          communityConfig?.backend.type === "google_drive"
+            ? handleGoogleLogin
+            : undefined
+        }
+      />
     );
   }
 

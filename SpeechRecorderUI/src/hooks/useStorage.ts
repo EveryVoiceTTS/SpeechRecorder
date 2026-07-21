@@ -56,23 +56,19 @@ export function useStorage(config: CommunityConfig | null): UseStorageResult {
 
           if (gDriveConfig && gAuthConfig) {
             try {
-              let googleStorage = new GoogleDriveStorageAdaptor(
+              const googleStorage = new GoogleDriveStorageAdaptor(
                 gDriveConfig,
                 gAuthConfig,
               );
-              //wait for authentication to be completed
-              googleStorage = await googleStorage.initializeDriveClient();
 
-              if (googleStorage.status === "ready") {
-                setStorage(
-                  config?.localBackup
-                    ? new TeeStorageAdaptor(
-                        new LocalStorageAdaptor(),
-                        googleStorage,
-                      )
-                    : googleStorage,
-                );
-              }
+              setStorage(
+                config?.localBackup
+                  ? new TeeStorageAdaptor(
+                      new LocalStorageAdaptor(),
+                      googleStorage,
+                    )
+                  : googleStorage,
+              );
             } catch (err) {
               console.error(err);
               //TODO: need to handle incorrect configuration
