@@ -1,4 +1,27 @@
 /**
+ * Enumerates application authorization roles assigned to authenticated users.
+ * - `Speaker`:  Records sentences read aloud.
+ * - `Reviewer`: Listens to clips and marks them valid/invalid.
+ * - `Coordinator`: Manages sentence lists, reviews coverage, exports datasets, manages users.
+ * - `Operator`: Deploys the app, configures configuration.
+ */
+export type Role = (typeof ROLE)[number];
+
+const ROLE = ["Speaker", "Reviewer", "Coordinator", "Operator"] as const;
+
+/**
+ * Checks whether a string is a valid application role.
+ *
+ * Acts as a TypeScript type guard, narrowing `value` to `Role` when true.
+ *
+ * @param value - Role candidate received from external input (for example, auth claims).
+ * @returns `true` if `value` matches one of the supported roles in `ROLE`; otherwise, `false`.
+ */
+export function isRole(value: string): value is Role {
+  return ROLE.includes(value as Role);
+}
+
+/**
  * Represents an authenticated user session.
  */
 export interface AuthUser {
@@ -16,6 +39,8 @@ export interface AuthUser {
   expiresAt: number; // Timestamp in milliseconds
   /** Optional decoded token claims or provider-specific metadata. */
   claims?: Record<string, unknown>;
+  /** Authorization roles granted to the authenticated user. */
+  roles?: Role[];
 }
 
 /**

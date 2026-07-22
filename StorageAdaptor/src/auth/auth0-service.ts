@@ -1,11 +1,14 @@
 // AI-assisted: Code in this file was generated with help from GitHub Copilot
 // (model: unknown) on 2026-07-21.
 
-import { AuthService, AuthUser, isSessionExpired } from "./types";
+import { AuthService, AuthUser, isRole, isSessionExpired } from "./types";
 import { type Auth0Client, createAuth0Client } from "@auth0/auth0-spa-js";
 
 const DEFAULT_SCOPE = "openid profile email offline_access";
 const DEFAULT_CACHE_KEY = "auth0_auth_user";
+
+const CLAIMS_NS = "https://github.com/EveryVoiceTTS/SpeechRecorder/claims";
+const ROLES_CLAIM = `${CLAIMS_NS}/roles`;
 
 /**
  * Auth0-backed implementation of the application authentication service.
@@ -220,16 +223,29 @@ export class Auth0AuthService implements AuthService {
         ? Date.now() + tokenResult.expires_in * 1000
         : Date.now() + 3600 * 1000;
 
+    const roles = this.extractRoles(profile);
     this.currentUser = {
       id: profile.sub,
       email: profile.email ?? "",
       name: profile.name,
       accessToken,
       expiresAt,
+      roles,
       claims: profile as Record<string, unknown>,
     };
 
     localStorage.setItem(DEFAULT_CACHE_KEY, JSON.stringify(this.currentUser));
     return this.currentUser;
+  }
+
+  private extractRoles(profile: Record<string, unknown>): AuthUser["roles"] {
+    const rawRoles = profile[ROLES_CLAIM];
+    const roles = Array.isArray(rawRoles)
+      ? rawRoles
+          .filter((v): v is string => typeof v === "string")
+          .filter(isRole)
+      : undefined;
+
+    return roles;
   }
 }

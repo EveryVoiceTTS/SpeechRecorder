@@ -9,6 +9,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createAuth0Client, type Auth0Client } from "@auth0/auth0-spa-js";
 import { Auth0AuthService } from "./auth0-service";
 
+const CLAIMS_NS = "https://github.com/EveryVoiceTTS/SpeechRecorder/claims";
+const ROLES_CLAIM = `${CLAIMS_NS}/roles`;
+
 vi.mock("@auth0/auth0-spa-js", () => ({
   createAuth0Client: vi.fn(),
 }));
@@ -128,6 +131,7 @@ describe("Auth0AuthService", () => {
       email: "abc@example.com",
       name: "Auth User",
       org: "demo",
+      [ROLES_CLAIM]: ["Speaker", "Reviewer", "NotARole"],
     });
     client.getTokenSilently.mockResolvedValue({
       access_token: "callback-token",
@@ -148,12 +152,16 @@ describe("Auth0AuthService", () => {
       email: "abc@example.com",
       name: "Auth User",
       accessToken: "callback-token",
+      roles: ["Speaker", "Reviewer"],
     });
     expect(user.expiresAt).toBeGreaterThan(now);
 
-    const persisted = JSON.parse(localStorage.getItem("auth0_auth_user") ?? "{}");
+    const persisted = JSON.parse(
+      localStorage.getItem("auth0_auth_user") ?? "{}",
+    );
     expect(persisted.id).toBe("auth0|abc");
     expect(persisted.accessToken).toBe("callback-token");
+    expect(persisted.roles).toEqual(["Speaker", "Reviewer"]);
   });
 
   it("getValidAccessToken should return token and persist built user", async () => {
