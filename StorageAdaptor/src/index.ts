@@ -7,3 +7,4 @@ export * from "./tee-storage-adaptor";
 export * from "./google-drive-storage-adaptor";
 export * from "./auth/types";
 export * from "./auth/google-service";
+export * from "./auth/auth0-service";

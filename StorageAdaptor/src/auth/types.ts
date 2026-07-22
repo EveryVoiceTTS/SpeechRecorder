@@ -1,15 +1,26 @@
+/**
+ * Represents an authenticated user session.
+ */
 export interface AuthUser {
+  /** Unique subject identifier from the identity provider. */
   id: string;
+  /** Primary email address of the authenticated user. */
   email: string;
+  /** Optional display name. */
   name?: string;
-  /** Stores vendor-specific raw tokens (e.g., Google access token for Drive API) */
+  /** Bearer token used to access protected APIs. */
   accessToken: string;
-  /** Arbitrary dictionary to capture extra identity/permission claims from Auth0 */
-  claims?: Record<string, any>;
+  /** Optional token used to refresh an expired access token. */
   refreshToken?: string;
+  /** Access token expiration timestamp in milliseconds since Unix epoch. */
   expiresAt: number; // Timestamp in milliseconds
+  /** Optional decoded token claims or provider-specific metadata. */
+  claims?: Record<string, unknown>;
 }
 
+/**
+ * Contract for authentication providers.
+ */
 export interface AuthService {
   /** Initialize internal SDK states, check for existing sessions or active
    * redirect hashes */
