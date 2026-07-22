@@ -8,11 +8,13 @@
     "everyvoice",
     "nextcloud",
     "picklist",
+    "PKCE",
     "PUNCT",
     "speechrecorder",
     "Unvalidated",
     "Vali",
-    "wicg"
+    "wicg",
+    "webapi"
   ],
   "ignoreWords": [],
   "import": []

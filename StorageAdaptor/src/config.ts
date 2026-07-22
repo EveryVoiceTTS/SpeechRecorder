@@ -117,7 +117,8 @@ const GoogleAuthServiceSchema = v.pipe(
   v.object({
     type: v.literal("google"),
     client_id: v.pipe(v.string(), v.nonEmpty()),
-    redirect_uri: v.pipe(v.string(), v.nonEmpty()),
+    redirect_url: v.pipe(v.string(), v.url()),
+    client_secret: v.optional(v.string()),
   }),
   camelCaseTransform(),
 );

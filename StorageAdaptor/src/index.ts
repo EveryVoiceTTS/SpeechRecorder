@@ -5,3 +5,5 @@ export { LocalStorageAdaptor } from "./local-storage-adaptor";
 export * from "./memory-storage-adaptor";
 export * from "./tee-storage-adaptor";
 export * from "./google-drive-storage-adaptor";
+export * from "./auth/types";
+export * from "./auth/google-service";
