@@ -1,16 +1,16 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 
-import { Sentence } from '../../core/models/sentence';
-import { DEFAULT_BATCH_SIZE } from '../../core/models/session';
-import { AudioRecorderService } from '../../core/services/audio-recorder';
-import { ClipService } from '../../core/services/clip';
-import { ConfigService } from '../../core/services/config';
-import { SentenceService } from '../../core/services/sentence';
+import { Sentence } from '../../../core/models/sentence';
+import { DEFAULT_BATCH_SIZE } from '../../../core/models/session';
+import { AudioRecorderService } from '../../../core/services/audio-recorder';
+import { ClipService } from '../../../core/services/clip';
+import { ConfigService } from '../../../core/services/config';
+import { SentenceService } from '../../../core/services/sentence';
 
-import { BatchProgress } from './batch-progress';
-import { RecordingControls } from './recording-controls';
-import { SentencePrompt } from './sentence-prompt';
+import { BatchProgress } from '../batch-progress/batch-progress';
+import { RecordingControls } from '../recording-controls/recording-controls';
+import { SentencePrompt } from '../sentence-prompt/sentence-prompt';
 
 interface PendingClip {
   blob: Blob;

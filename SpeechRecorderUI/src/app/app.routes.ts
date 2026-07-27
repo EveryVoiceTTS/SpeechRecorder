@@ -3,7 +3,7 @@ import { Routes } from '@angular/router';
 export const routes: Routes = [
   {
     path: 'record',
-    loadComponent: () => import('./features/record/record-page').then((m) => m.RecordPage),
+    loadComponent: () => import('./features/record/record-page/record-page').then((m) => m.RecordPage),
   },
   {
     path: 'sentences',

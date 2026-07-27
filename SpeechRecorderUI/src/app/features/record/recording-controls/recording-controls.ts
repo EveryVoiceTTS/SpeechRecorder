@@ -5,7 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 
-import { RecorderState } from '../../core/services/audio-recorder';
+import { RecorderState } from '../../../core/services/audio-recorder';
 
 /**
  * Record / stop / playback / submit / re-record / skip controls for the
