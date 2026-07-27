@@ -149,7 +149,7 @@ open question 5). The implementation must follow the real schema, not the ADR's 
     `community-config.yaml`'s `recording.target_clips_per_sentence: 5` sets how many total recordings
     a *sentence* needs across all speakers (a dataset-completeness concept). The ADR's own author
     flags this exact ambiguity ("Not sure if we should limit \[batchSaveRecordings] to a batch of 5
-    like in CommonVoice?"). We're treating these as unrelated knobs unless told otherwise.
+    like in CommonVoice?"). We're treating these as unrelated knobs unless told otherwise. UPDATE: ignore target_clips_per_sentence entirely. We will not use it for now.
 
 11. **Sentence metadata for coordinator uploads is explicitly tentative.** PRD §5.2 Option A says,
     in the author's own words: "I think we might need some dataset metadata as well, like language

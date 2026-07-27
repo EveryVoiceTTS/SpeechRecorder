@@ -9,7 +9,6 @@ community:
   contact_email: dev@example.com
 
 recording:
-  target_clips_per_sentence: 3
   min_clip_duration_ms: 1000
   max_clip_duration_ms: 15000
   sampling_rate: 44100

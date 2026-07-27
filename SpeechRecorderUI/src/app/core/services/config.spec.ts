@@ -16,7 +16,6 @@ backend:
   type: local
 
 recording:
-  target_clips_per_sentence: 1
   min_clip_duration_ms: 200
   max_clip_duration_ms: 5000
   sampling_rate: 48000`;
@@ -66,7 +65,6 @@ describe('ConfigService', () => {
 
     const config = service.getConfig();
     expect(config.community.languageCode).toBe('en');
-    expect(config.recording.targetClipsPerSentence).toBe(1);
   });
 
   it('loads authentication config via fetch and exposes it through getAuthConfig()', async () => {

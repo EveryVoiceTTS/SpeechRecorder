@@ -172,7 +172,6 @@ const CommunityConfigSchema = v.pipe(
 
     recording: v.pipe(
       v.object({
-        target_clips_per_sentence: v.pipe(v.number(), v.minValue(1)),
         min_clip_duration_ms: v.pipe(v.number(), v.minValue(1)),
         max_clip_duration_ms: v.pipe(v.number(), v.minValue(1)),
         sampling_rate: v.picklist([16000, 22050, 24000, 44100, 48000, 96000]),

@@ -14,7 +14,6 @@ describe("parseCommunityConfig()", () => {
             type: local
 
           recording:
-            target_clips_per_sentence: 1
             min_clip_duration_ms: 200
             max_clip_duration_ms: 5000
             sampling_rate: 48000
@@ -41,7 +40,6 @@ describe("parseCommunityConfig()", () => {
             root_folder_id: a1234bc
             
           recording:
-            target_clips_per_sentence: 1
             min_clip_duration_ms: 200
             max_clip_duration_ms: 5000
             sampling_rate: 48000
@@ -77,7 +75,6 @@ describe("parseCommunityConfig()", () => {
             secret_access_key: a-secret
 
           recording:
-            target_clips_per_sentence: 1
             min_clip_duration_ms: 200
             max_clip_duration_ms: 5000
             sampling_rate: 48000
@@ -103,7 +100,6 @@ describe("parseCommunityConfig()", () => {
                 root_folder_id: a1234
 
               recording:
-                target_clips_per_sentence: 1
                 min_clip_duration_ms: 200
                 max_clip_duration_ms: 5000
                 sampling_rate: 48000
@@ -172,7 +168,6 @@ describe("parseCommunityConfig()", () => {
               backend:
                 type: "local"
               recording:
-                target_clips_per_sentence: 1
                 min_clip_duration_ms: 200
                 max_clip_duration_ms: 5000
                 sampling_rate: 48001
@@ -204,7 +199,6 @@ describe("parseCommunityConfig()", () => {
               backend:
                 type: "local"
               recording:
-                target_clips_per_sentence: 1
                 min_clip_duration_ms: 20000
                 max_clip_duration_ms: 5000
                 sampling_rate: 48000

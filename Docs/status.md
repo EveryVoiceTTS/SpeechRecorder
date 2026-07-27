@@ -62,7 +62,7 @@
 - **QUESTION:** this mirrors the `Sentence` shape already defined in `StorageAdaptor/src/types.ts`, duplicated here rather than imported because the Angular app doesn't yet depend on the StorageAdaptor package — see implementation-plan open question 16. Once that dependency is wired in, consider importing the shared type instead.
 
 ### `src/app/core/models/session.ts`
-- **QUESTION:** `DEFAULT_BATCH_SIZE` (the UI session-pacing number) is distinct from `community-config.yaml`'s `recording.targetClipsPerSentence` (how many total recordings a *sentence* needs across all speakers). They share the value 5 in the ADR's example config, which may be coincidence — see implementation-plan open question 10.
+- **QUESTION:** `DEFAULT_BATCH_SIZE` (the UI session-pacing number) is distinct from `community-config.yaml`'s `recording.targetClipsPerSentence` (how many total recordings a *sentence* needs across all speakers). They share the value 5 in the ADR's example config, which may be coincidence — see implementation-plan open question 10. UPDATE: abandon targetClipsPerSentence
 
 ### `src/app/core/models/speaker.ts`
 - **TODO:** replace `Speaker` with a real authenticated user once auth is built. Real username/password accounts are a stated PRD requirement (6.3), but `AuthenticationService` has no defined API yet — see implementation-plan open question 3.

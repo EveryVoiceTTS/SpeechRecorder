@@ -14,7 +14,6 @@ export function createTestCommunityConfig(): CommunityConfig {
       contactEmail: 'test@example.com',
     },
     recording: {
-      targetClipsPerSentence: 3,
       minClipDurationMs: 100,
       maxClipDurationMs: 10000,
       samplingRate: 48000,
