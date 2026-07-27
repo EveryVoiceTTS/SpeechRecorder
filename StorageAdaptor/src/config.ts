@@ -67,6 +67,10 @@ export function parseCommunityConfig(yamlText: string): ConfigResult {
   });
 }
 
+export type GoogleAuthServiceConfig = v.InferOutput<
+  typeof GoogleAuthServiceSchema
+>;
+
 /** Internal schema for the "local" backend configuration. */
 const LocalSchema = v.pipe(
   v.object({
@@ -87,8 +91,8 @@ const MemorySchema = v.pipe(
 const GoogleDriveConfigSchema = v.pipe(
   v.object({
     type: v.literal("google_drive"),
-    folder_name: v.pipe(v.string(), v.nonEmpty()),
-    credentials_file: v.pipe(v.string(), v.nonEmpty()),
+    root_folder_id: v.pipe(v.string(), v.nonEmpty()),
+    //credentials_file: v.pipe(v.string(), v.nonEmpty()),
   }),
   camelCaseTransform(),
 );
@@ -113,6 +117,7 @@ const GoogleAuthServiceSchema = v.pipe(
   v.object({
     type: v.literal("google"),
     client_id: v.pipe(v.string(), v.nonEmpty()),
+    redirect_uri: v.pipe(v.string(), v.nonEmpty()),
   }),
   camelCaseTransform(),
 );

@@ -9,6 +9,7 @@ import RecordingInterface from "./components/RecordingInterface";
 import { useConfig } from "./hooks/useConfig";
 import { useStorage } from "./hooks/useStorage";
 import { Toast } from "./components/Toast";
+import type { GoogleDriveStorageAdaptor } from "@speech-recorder/storage-adaptor";
 
 type Screen = "categories" | "recording";
 
@@ -95,6 +96,9 @@ export default function App() {
     setCompletedCounts({ grammar: 0, words: 0, sentences: 0, questions: 0 });
     setLatestPrompts({ grammar: "", words: "", sentences: "", questions: "" });
     setTotalCounts({ grammar: 0, words: 0, sentences: 0, questions: 0 });
+    if (isGoogleBackEnd()) {
+      window.sessionStorage.clear();
+    }
   };
 
   const handleSelectCategory = async (category: Category) => {
@@ -116,7 +120,7 @@ export default function App() {
     let first = keepFirst15 ? promptsCopy.slice(0, 15) : [];
     let last = keepFirst15 ? promptsCopy.slice(15) : promptsCopy;
 
-    let seed = speaker?.id ?? 0;
+    let seed = Date.now();
     // Source - https://stackoverflow.com/a/53758827
     // Posted by Ulf Aslak
     // Retrieved 2026-03-16, License - CC BY-SA 4.0
@@ -144,9 +148,58 @@ export default function App() {
     setScreen("categories");
     loadCounts();
   };
+  const isGoogleBackEnd = (): boolean =>
+    communityConfig?.backend.type === "google_drive";
+  const handleGoogleLogin = async () => {
+    try {
+      if (isGoogleBackEnd()) {
+        await (
+          storage as GoogleDriveStorageAdaptor
+        ).initializeDriveConnection();
+        const user = JSON.parse(window.sessionStorage.getItem("user") || "");
+        if (user)
+          setSpeaker({
+            id: user.displayName.replace(/[^a-zA-Z0-9\/\-_\.]/g, "_"),
+            photoUrl: user.photoLink,
+            name: user.displayName,
+            pin: "1234",
+          });
+      }
+    } catch (error) {
+      console.log(error);
+    }
+  };
 
-  if (isLoading) return null;
-
+  useEffect(() => {
+    if (storage && !isLoading && isGoogleBackEnd()) {
+      setTimeout(() => {
+        if (
+          window.location.hash.includes("access_token") ||
+          window.sessionStorage.getItem("user")
+        ) {
+          (storage as GoogleDriveStorageAdaptor)
+            .initializeDriveConnection()
+            .then(() => {
+              try {
+                const user = JSON.parse(
+                  window.sessionStorage.getItem("user") || "",
+                );
+                if (user)
+                  setSpeaker({
+                    id: user.displayName.replace(/[^a-zA-Z0-9\/\-_\.]/g, "_"),
+                    photoUrl: user.photoLink,
+                    name: user.displayName,
+                    pin: "1234",
+                  });
+              } catch (_) {
+                //DO nothing
+              }
+            })
+            .catch((err) => console.error("init error", err));
+        }
+      }, 800); //slight delay to let storage adaptor initialize
+    }
+  }, [storage, isLoading]);
   if (!speaker) {
     return errors?.length ? (
       <Toast
@@ -155,7 +208,14 @@ export default function App() {
         canClose={false} // Fatal errors block the UI
       />
     ) : (
-      <SpeakerNamePrompt onSubmit={handleAuth} />
+      <SpeakerNamePrompt
+        onSubmit={handleAuth}
+        handleGoogleLogin={
+          communityConfig?.backend.type === "google_drive"
+            ? handleGoogleLogin
+            : undefined
+        }
+      />
     );
   }
 
@@ -173,7 +233,11 @@ export default function App() {
   }
 
   return (
-    <Layout speakerName={speakerDisplayName} onSwitchUser={handleSwitchUser}>
+    <Layout
+      speakerName={speakerDisplayName}
+      photo={speaker.photoUrl}
+      onSwitchUser={handleSwitchUser}
+    >
       {screen === "recording" ? (
         <RecordingInterface
           prompts={categoryPrompts}

@@ -4,8 +4,11 @@ import {
   LocalStorageAdaptor,
   MemoryStorageAdaptor,
   TeeStorageAdaptor,
+  GoogleDriveStorageAdaptor,
   type CommunityConfig,
   type StorageAdaptor,
+  type GoogleDriveConfig,
+  type GoogleAuthServiceConfig,
 } from "@speech-recorder/storage-adaptor";
 import { useEffect, useState } from "react";
 
@@ -29,7 +32,7 @@ export function useStorage(config: CommunityConfig | null): UseStorageResult {
     }
     const backendType = config.backend.type;
     switch (backendType) {
-      case "s3":
+      case "s3": {
         const s3Client = newS3Client(config.backend);
         const s3Storage = new S3StorageAdaptor(
           s3Client,
@@ -43,10 +46,51 @@ export function useStorage(config: CommunityConfig | null): UseStorageResult {
             : s3Storage,
         );
         break;
+      }
+      case "google_drive": {
+        const initGoogleDrive = async () => {
+          const gDriveConfig: GoogleDriveConfig =
+            config?.backend as GoogleDriveConfig;
+          const gAuthConfig: GoogleAuthServiceConfig =
+            config?.authentication as GoogleAuthServiceConfig;
 
-      case "google_drive":
-        console.warn("todo: implement google drive storage integration");
+          if (gDriveConfig && gAuthConfig) {
+            try {
+              const googleStorage = new GoogleDriveStorageAdaptor(
+                gDriveConfig,
+                gAuthConfig,
+              );
+
+              setStorage(
+                config?.localBackup
+                  ? new TeeStorageAdaptor(
+                      new LocalStorageAdaptor(),
+                      googleStorage,
+                    )
+                  : googleStorage,
+              );
+            } catch (err) {
+              console.error(err);
+              //TODO: need to handle incorrect configuration
+              //TODO: need to handle insufficient permission
+            }
+          } else {
+            console.error(
+              gDriveConfig == undefined
+                ? "Missing Drive Config"
+                : "Drive Config: ok",
+            );
+            console.error(
+              gAuthConfig == undefined
+                ? "Missing Auth Config"
+                : "Auth Config: ok",
+            );
+          }
+        };
+        initGoogleDrive();
+
         break;
+      }
 
       case "local":
         setStorage(new LocalStorageAdaptor());

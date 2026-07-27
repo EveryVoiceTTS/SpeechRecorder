@@ -4,9 +4,13 @@ import { verifyPin, type Speaker } from "../lib/api";
 
 interface Props {
   onSubmit: (speaker: Speaker) => void;
+  handleGoogleLogin?: () => Promise<void>;
 }
 
-export default function SpeakerNamePrompt({ onSubmit }: Props) {
+export default function SpeakerNamePrompt({
+  onSubmit,
+  handleGoogleLogin,
+}: Props) {
   const [pin, setPin] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
@@ -55,13 +59,16 @@ export default function SpeakerNamePrompt({ onSubmit }: Props) {
             Record Speech
           </h1>
           <p className="text-charcoal-light">
-            Enter your 4-digit PIN to begin.
+            {handleGoogleLogin
+              ? "Use your google account"
+              : "Enter your 4-digit PIN to begin"}
+            .
           </p>
         </div>
 
         <form
           onSubmit={handleSubmit}
-          className="bg-white rounded-2xl shadow-sm border border-cream-dark p-8"
+          className="bg-white rounded-2xl shadow-sm border border-cream-dark p-8 "
         >
           <div className="text-center mb-6">
             <div className="w-12 h-12 bg-sage-light/40 rounded-full flex items-center justify-center mx-auto mb-3">
@@ -81,35 +88,46 @@ export default function SpeakerNamePrompt({ onSubmit }: Props) {
             </div>
           </div>
 
-          <label
-            htmlFor="pin"
-            className="block text-sm font-medium text-charcoal mb-2"
-          >
-            Your PIN
-          </label>
-          <input
-            ref={pinInputRef}
-            id="pin"
-            type="password"
-            inputMode="numeric"
-            maxLength={4}
-            value={pin}
-            onChange={(e) => handlePinInput(e.target.value)}
-            placeholder="••••"
-            className="w-full px-4 py-3 rounded-xl border border-cream-dark bg-cream text-charcoal text-center text-2xl tracking-[0.5em] placeholder:text-charcoal-light/50 placeholder:tracking-[0.3em] placeholder:text-lg focus:outline-none focus:ring-2 focus:ring-forest/40 focus:border-forest transition-colors"
-          />
+          {handleGoogleLogin ? (
+            <button
+              className="mt-4 w-full py-3 bg-forest-dark text-white rounded-xl font-medium hover:bg-charcoal transition-colors"
+              onClick={() => handleGoogleLogin()}
+            >
+              Google Login
+            </button>
+          ) : (
+            <>
+              <label
+                htmlFor="pin"
+                className="block text-sm font-medium text-charcoal mb-2"
+              >
+                Your PIN
+              </label>
+              <input
+                ref={pinInputRef}
+                id="pin"
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                value={pin}
+                onChange={(e) => handlePinInput(e.target.value)}
+                placeholder="••••"
+                className="w-full px-4 py-3 rounded-xl border border-cream-dark bg-cream text-charcoal text-center text-2xl tracking-[0.5em] placeholder:text-charcoal-light/50 placeholder:tracking-[0.3em] placeholder:text-lg focus:outline-none focus:ring-2 focus:ring-forest/40 focus:border-forest transition-colors"
+              />
 
-          {error && (
-            <p className="mt-3 text-sm text-red-600 text-center">{error}</p>
+              {error && (
+                <p className="mt-3 text-sm text-red-600 text-center">{error}</p>
+              )}
+
+              <button
+                type="submit"
+                disabled={pin.length !== 4 || loading}
+                className="mt-4 w-full py-3 bg-forest-dark text-white rounded-xl font-medium hover:bg-charcoal transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                {loading ? "Verifying..." : "Unlock"}
+              </button>
+            </>
           )}
-
-          <button
-            type="submit"
-            disabled={pin.length !== 4 || loading}
-            className="mt-4 w-full py-3 bg-forest-dark text-white rounded-xl font-medium hover:bg-charcoal transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            {loading ? "Verifying..." : "Unlock"}
-          </button>
         </form>
 
         <p className="text-center text-charcoal-light/60 text-xs mt-6">
