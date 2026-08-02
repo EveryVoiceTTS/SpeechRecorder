@@ -160,7 +160,6 @@ Please review the CommonVoice interface before development begins: https://commo
 
 ## 9. Out of Scope for v1
 
-- i18n
 - Automatic audio quality scoring
 - Prompt prioritization based on phonological coverage
 - Cloud-based resampling or other audio manipulation

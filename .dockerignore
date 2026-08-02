@@ -6,3 +6,4 @@ Dockerfile
 compose.yaml
 coverage
 dist
+SpeechRecorderUIArchive

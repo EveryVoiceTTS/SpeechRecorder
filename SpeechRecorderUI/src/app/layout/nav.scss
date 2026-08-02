@@ -1,0 +1,19 @@
+.nav {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.nav__brand {
+  font-weight: 600;
+}
+
+.nav__links {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.nav__link--active {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}

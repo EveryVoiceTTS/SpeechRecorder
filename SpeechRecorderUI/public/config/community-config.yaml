@@ -1,0 +1,19 @@
+# TODO: dummy config for local development only, do not use in production.
+# Loaded by default via environment.communityConfigPath (see
+# src/environments/environment.ts). Uses the in-memory storage backend so the
+# app runs with zero external setup (no Google Drive / S3 credentials needed).
+
+community:
+  name: "Test Community"
+  language_code: test
+  contact_email: dev@example.com
+
+recording:
+  min_clip_duration_ms: 1000
+  max_clip_duration_ms: 15000
+  sampling_rate: 44100
+
+local_backup: false
+
+backend:
+  type: memory

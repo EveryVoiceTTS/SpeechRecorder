@@ -13,11 +13,13 @@ import {
   S3StorageAdaptor,
   _s3StorageAdaptorTest as _test,
 } from "./s3-storage-adaptor";
-import type { ClipRecord, S3Config } from "./types";
+import type { ClipRecord } from "./types";
+import { S3Config } from "./config";
 
 describe("newS3Client", () => {
   it("should successfully strip the trailing slash from the endpoint configuration", async () => {
     const config: S3Config = {
+      type: "s3",
       endpoint: "http://127.0.0.1/",
       region: "garage",
       accessKeyId: "test-key",

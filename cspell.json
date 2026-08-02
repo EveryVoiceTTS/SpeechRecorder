@@ -4,12 +4,15 @@
   "dictionaryDefinitions": [],
   "dictionaries": [],
   "words": [
+    "bowser",
     "everyvoice",
     "nextcloud",
     "picklist",
     "PUNCT",
+    "speechrecorder",
     "Unvalidated",
-    "Vali"
+    "Vali",
+    "wicg"
   ],
   "ignoreWords": [],
   "import": []

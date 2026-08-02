@@ -6,7 +6,13 @@
 
 ### Context
 
-We are currently looking into using the HeritageLab NextJS/Vercel UI. We would ideally like to partner with HL for this release. Alternatively, React, Angular or any other modern web framework would be acceptable. We would prefer the UI to be serverless and easy to deploy. More information on the HL app is TBD.
+We would like to build the web UI in Angular. The site should have i18n support even though we will only start with English for now. The web UI should be completely modular and separated from the StorageAdapator interface. The UI should be serverless and easy to deploy.
+
+### Styling
+
+**Decision (2026-07-14):** use [Angular Material](https://material.angular.dev) for all styled UI components throughout the app -- buttons, navigation/toolbars, cards, form fields, progress indicators, and similar chrome. Installed via `ng add @angular/material` (Material 3 theming via the `mat.theme()` Sass mixin). Component-specific SCSS should be limited to layout (spacing, sizing) and content that has no Material equivalent (e.g., the large sentence-prompt text required by PRD 6.1/7); it should not re-implement styling Material already provides. Where a custom color is still needed, use the theme's system-level CSS variables (`var(--mat-sys-*)`) instead of hardcoded values, so custom styles stay in sync with the active theme.
+
+This resolves the styling gap this ADR previously left open (component-scoped SCSS with no framework was used as an interim default -- see `Docs/implementation-plan.md` open question 2).
 
 ## Application DB
 
@@ -185,9 +191,11 @@ community:
   contact_email: coordinator@example.com
 
 recording:
-  target_clips_per_sentence: 5
   min_clip_duration_ms: 1000
-  allow_anonymous_contributors: true
+  # Decision: anonymous contributors are not allowed. Every recording must
+  # be attributed to a registered speaker account (see PRD 6.3), so there is
+  # no allow_anonymous_contributors flag -- registration is mandatory, not
+  # configurable per community.
 
 storage_backend: google_drive  # or: s3
 
