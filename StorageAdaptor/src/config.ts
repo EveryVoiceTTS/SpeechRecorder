@@ -9,6 +9,9 @@ export type GoogleDriveConfig = v.InferOutput<typeof GoogleDriveConfigSchema>;
 /** Fully inferred TypeScript type representing a validated S3 backend
  * configuration. */
 export type S3Config = v.InferOutput<typeof S3ConfigSchema>;
+/** Fully inferred TypeScript type representing a validated WebDAV backend
+ * configuration. */
+export type WebDAVConfig = v.InferOutput<typeof WebDAVConfigSchema>;
 
 /** Fully inferred TypeScript type representing a validated configuration. */
 export type CommunityConfig = v.InferOutput<typeof CommunityConfigSchema>;
@@ -111,6 +114,18 @@ const S3ConfigSchema = v.pipe(
   }),
   camelCaseTransform(),
 );
+/** Schema for WebDav backend */
+const WebDAVConfigSchema = v.pipe(
+  v.object({
+    type: v.literal("webdav"),
+    end_point: v.pipe(v.string(), v.nonEmpty()),
+    root_folder: v.pipe(v.string(), v.nonEmpty()),
+    username: v.optional(v.string()),
+    password: v.optional(v.string()),
+    tokenGeneratorURL: v.optional(v.string()),
+  }),
+  camelCaseTransform(),
+);
 
 /** Schema for Google Services authentication */
 const GoogleAuthServiceSchema = v.pipe(
@@ -167,6 +182,7 @@ const CommunityConfigSchema = v.pipe(
       S3ConfigSchema,
       LocalSchema,
       MemorySchema,
+      WebDAVConfigSchema,
     ]),
 
     authentication: v.optional(

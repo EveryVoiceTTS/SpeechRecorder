@@ -88,6 +88,13 @@ export function toAudioMetadata(clip: ClipRecord): AudioMetadata {
   const { audioData, ...metadata } = clip;
   return metadata;
 }
+/**
+ * Returns
+ * @param clip
+ * @returns speaker filename based on clip record
+ */
+export const speakerMetadataFilename = (clip: ClipRecord) =>
+  `clips-${clip.speakerId}.json`;
 
 export const MAIN_FOLDERS = {
   PROMPT_FOLDER: "prompts",
@@ -95,3 +102,11 @@ export const MAIN_FOLDERS = {
   METADATA_FOLDER: "metadata",
   EXPORTS_FOLDER: "exports",
 };
+export type StorageAdaptorStatus =
+  | "initializing"
+  | "authenticating"
+  | "authentication_failed"
+  | "authenticated"
+  | "incorrect_configuration"
+  | "insufficient_permission"
+  | "ready";
