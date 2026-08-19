@@ -1,6 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { Sentence } from '../../core/models/sentence';
+import { Sentence } from '../../../core/models/sentence';
 
 import { SentencePrompt } from './sentence-prompt';
 
