@@ -1,0 +1,29 @@
+/* AI-assisted: Generated with help from GitHub Copilot
+ * (model: Azure GPT 5.6 Terra) on 2026-08-19. */
+
+.login-page {
+  display: grid;
+  min-height: calc(100dvh - 4rem);
+  padding: 2rem 1rem;
+  place-items: start center;
+}
+
+.login-page__card {
+  width: min(100%, 28rem);
+}
+
+.login-page__form {
+  display: grid;
+  gap: 1rem;
+  padding-top: 1.5rem;
+}
+
+.login-page__success {
+  color: var(--mat-sys-primary);
+  font-weight: 600;
+}
+
+.login-page__error {
+  color: var(--mat-sys-error);
+  margin: 0;
+}

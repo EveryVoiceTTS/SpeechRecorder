@@ -3,6 +3,14 @@
   <nav class="nav__links" aria-label="Main">
     <a
       mat-button
+      routerLink="/login"
+      routerLinkActive="nav__link--active"
+      #loginLink="routerLinkActive"
+      [attr.aria-current]="loginLink.isActive ? 'page' : null"
+      >Sign in</a
+    >
+    <a
+      mat-button
       routerLink="/record"
       routerLinkActive="nav__link--active"
       #recordLink="routerLinkActive"

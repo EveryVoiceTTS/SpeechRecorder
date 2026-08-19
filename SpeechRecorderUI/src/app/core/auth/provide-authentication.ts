@@ -25,7 +25,6 @@ export function provideAuthentication(): EnvironmentProviders {
             break;
 
           case 'supabase':
-            console.log('ALLO');
             return new SupabaseAuthenticationProvider(inject(SUPABASE_CLIENT));
 
           default:

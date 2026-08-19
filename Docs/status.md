@@ -1,14 +1,22 @@
 # Status — SpeechRecorderUI and StorageAdaptor (basic first version)
 
-**Date:** 2026-07-14
+**Date:** 2026-08-19
 **Scope:** Angular front end (`SpeechRecorderUI/`) and an isolated, provider-agnostic
 browser authentication layer in `StorageAdaptor/src/auth/`, built per
 `Docs/implementation-plan.md` and `CLAUDE.md`. Angular now has provider
-composition for the configured authentication backend, but no authentication
-state service, UI, guards, database migration, or coordinator administration
-functionality.
+composition plus a temporary Supabase password sign-in test page, but no route
+guards, database migration, or coordinator administration functionality.
 
-**Build health:** `ng build` — previously green (5 routes, each its own lazy chunk). On 2026-08-19, the focused `record-page.spec.ts` suite passes (3 tests) with an in-memory `STORAGE_ADAPTOR` supplied by its test injector. The focused `provide-authentication.spec.ts` suite passes (2 tests). `ng serve` was previously smoke-tested on port 4300 (`/`, `/record`, `/sentences`, `/review`, `/export`, `/admin` all returned HTTP 200 with `<app-root>` rendered), then stopped cleanly. `StorageAdaptor/`: `npm test` — 7 files, 73 tests passing (with existing jsdom "Not implemented" console notices); `npm run typecheck`, `npm run lint`, and `npm run build` — all green.
+**Build health:** On 2026-08-19, `SpeechRecorderUI/`: `npm run build` passes with the
+new lazy-loaded `/login` chunk (existing initial-bundle budget warning: 914.40 kB vs.
+500 kB). The focused `record-page.spec.ts` suite passes (3 tests) with an in-memory
+`STORAGE_ADAPTOR` supplied by its test injector. The focused
+`provide-authentication.spec.ts` suite passes (2 tests). `ng serve` was previously
+smoke-tested on port 4300 (`/`, `/record`, `/sentences`, `/review`, `/export`, `/admin`
+all returned HTTP 200 with `<app-root>` rendered), then stopped cleanly.
+`StorageAdaptor/`: `npm test` — 7 files, 73 tests passing (with existing jsdom "Not
+implemented" console notices); `npm run typecheck`, `npm run lint`, and `npm run build`
+— all green.
 
 
 ## 1. What's implemented
@@ -52,13 +60,22 @@ its singleton behavior have focused unit coverage. Auth0, Google, and disabled-a
 configuration branches intentionally fail as unimplemented until their behavior is
 defined.
 
+**Supabase login test page** (`src/app/features/login/`) — `/login` is now the default
+route and provides a Material email/password form backed by the injected
+`AUTHENTICATION_PROVIDER`. `AuthenticationStateService` restores the browser session,
+subscribes to future Supabase auth changes, and exposes the current state to Angular.
+On a successful sign-in, the page displays the resolved profile name, username, and
+roles and allows sign-out. This validates the existing Supabase flow; it does not
+provide registration, password reset, OAuth, or route protection.
+
 ---
 
 ## 2. What was deliberately left basic
 
-- **Authentication is not yet consumed by the Angular application.** The configured
-	provider can be resolved, but there is no Angular authentication state service, UI, or
-	route protection, and `record-page.ts` still uses the hardcoded `MOCK_SPEAKER_ID`.
+- **Authentication only has a temporary test UI.** `/login` restores and signs in with
+	email/password, but there is no registration, password reset, OAuth, shared shell
+	account indicator, or route protection. `record-page.ts` still uses the hardcoded
+	`MOCK_SPEAKER_ID`.
 - **Only Supabase is currently supported by Angular provider composition.** Auth0,
 	Google, and `none` configurations produce an explicit unimplemented error; a disabled
 	authentication provider and the other provider adapters have not been designed yet.
@@ -96,9 +113,17 @@ defined.
 - **QUESTION:** `DEFAULT_BATCH_SIZE` (the UI session-pacing number) is distinct from `community-config.yaml`'s `recording.targetClipsPerSentence` (how many total recordings a *sentence* needs across all speakers). They share the value 5 in the ADR's example config, which may be coincidence — see implementation-plan open question 10. UPDATE: abandon targetClipsPerSentence
 
 ### `src/app/core/models/speaker.ts`
-- **TODO:** replace `Speaker` with a real authenticated user once the isolated
-	`StorageAdaptor/src/auth/` provider is wired into Angular. Real username/password
-	accounts are a stated PRD requirement (6.3).
+- **TODO:** replace `Speaker` with the authenticated user exposed by
+	`AuthenticationStateService`. Real username/password accounts are a stated PRD
+	requirement (6.3).
+
+### `src/app/core/auth/authentication-state.service.ts`
+- **TODO:** add route guards and a shared account indicator once the desired protected
+	routes and sign-in redirect behavior have been decided.
+
+### `src/app/features/login/login-page.ts`
+- **TODO:** add registration, password-reset, and OAuth choices only after their
+	Supabase configuration and expected user-provisioning flow are decided.
 
 ### `StorageAdaptor/src/auth/types.ts`
 - **TODO:** browser clients must only use a Supabase anon or publishable key.
@@ -123,7 +148,7 @@ defined.
 
 ### `src/app/features/record/record-page.ts`
 - **TODO:** replace `MOCK_SPEAKER_ID` with the authenticated user's immutable UUID and
-	display name after integrating `StorageAdaptor/src/auth/` with Angular (PRD 6.3).
+	display name from `AuthenticationStateService` (PRD 6.3).
 - **TODO:** `loadBatch()` filters out already-seen sentences client-side, which only works because storage is in-memory for now. A real backend should accept an `excludeSentenceIds`-style filter instead. See implementation-plan open questions 1 and 8.
 
 ### `src/app/features/review/review-page.ts`
