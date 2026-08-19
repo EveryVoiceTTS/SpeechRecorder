@@ -2,6 +2,10 @@ import { Routes } from '@angular/router';
 
 export const routes: Routes = [
   {
+    path: 'login',
+    loadComponent: () => import('./features/login/login-page').then((m) => m.LoginPage),
+  },
+  {
     path: 'record',
     loadComponent: () => import('./features/record/record-page/record-page').then((m) => m.RecordPage),
   },
@@ -24,5 +28,5 @@ export const routes: Routes = [
     path: 'admin',
     loadComponent: () => import('./features/admin/admin-page').then((m) => m.AdminPage),
   },
-  { path: '', redirectTo: 'record', pathMatch: 'full' },
+  { path: '', redirectTo: 'login', pathMatch: 'full' },
 ];
