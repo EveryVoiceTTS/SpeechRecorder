@@ -5,7 +5,7 @@ ARG NG_BUILD_CONFIG=production
 WORKDIR /app
 
 COPY SpeechRecorderUI/package*.json ./SpeechRecorderUI/
-RUN cd SpeechRecorderUI && npm ci
+RUN cd SpeechRecorderUI && npm ci --ignore-scripts
 
 
 COPY StorageAdaptor/package*.json ./StorageAdaptor/
