@@ -130,6 +130,16 @@ const Auth0ServiceSchema = v.pipe(
   camelCaseTransform(),
 );
 
+/** Authentication schema for Supabase. */
+const SupabaseAuthSchema = v.pipe(
+  v.object({
+    type: v.literal("supabase"),
+    url: v.pipe(v.string(), v.nonEmpty()),
+    publishable_key: v.pipe(v.string(), v.nonEmpty()),
+  }),
+  camelCaseTransform(),
+);
+
 /** Schema for no authentication services */
 const NoAuthenticationSchema = v.pipe(
   v.object({
@@ -163,6 +173,7 @@ const CommunityConfigSchema = v.pipe(
       v.variant("type", [
         GoogleAuthServiceSchema,
         Auth0ServiceSchema,
+        SupabaseAuthSchema,
         NoAuthenticationSchema,
       ]),
       () => ({

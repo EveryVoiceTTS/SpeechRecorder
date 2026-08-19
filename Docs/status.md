@@ -1,11 +1,14 @@
-# Status — SpeechRecorderUI (basic first version)
+# Status — SpeechRecorderUI and StorageAdaptor (basic first version)
 
 **Date:** 2026-07-14
-**Scope:** Angular front end only (`SpeechRecorderUI/`), built per `Docs/implementation-plan.md` and `CLAUDE.md`. Nothing in `StorageAdaptor/` or `AuthenticationService/` was touched.
+**Scope:** Angular front end (`SpeechRecorderUI/`) and an isolated, provider-agnostic
+browser authentication layer in `StorageAdaptor/src/auth/`, built per
+`Docs/implementation-plan.md` and `CLAUDE.md`. The authentication layer is not
+connected to Angular, and does not include a database migration or coordinator
+administration functionality.
 
-**Build health:** `ng build` — green (5 routes, each its own lazy chunk). `ng test --watch=false` — 14 spec files, 29 tests, all passing. `ng serve` smoke-tested on port 4300 (`/`, `/record`, `/sentences`, `/admin` all returned HTTP 200 with `<app-root>` rendered), then stopped cleanly.
+**Build health:** `ng build` — green (5 routes, each its own lazy chunk). `ng test --watch=false` — 14 spec files, 29 tests, all passing. `ng serve` smoke-tested on port 4300 (`/`, `/record`, `/sentences`, `/admin` all returned HTTP 200 with `<app-root>` rendered), then stopped cleanly. `StorageAdaptor/`: `npm test` — 7 files, 73 tests passing (with existing jsdom "Not implemented" console notices); `npm run typecheck`, `npm run lint`, and `npm run build` — all green.
 
----
 
 ## 1. What's implemented
 
@@ -29,11 +32,23 @@
 
 **Tests** — one spec per model-backed service/component; mostly "creates successfully" plus a handful of behavior assertions (filtering, dedupe tracking, output emission). Intentionally not exhaustive per `CLAUDE.md` ("don't over-invest").
 
+**Authentication foundation** (`StorageAdaptor/src/auth/`) — provider-neutral public
+types, an `AuthenticationProvider` interface, stable typed authentication errors, and
+`SupabaseAuthenticationProvider`. The provider receives a caller-created Supabase client,
+adapts browser session restore/sign-in/sign-out/auth-state subscriptions, reads profile
+identity and roles from `profiles`, and uses immutable `auth.users.id` as the future clip
+speaker ID. Focused Vitest coverage mocks the client without network calls.
+
 ---
 
 ## 2. What was deliberately left basic
 
-- **No real authentication.** Speaker identity is a hardcoded `MOCK_SPEAKER_ID` constant in `record-page.ts`.
+- **No Angular authentication integration.** `StorageAdaptor/src/auth/` has a Supabase
+	provider foundation, but `SpeechRecorderUI/` still uses the hardcoded
+	`MOCK_SPEAKER_ID` constant in `record-page.ts`.
+- **No Supabase profile schema, RLS, or coordinator administration path.** The
+	authentication provider expects a `profiles` table with `username`, `display_name`,
+	and `roles`, but this change intentionally adds no migration or user provisioning.
 - **Sentence Management / Review / Export / Admin have no real functionality** — placeholders only, now reachable via the nav bar but with nothing behind them yet.
 - **Everything is in-memory.** Nothing survives a page reload; there's no real backend or `StorageAdaptor` wiring from the Angular app.
 - **Only a minimum-duration quality check** — no silence/clipping detection (PRD 6.1 asks for both).
@@ -65,7 +80,14 @@
 - **QUESTION:** `DEFAULT_BATCH_SIZE` (the UI session-pacing number) is distinct from `community-config.yaml`'s `recording.targetClipsPerSentence` (how many total recordings a *sentence* needs across all speakers). They share the value 5 in the ADR's example config, which may be coincidence — see implementation-plan open question 10. UPDATE: abandon targetClipsPerSentence
 
 ### `src/app/core/models/speaker.ts`
-- **TODO:** replace `Speaker` with a real authenticated user once auth is built. Real username/password accounts are a stated PRD requirement (6.3), but `AuthenticationService` has no defined API yet — see implementation-plan open question 3.
+- **TODO:** replace `Speaker` with a real authenticated user once the isolated
+	`StorageAdaptor/src/auth/` provider is wired into Angular. Real username/password
+	accounts are a stated PRD requirement (6.3).
+
+### `StorageAdaptor/src/auth/types.ts`
+- **TODO:** browser clients must only use a Supabase anon or publishable key.
+- **TODO:** coordinator user administration needs a server-side or Supabase Edge Function
+	path using the service-role key.
 
 ### `src/app/core/services/clip.ts`
 - **TODO:** `ClipService` only stores data in memory (lost on page reload) and never talks to a real backend. A real implementation would call through to a `StorageAdaptor` instance (`saveRecording`/`batchSaveRecordings`) — this is where that would plug in. See implementation-plan open question 16 for why that dependency isn't wired up yet.
@@ -84,7 +106,8 @@
 - **QUESTION:** whether export should happen inside the app at all is still unresolved — see implementation-plan open question 6.
 
 ### `src/app/features/record/record-page.ts`
-- **TODO:** replace `MOCK_SPEAKER_ID` with the authenticated user's speakerId/display name once real sign-in exists (PRD 6.3). `AuthenticationService` has no defined API yet — see implementation-plan open question 3.
+- **TODO:** replace `MOCK_SPEAKER_ID` with the authenticated user's immutable UUID and
+	display name after integrating `StorageAdaptor/src/auth/` with Angular (PRD 6.3).
 - **TODO:** `loadBatch()` filters out already-seen sentences client-side, which only works because storage is in-memory for now. A real backend should accept an `excludeSentenceIds`-style filter instead. See implementation-plan open questions 1 and 8.
 
 ### `src/app/features/review/review-page.ts`
@@ -101,6 +124,9 @@ Ranked by how much they block further work:
 
 1. **StorageAdaptor wiring (implementation-plan Q16).** The Angular app currently duplicates types and uses mock services instead of depending on the already-implemented `StorageAdaptor` package. Someone needs to decide how that dependency gets wired (npm workspace? `file:` dependency? published package?) before any service can talk to a real backend.
 2. **App DB / persistence strategy (Q1).** Still explicitly "decision to make" in the ADR itself. Blocks real per-speaker sentence dedupe, session durability across reloads, and where `ClipService`/`SentenceService` ultimately read/write.
-3. **Authentication approach and timeline (Q3).** Sharpened in the previous pass — anonymous contributors are now explicitly disallowed, so real sign-in is mandatory, not optional. But `AuthenticationService` still has no defined API, so it's unclear whether to build a lightweight stand-in now or wait.
+3. **Authentication integration, profile schema, and administration (Q3).** The
+	provider-neutral Supabase browser layer now exists in `StorageAdaptor/src/auth/`, and
+	anonymous contributors remain disallowed. Next, create `profiles` plus RLS, provide a
+	secure coordinator provisioning path, and decide how Angular receives the provider.
 4. **Where sentence data lives (Q4).** The StorageAdaptor interface's own author doubts sentences belong behind the storage adaptor at all. Needs a decision before `SentenceService` can move off mock data.
 5. **Export flow: in-app vs. external (Q6).** PRD offers two competing flows and the ADR author is explicitly unsure. Currently just a placeholder route either way, but the decision shapes whether `ExportPage` gets built at all.
