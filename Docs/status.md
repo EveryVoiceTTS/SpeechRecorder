@@ -3,11 +3,12 @@
 **Date:** 2026-07-14
 **Scope:** Angular front end (`SpeechRecorderUI/`) and an isolated, provider-agnostic
 browser authentication layer in `StorageAdaptor/src/auth/`, built per
-`Docs/implementation-plan.md` and `CLAUDE.md`. The authentication layer is not
-connected to Angular, and does not include a database migration or coordinator
-administration functionality.
+`Docs/implementation-plan.md` and `CLAUDE.md`. Angular now has provider
+composition for the configured authentication backend, but no authentication
+state service, UI, guards, database migration, or coordinator administration
+functionality.
 
-**Build health:** `ng build` — green (5 routes, each its own lazy chunk). `ng test --watch=false` — 14 spec files, 29 tests, all passing. `ng serve` smoke-tested on port 4300 (`/`, `/record`, `/sentences`, `/admin` all returned HTTP 200 with `<app-root>` rendered), then stopped cleanly. `StorageAdaptor/`: `npm test` — 7 files, 73 tests passing (with existing jsdom "Not implemented" console notices); `npm run typecheck`, `npm run lint`, and `npm run build` — all green.
+**Build health:** `ng build` — previously green (5 routes, each its own lazy chunk). On 2026-08-19, the focused `record-page.spec.ts` suite passes (3 tests) with an in-memory `STORAGE_ADAPTOR` supplied by its test injector. The focused `provide-authentication.spec.ts` suite passes (2 tests). `ng serve` was previously smoke-tested on port 4300 (`/`, `/record`, `/sentences`, `/review`, `/export`, `/admin` all returned HTTP 200 with `<app-root>` rendered), then stopped cleanly. `StorageAdaptor/`: `npm test` — 7 files, 73 tests passing (with existing jsdom "Not implemented" console notices); `npm run typecheck`, `npm run lint`, and `npm run build` — all green.
 
 
 ## 1. What's implemented
@@ -19,7 +20,7 @@ administration functionality.
 **Core services** (`src/app/core/services/`, all mock/in-memory):
 - `ConfigService` — hardcoded `CommunityConfig` (mirrors `StorageAdaptor/mock/community-config-memory.yaml`).
 - `SentenceService` — 10 mock sentences; `listSentences()` supports language/dataset/domain/pattern filters, randomize, limit.
-- `ClipService` — `saveRecording`/`batchSaveRecordings`/`skipSentence` against in-memory arrays; `seenSentenceIds(speakerId)` for per-speaker dedupe.
+- `ClipService` — persists recordings through the configured `StorageAdaptor`, tracks recordings and skips in-memory for the browser session, and exposes `seenSentenceIds(speakerId)` for per-speaker dedupe.
 - `AudioRecorderService` — wraps `getUserMedia` + `MediaRecorder` + an `AnalyserNode`-based level meter behind signals.
 
 **Record feature** (`src/app/features/record/`) — the one fully-built flow (PRD 5.1): loads a batch of up to 5 unseen sentences, record → stop → playback → submit/re-record, skip-with-reason, minimum-duration quality check, live level meter, `space`/`enter` keyboard shortcuts, batch-complete congratulations screen. Split into `record-page` (container) + `sentence-prompt`, `recording-controls`, `batch-progress` (presentational).
@@ -30,7 +31,7 @@ administration functionality.
 
 **App shell / navigation** (`src/app/layout/nav.ts`) — a header (`app-nav`, wraps `<router-outlet />` in `app.html`) showing the active community's name (from `ConfigService`) and `RouterLink`s to all five routes, with `routerLinkActive` styling and `aria-current="page"` on the active link.
 
-**Tests** — one spec per model-backed service/component; mostly "creates successfully" plus a handful of behavior assertions (filtering, dedupe tracking, output emission). Intentionally not exhaustive per `CLAUDE.md` ("don't over-invest").
+**Tests** — one spec per model-backed service/component; mostly "creates successfully" plus a handful of behavior assertions (filtering, dedupe tracking, output emission). Specs that instantiate `ClipService`, including `RecordPage`, supply `MemoryStorageAdaptor` for the required `STORAGE_ADAPTOR` dependency. Intentionally not exhaustive per `CLAUDE.md` ("don't over-invest").
 
 **Authentication foundation** (`StorageAdaptor/src/auth/`) — provider-neutral public
 types, an `AuthenticationProvider` interface, stable typed authentication errors, and
@@ -39,13 +40,28 @@ adapts browser session restore/sign-in/sign-out/auth-state subscriptions, reads 
 identity and roles from `profiles`, and uses immutable `auth.users.id` as the future clip
 speaker ID. Focused Vitest coverage mocks the client without network calls.
 
+**Supabase client boundary** (`src/app/core/supabase/`) — `SUPABASE_CLIENT` is provided
+from the runtime Supabase authentication configuration and is lazily created once per
+Angular injector. Its provider has focused coverage for client sharing and for the clear
+error produced if a non-Supabase deployment incorrectly requests the client.
+
+**Angular authentication provider composition** (`src/app/core/auth/`) —
+`AUTHENTICATION_PROVIDER` supplies `SupabaseAuthenticationProvider` when the runtime
+configuration selects Supabase, consuming the shared `SUPABASE_CLIENT`. The factory and
+its singleton behavior have focused unit coverage. Auth0, Google, and disabled-auth
+configuration branches intentionally fail as unimplemented until their behavior is
+defined.
+
 ---
 
 ## 2. What was deliberately left basic
 
-- **No Angular authentication integration.** `StorageAdaptor/src/auth/` has a Supabase
-	provider foundation, but `SpeechRecorderUI/` still uses the hardcoded
-	`MOCK_SPEAKER_ID` constant in `record-page.ts`.
+- **Authentication is not yet consumed by the Angular application.** The configured
+	provider can be resolved, but there is no Angular authentication state service, UI, or
+	route protection, and `record-page.ts` still uses the hardcoded `MOCK_SPEAKER_ID`.
+- **Only Supabase is currently supported by Angular provider composition.** Auth0,
+	Google, and `none` configurations produce an explicit unimplemented error; a disabled
+	authentication provider and the other provider adapters have not been designed yet.
 - **No Supabase profile schema, RLS, or coordinator administration path.** The
 	authentication provider expects a `profiles` table with `username`, `display_name`,
 	and `roles`, but this change intentionally adds no migration or user provisioning.
