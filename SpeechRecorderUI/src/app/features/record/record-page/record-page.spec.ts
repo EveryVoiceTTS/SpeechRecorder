@@ -1,5 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MemoryStorageAdaptor } from '@speech-recorder/storage-adaptor';
 
+import { STORAGE_ADAPTOR } from '../../../core/storage/storage-adaptor.token';
 import { RecordPage } from './record-page';
 
 describe('RecordPage', () => {
@@ -9,6 +11,7 @@ describe('RecordPage', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [RecordPage],
+      providers: [{ provide: STORAGE_ADAPTOR, useValue: new MemoryStorageAdaptor() }],
     }).compileComponents();
 
     fixture = TestBed.createComponent(RecordPage);
