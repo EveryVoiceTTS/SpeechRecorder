@@ -10,7 +10,32 @@
 
 .nav__links {
   display: flex;
+  align-items: center;
   gap: 0.5rem;
+}
+
+.nav__account-menu-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  max-width: 18rem;
+  padding: 0.75rem 1rem;
+}
+
+.nav__account-name,
+.nav__account-username {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav__account-name {
+  font-weight: 600;
+}
+
+.nav__account-username {
+  color: var(--mat-sys-on-surface-variant);
+  font-size: 0.875rem;
 }
 
 .nav__link--active {

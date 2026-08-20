@@ -1,6 +1,9 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { vi } from 'vitest';
+import type { AuthenticationProvider } from '@speech-recorder/storage-adaptor';
 
+import { AUTHENTICATION_PROVIDER } from '../core/auth/authentication-provider.token';
 import { Nav } from './nav';
 import { provideTestConfigService } from '../../testing/config-service.testing';
 
@@ -11,7 +14,19 @@ describe('Nav', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Nav],
-      providers: [provideRouter([]), provideTestConfigService()],
+      providers: [
+        provideRouter([]),
+        provideTestConfigService(),
+        {
+          provide: AUTHENTICATION_PROVIDER,
+          useValue: {
+            restoreSession: vi.fn(async () => null),
+            signInWithPassword: vi.fn(),
+            signOut: vi.fn(async () => undefined),
+            subscribe: vi.fn(() => () => undefined),
+          } satisfies AuthenticationProvider,
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Nav);
@@ -23,11 +38,14 @@ describe('Nav', () => {
     expect(component).toBeTruthy();
   });
 
-  it('links to every top-level route', () => {
+  it('only shows the login link while anonymous', () => {
     const hrefs = Array.from(fixture.nativeElement.querySelectorAll('a')).map(
-      (a) => (a as HTMLAnchorElement).getAttribute('routerLink') ?? (a as HTMLAnchorElement).getAttribute('href'),
+      (a) =>
+        (a as HTMLAnchorElement).getAttribute('routerLink') ??
+        (a as HTMLAnchorElement).getAttribute('href'),
     );
-    expect(hrefs).toEqual(
+    expect(hrefs).toEqual(expect.arrayContaining(['/login']));
+    expect(hrefs).not.toEqual(
       expect.arrayContaining(['/record', '/sentences', '/review', '/export', '/admin']),
     );
   });

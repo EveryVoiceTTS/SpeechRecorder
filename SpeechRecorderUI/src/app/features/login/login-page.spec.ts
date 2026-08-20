@@ -2,6 +2,7 @@
 // (model: Azure GPT 5.6 Terra) on 2026-08-19.
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuthenticationProvider } from '@speech-recorder/storage-adaptor';
 
@@ -21,7 +22,10 @@ describe('LoginPage', () => {
 
     await TestBed.configureTestingModule({
       imports: [LoginPage],
-      providers: [{ provide: AUTHENTICATION_PROVIDER, useValue: authenticationProvider }],
+      providers: [
+        provideRouter([]),
+        { provide: AUTHENTICATION_PROVIDER, useValue: authenticationProvider },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(LoginPage);

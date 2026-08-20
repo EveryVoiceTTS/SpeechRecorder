@@ -1,13 +1,24 @@
 import { Routes } from '@angular/router';
 
+import { anonymousOnly, requireRoles } from './core/auth/authorization.guards';
+import { ROUTE_ROLES } from './core/auth/authorization-policy';
+
 export const routes: Routes = [
   {
     path: 'login',
     loadComponent: () => import('./features/login/login-page').then((m) => m.LoginPage),
+    canActivate: [anonymousOnly],
+  },
+  {
+    path: 'access-denied',
+    loadComponent: () =>
+      import('./features/access-denied/access-denied-page').then((m) => m.AccessDeniedPage),
   },
   {
     path: 'record',
-    loadComponent: () => import('./features/record/record-page/record-page').then((m) => m.RecordPage),
+    loadComponent: () =>
+      import('./features/record/record-page/record-page').then((m) => m.RecordPage),
+    canActivate: [requireRoles(...ROUTE_ROLES.record)],
   },
   {
     path: 'sentences',
@@ -15,18 +26,22 @@ export const routes: Routes = [
       import('./features/sentence-management/sentence-management-page').then(
         (m) => m.SentenceManagementPage,
       ),
+    canActivate: [requireRoles(...ROUTE_ROLES.sentences)],
   },
   {
     path: 'review',
     loadComponent: () => import('./features/review/review-page').then((m) => m.ReviewPage),
+    canActivate: [requireRoles(...ROUTE_ROLES.review)],
   },
   {
     path: 'export',
     loadComponent: () => import('./features/export/export-page').then((m) => m.ExportPage),
+    canActivate: [requireRoles(...ROUTE_ROLES.export)],
   },
   {
     path: 'admin',
     loadComponent: () => import('./features/admin/admin-page').then((m) => m.AdminPage),
+    canActivate: [requireRoles(...ROUTE_ROLES.admin)],
   },
   { path: '', redirectTo: 'login', pathMatch: 'full' },
 ];

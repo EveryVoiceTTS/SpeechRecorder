@@ -2,7 +2,11 @@
 // (model: Azure GPT 5.6 Terra) on 2026-08-19.
 
 import { Service, inject, signal } from '@angular/core';
-import type { AuthSession, AuthenticationState, PasswordCredentials } from '@speech-recorder/storage-adaptor';
+import type {
+  AuthSession,
+  AuthenticationState,
+  PasswordCredentials,
+} from '@speech-recorder/storage-adaptor';
 
 import { AUTHENTICATION_PROVIDER } from './authentication-provider.token';
 
@@ -35,15 +39,24 @@ export class AuthenticationStateService {
     this.state.set({ status: 'anonymous' });
   }
 
-  private async restoreAndSubscribe(): Promise<void> {
-    this.provider.subscribe((state) => this.state.set(state));
-
+  /**
+   * Reloads the provider session and profile so route checks observe current roles.
+   * Client-side checks are for navigation only; data access must still enforce RLS.
+   */
+  async refreshSession(): Promise<AuthSession | null> {
     try {
       const session = await this.provider.restoreSession();
       this.state.set(session ? { status: 'authenticated', session } : { status: 'anonymous' });
+      return session;
     } catch {
-      // Authentication errors are surfaced during an explicit sign-in attempt.
       this.state.set({ status: 'anonymous' });
+      return null;
     }
+  }
+
+  private async restoreAndSubscribe(): Promise<void> {
+    this.provider.subscribe((state) => this.state.set(state));
+
+    await this.refreshSession();
   }
 }

@@ -4,7 +4,7 @@
 # app runs with zero external setup (no Google Drive / S3 credentials needed).
 
 community:
-  name: "Test Community"
+  name: 'Test Community'
   language_code: test
   contact_email: dev@example.com
 
@@ -17,3 +17,13 @@ local_backup: false
 
 backend:
   type: memory
+
+authentication:
+  type: supabase
+  # Serge's Supabase configuration
+  url: https://nbgfcfkvyxomazghboia.supabase.co
+  publishable_key: sb_publishable_7KzN-Vtu-hbEZOk8SC8AJw_HSM-VsKa
+
+  # Group's Supabase configuration
+  # url: https://kvqkrcavtynofdfywbgw.supabase.co
+  # publishable_key: sb_publishable_VTBp4STICdbhKG5MmhjZJA_NtYvx1fW

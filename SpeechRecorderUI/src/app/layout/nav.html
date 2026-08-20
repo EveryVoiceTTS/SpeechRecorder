@@ -1,53 +1,38 @@
 <mat-toolbar class="nav">
   <span class="nav__brand">{{ communityName }}</span>
   <nav class="nav__links" aria-label="Main">
-    <a
-      mat-button
-      routerLink="/login"
-      routerLinkActive="nav__link--active"
-      #loginLink="routerLinkActive"
-      [attr.aria-current]="loginLink.isActive ? 'page' : null"
-      >Sign in</a
-    >
-    <a
-      mat-button
-      routerLink="/record"
-      routerLinkActive="nav__link--active"
-      #recordLink="routerLinkActive"
-      [attr.aria-current]="recordLink.isActive ? 'page' : null"
-      >Record</a
-    >
-    <a
-      mat-button
-      routerLink="/sentences"
-      routerLinkActive="nav__link--active"
-      #sentencesLink="routerLinkActive"
-      [attr.aria-current]="sentencesLink.isActive ? 'page' : null"
-      >Sentences</a
-    >
-    <a
-      mat-button
-      routerLink="/review"
-      routerLinkActive="nav__link--active"
-      #reviewLink="routerLinkActive"
-      [attr.aria-current]="reviewLink.isActive ? 'page' : null"
-      >Review</a
-    >
-    <a
-      mat-button
-      routerLink="/export"
-      routerLinkActive="nav__link--active"
-      #exportLink="routerLinkActive"
-      [attr.aria-current]="exportLink.isActive ? 'page' : null"
-      >Export</a
-    >
-    <a
-      mat-button
-      routerLink="/admin"
-      routerLinkActive="nav__link--active"
-      #adminLink="routerLinkActive"
-      [attr.aria-current]="adminLink.isActive ? 'page' : null"
-      >Admin</a
-    >
+    @if (authenticationState(); as state) {
+      @if (state.status === 'authenticated') {
+        @for (item of navigationItems(); track item.path) {
+          <a mat-button [routerLink]="item.path" routerLinkActive="nav__link--active">{{
+            item.label
+          }}</a>
+        }
+        <button
+          mat-icon-button
+          type="button"
+          [matMenuTriggerFor]="accountMenu"
+          aria-label="Open account menu"
+        >
+          <mat-icon aria-hidden="true">account_circle</mat-icon>
+        </button>
+        <mat-menu #accountMenu="matMenu">
+          <div class="nav__account-menu-header" aria-label="Signed-in account">
+            <span class="nav__account-name">{{ state.session.user.displayName }}</span>
+            <span class="nav__account-username">{{ state.session.user.username }}</span>
+          </div>
+          <mat-divider />
+          <!-- TODO: add profile self-management actions here when their requirements are defined. -->
+          <button mat-menu-item type="button" (click)="signOut()">
+            <mat-icon aria-hidden="true">logout</mat-icon>
+            <span>Logout</span>
+          </button>
+        </mat-menu>
+      } @else {
+        <a mat-button routerLink="/login" routerLinkActive="nav__link--active">Login</a>
+      }
+    } @else {
+      <a mat-button routerLink="/login" routerLinkActive="nav__link--active">Login</a>
+    }
   </nav>
 </mat-toolbar>
