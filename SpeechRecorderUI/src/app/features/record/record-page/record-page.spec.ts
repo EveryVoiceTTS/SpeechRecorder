@@ -1,6 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { MemoryStorageAdaptor } from '@speech-recorder/storage-adaptor';
+import {
+  MemoryStorageAdaptor,
+  type AuthenticationProvider,
+  type UserRole,
+} from '@speech-recorder/storage-adaptor';
+import { vi } from 'vitest';
 
+import { AuthenticationStateService } from '../../../core/auth/authentication-state.service';
+import { AUTHENTICATION_PROVIDER } from '../../../core/auth/authentication-provider.token';
 import { STORAGE_ADAPTOR } from '../../../core/storage/storage-adaptor.token';
 import { RecordPage } from './record-page';
 
@@ -11,9 +18,30 @@ describe('RecordPage', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [RecordPage],
-      providers: [{ provide: STORAGE_ADAPTOR, useValue: new MemoryStorageAdaptor() }],
+      providers: [
+        { provide: STORAGE_ADAPTOR, useValue: new MemoryStorageAdaptor() },
+        {
+          provide: AUTHENTICATION_PROVIDER,
+          useValue: {
+            restoreSession: vi.fn(async () => ({
+              user: {
+                id: 'speaker-1',
+                username: 'speaker@example.com',
+                displayName: 'Speaker',
+                roles: ['speaker'] as readonly UserRole[],
+              },
+              accessToken: 'test-token',
+              expiresAt: null,
+            })),
+            signInWithPassword: vi.fn(),
+            signOut: vi.fn(async () => undefined),
+            subscribe: vi.fn(() => () => undefined),
+          } satisfies AuthenticationProvider,
+        },
+      ],
     }).compileComponents();
 
+    await TestBed.inject(AuthenticationStateService).initialize();
     fixture = TestBed.createComponent(RecordPage);
     component = fixture.componentInstance;
     await fixture.whenStable();

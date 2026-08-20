@@ -1,17 +1,62 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDividerModule } from '@angular/material/divider';
+import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { MatToolbarModule } from '@angular/material/toolbar';
-import { RouterLink, RouterLinkActive } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive } from '@angular/router';
+import type { UserRole } from '@speech-recorder/storage-adaptor';
 
+import { AuthenticationStateService } from '../core/auth/authentication-state.service';
+import { hasRequiredRole, ROUTE_ROLES } from '../core/auth/authorization-policy';
 import { ConfigService } from '../core/services/config';
+
+interface NavigationItem {
+  path: string;
+  label: string;
+  requiredRoles: readonly UserRole[];
+}
+
+const NAVIGATION_ITEMS: readonly NavigationItem[] = [
+  { path: '/record', label: 'Record', requiredRoles: ROUTE_ROLES.record },
+  { path: '/sentences', label: 'Sentences', requiredRoles: ROUTE_ROLES.sentences },
+  { path: '/review', label: 'Review', requiredRoles: ROUTE_ROLES.review },
+  { path: '/export', label: 'Export', requiredRoles: ROUTE_ROLES.export },
+  { path: '/admin', label: 'Admin', requiredRoles: ROUTE_ROLES.admin },
+];
 
 /** App-wide header and navigation between the top-level routes. */
 @Component({
   selector: 'app-nav',
-  imports: [RouterLink, RouterLinkActive, MatToolbarModule, MatButtonModule],
+  imports: [
+    RouterLink,
+    RouterLinkActive,
+    MatToolbarModule,
+    MatButtonModule,
+    MatDividerModule,
+    MatIconModule,
+    MatMenuModule,
+  ],
   templateUrl: './nav.html',
   styleUrl: './nav.scss',
 })
 export class Nav {
   protected readonly communityName = inject(ConfigService).getConfig().community.name;
+  private readonly authentication = inject(AuthenticationStateService);
+  private readonly router = inject(Router);
+
+  protected readonly authenticationState = this.authentication.authenticationState;
+  protected readonly navigationItems = computed(() => {
+    const state = this.authenticationState();
+    return state.status === 'authenticated'
+      ? NAVIGATION_ITEMS.filter((item) =>
+          hasRequiredRole(state.session.user.roles, item.requiredRoles),
+        )
+      : [];
+  });
+
+  async signOut(): Promise<void> {
+    await this.authentication.signOut();
+    await this.router.navigateByUrl('/login');
+  }
 }

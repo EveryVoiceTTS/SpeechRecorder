@@ -1,14 +1,29 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { type AuthenticationProvider } from '@speech-recorder/storage-adaptor';
+import { vi } from 'vitest';
 
 import { App } from './app';
+import { AUTHENTICATION_PROVIDER } from './core/auth/authentication-provider.token';
 import { provideTestConfigService } from '../testing/config-service.testing';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([]), provideTestConfigService()],
+      providers: [
+        provideRouter([]),
+        provideTestConfigService(),
+        {
+          provide: AUTHENTICATION_PROVIDER,
+          useValue: {
+            restoreSession: vi.fn(async () => null),
+            signInWithPassword: vi.fn(),
+            signOut: vi.fn(async () => undefined),
+            subscribe: vi.fn(() => () => undefined),
+          } satisfies AuthenticationProvider,
+        },
+      ],
     }).compileComponents();
   });
 

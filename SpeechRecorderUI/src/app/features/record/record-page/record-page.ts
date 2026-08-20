@@ -7,6 +7,7 @@ import { AudioRecorderService } from '../../../core/services/audio-recorder';
 import { ClipService } from '../../../core/services/clip';
 import { ConfigService } from '../../../core/services/config';
 import { SentenceService } from '../../../core/services/sentence';
+import { AuthenticationStateService } from '../../../core/auth/authentication-state.service';
 
 import { BatchProgress } from '../batch-progress/batch-progress';
 import { RecordingControls } from '../recording-controls/recording-controls';
@@ -17,12 +18,6 @@ interface PendingClip {
   durationMs: number;
   url: string;
 }
-
-// TODO: replace with the authenticated user's speakerId/display name once
-// real sign-in exists (PRD 6.3). AuthenticationService has no defined API
-// yet -- see Docs/implementation-plan.md open question 3. Hardcoded so the
-// recording flow has an identity to attach to clips in the meantime.
-const MOCK_SPEAKER_ID = 'demo-speaker';
 
 /**
  * The core recording flow (PRD 5.1): pick a batch of sentences, record ->
@@ -42,9 +37,8 @@ export class RecordPage {
   private readonly sentenceService = inject(SentenceService);
   private readonly clipService = inject(ClipService);
   private readonly configService = inject(ConfigService);
+  private readonly authentication = inject(AuthenticationStateService);
   protected readonly recorder = inject(AudioRecorderService);
-
-  protected readonly speakerId = MOCK_SPEAKER_ID;
 
   protected readonly loading = signal(true);
   protected readonly batch = signal<Sentence[]>([]);
@@ -100,11 +94,15 @@ export class RecordPage {
     if (!clip || !sentence) {
       return;
     }
+    const speakerId = this.currentSpeakerId();
+    if (!speakerId) {
+      return;
+    }
 
     await this.clipService.saveRecording({
       clipId: crypto.randomUUID(),
       sentenceId: sentence.id,
-      speakerId: this.speakerId,
+      speakerId,
       audioData: clip.blob,
       durationMs: clip.durationMs,
       sampleRate: this.configService.getConfig().recording.samplingRate,
@@ -121,10 +119,14 @@ export class RecordPage {
     if (!sentence) {
       return;
     }
+    const speakerId = this.currentSpeakerId();
+    if (!speakerId) {
+      return;
+    }
 
     await this.clipService.skipSentence({
       sentenceId: sentence.id,
-      speakerId: this.speakerId,
+      speakerId,
       reason,
       skippedAt: new Date(),
     });
@@ -157,12 +159,18 @@ export class RecordPage {
 
   private async loadBatch(): Promise<void> {
     this.loading.set(true);
+    const speakerId = this.currentSpeakerId();
+    if (!speakerId) {
+      this.batch.set([]);
+      this.loading.set(false);
+      return;
+    }
 
     // TODO: filtering out already-seen sentences client-side only works
     // because storage is in-memory for now. A real backend should accept an
     // excludeSentenceIds-style filter instead. See
     // Docs/implementation-plan.md open questions 1 and 8.
-    const seen = this.clipService.seenSentenceIds(this.speakerId);
+    const seen = this.clipService.seenSentenceIds(speakerId);
     const sentences = await this.sentenceService.listSentences({ randomized: true });
     const nextBatch = sentences
       .filter((sentence) => !seen.has(sentence.id))
@@ -190,5 +198,10 @@ export class RecordPage {
       URL.revokeObjectURL(clip.url);
     }
     this.pendingClip.set(null);
+  }
+
+  private currentSpeakerId(): string | null {
+    const state = this.authentication.authenticationState();
+    return state.status === 'authenticated' ? state.session.user.id : null;
   }
 }

@@ -8,6 +8,7 @@ import { MatCardModule } from '@angular/material/card';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { ActivatedRoute, Router } from '@angular/router';
 import { AuthenticationError } from '@speech-recorder/storage-adaptor';
 
 import { AuthenticationStateService } from '../../core/auth/authentication-state.service';
@@ -29,8 +30,9 @@ import { AuthenticationStateService } from '../../core/auth/authentication-state
 export class LoginPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly authentication = inject(AuthenticationStateService);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
 
-  protected readonly authenticationState = this.authentication.authenticationState;
   protected readonly isSubmitting = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
   protected readonly form = this.formBuilder.nonNullable.group({
@@ -51,6 +53,7 @@ export class LoginPage {
         username: this.form.controls.email.value,
         password: this.form.controls.password.value,
       });
+      await this.router.navigateByUrl(this.returnUrl());
     } catch (error) {
       this.errorMessage.set(loginErrorMessage(error));
     } finally {
@@ -58,15 +61,14 @@ export class LoginPage {
     }
   }
 
-  async signOut(): Promise<void> {
-    this.errorMessage.set(null);
-    try {
-      await this.authentication.signOut();
-      this.form.reset();
-    } catch (error) {
-      this.errorMessage.set(loginErrorMessage(error));
-    }
+  private returnUrl(): string {
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    return isSafeReturnUrl(returnUrl) ? returnUrl : '/record';
   }
+}
+
+function isSafeReturnUrl(value: string | null): value is string {
+  return value !== null && value.startsWith('/') && !value.startsWith('//');
 }
 
 function loginErrorMessage(error: unknown): string {
