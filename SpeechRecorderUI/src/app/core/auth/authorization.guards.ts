@@ -4,7 +4,7 @@
 import { inject } from '@angular/core';
 import type { CanActivateFn } from '@angular/router';
 import { Router } from '@angular/router';
-import type { UserRole } from '@speech-recorder/storage-adaptor';
+import type { UserRole } from '@speech-recorder/storage-adaptor/auth';
 
 import { AuthenticationStateService } from './authentication-state.service';
 import { defaultRouteForRoles, hasRequiredRole } from './authorization-policy';

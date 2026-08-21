@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { vi } from 'vitest';
-import type { AuthenticationProvider } from '@speech-recorder/storage-adaptor';
+import type { AuthenticationProvider } from '@speech-recorder/storage-adaptor/auth';
 
 import { AUTHENTICATION_PROVIDER } from '../core/auth/authentication-provider.token';
 import { Nav } from './nav';

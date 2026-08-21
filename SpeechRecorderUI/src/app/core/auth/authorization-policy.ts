@@ -1,7 +1,7 @@
 // AI-assisted: Code in this file was generated with help from GitHub Copilot
 // (model: Azure GPT 5.6 Terra) on 2026-08-20.
 
-import type { UserRole } from '@speech-recorder/storage-adaptor';
+import type { UserRole } from '@speech-recorder/storage-adaptor/auth';
 
 /** Roles permitted to open each protected top-level feature. */
 export const ROUTE_ROLES = {

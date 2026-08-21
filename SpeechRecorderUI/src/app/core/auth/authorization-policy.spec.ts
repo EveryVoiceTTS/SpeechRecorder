@@ -2,7 +2,7 @@
 // (model: Azure GPT 5.6 Terra) on 2026-08-21.
 
 import { describe, expect, it } from 'vitest';
-import type { UserRole } from '@speech-recorder/storage-adaptor';
+import type { UserRole } from '@speech-recorder/storage-adaptor/auth';
 
 import { defaultRouteForRoles } from './authorization-policy';
 
