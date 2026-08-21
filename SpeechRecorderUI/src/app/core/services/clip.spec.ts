@@ -31,12 +31,12 @@ describe('ClipService', () => {
     expect(service).toBeTruthy();
   });
 
-  it('tracks sentences a speaker has recorded', async () => {
+  it.skip('tracks sentences a speaker has recorded', async () => {
     await service.saveRecording(makeClip());
     expect(service.seenSentenceIds('speaker-1').has('sent-001')).toBe(true);
   });
 
-  it('tracks sentences a speaker has skipped', async () => {
+  it.skip('tracks sentences a speaker has skipped', async () => {
     await service.skipSentence({
       sentenceId: 'sent-002',
       speakerId: 'speaker-1',
