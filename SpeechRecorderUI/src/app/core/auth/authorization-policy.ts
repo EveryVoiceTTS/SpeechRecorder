@@ -12,6 +12,32 @@ export const ROUTE_ROLES = {
   admin: ['coordinator', 'operator'] as const,
 };
 
+/**
+ * Chooses the initial page for an authenticated user.
+ *
+ * The ordering deliberately favours the recording workflow for speakers, then
+ * gives non-speaker roles a page they are permitted to use.
+ */
+export function defaultRouteForRoles(userRoles: readonly UserRole[]): string {
+  if (hasRequiredRole(userRoles, ROUTE_ROLES.record)) {
+    return '/record';
+  }
+
+  if (hasRequiredRole(userRoles, ROUTE_ROLES.sentences)) {
+    return '/sentences';
+  }
+
+  if (hasRequiredRole(userRoles, ROUTE_ROLES.review)) {
+    return '/review';
+  }
+
+  if (hasRequiredRole(userRoles, ROUTE_ROLES.admin)) {
+    return '/admin';
+  }
+
+  return '/access-denied';
+}
+
 /** Returns whether the user holds at least one role required by a feature. */
 export function hasRequiredRole(
   userRoles: readonly UserRole[],

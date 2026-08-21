@@ -1,13 +1,13 @@
 # Status — SpeechRecorderUI and StorageAdaptor (basic first version)
 
-**Date:** 2026-08-20
+**Date:** 2026-08-21
 **Scope:** Angular front end (`SpeechRecorderUI/`) and an isolated, provider-agnostic
 browser authentication layer in `StorageAdaptor/src/auth/`, built per
 `Docs/implementation-plan.md` and `CLAUDE.md`. Angular now has provider
 composition, Supabase password sign-in, role-aware navigation, and route-level
 RBAC re-verification. Coordinator administration functionality remains absent.
 
-**Build health:** On 2026-08-20, `SpeechRecorderUI/`: `npm run build` passes with the
+**Build health:** On 2026-08-21, `SpeechRecorderUI/`: `npm run build` passes with the
 Material account menu (existing initial-bundle budget warning: 1.02 MB vs. 500 kB).
 The production error ceiling is 1.1 MB to accommodate the Material menu. `npm test --
 --run` was attempted but Angular's test builder rejects that
@@ -43,6 +43,10 @@ implemented" console notices); `npm run typecheck`, `npm run lint`, and `npm run
 `/admin` are lazy-loaded via `loadComponent`; `''` redirects to `/login`. Protected
 routes refresh the provider session/profile before every navigation. Anonymous users
 return to `/login` with a safe return URL; authenticated but unauthorized users see
+`/access-denied`. A normal sign-in (or a restored session visiting `/login`) now opens
+the first permitted feature instead of always opening `/record`: speaker → Record;
+coordinator → Sentences; reviewer → Review; operator → Admin. A safe requested return
+URL is still honoured and an authenticated user who has no application role sees
 `/access-denied`. Current policy: speaker → Record; coordinator → Sentences/Export;
 reviewer or coordinator → Review; coordinator or operator → Admin.
 
@@ -79,13 +83,22 @@ defined.
 route and provides a Material email/password form backed by the injected
 `AUTHENTICATION_PROVIDER`. `AuthenticationStateService` restores the browser session,
 subscribes to future Supabase auth changes, and exposes the current state to Angular.
-Successful sign-in returns to the requested in-app route or `/record`; the anonymous-
-only guard redirects restored sessions away from `/login`. This validates the existing
-Supabase flow; it does not provide registration, password reset, or OAuth.
+Successful sign-in returns to the requested in-app route or the user's first permitted
+top-level feature; the anonymous-only guard uses the same route selection when it
+redirects restored sessions away from `/login`. This avoids immediately denying users
+without the speaker role. This validates the existing Supabase flow; it does not provide
+registration, password reset, or OAuth.
 
 **Authenticated recording attribution** (`src/app/features/record/record-page.ts`) —
 recorded and skipped clips use the signed-in user's immutable UUID rather than a
 hardcoded demo identity.
+
+**Post-login role-aware routing** (`src/app/core/auth/authorization-policy.ts`) —
+`defaultRouteForRoles()` selects a permitted landing route for speaker, coordinator,
+reviewer, and operator roles; its focused Vitest coverage also verifies that an account
+with no recognized application role reaches `/access-denied`. The access-denied page's
+home link routes through this same login redirect rather than always pointing at
+`/record`.
 
 ---
 
