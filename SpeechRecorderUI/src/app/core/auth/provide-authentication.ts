@@ -3,7 +3,7 @@ import { AUTHENTICATION_PROVIDER } from './authentication-provider.token';
 import {
   AuthenticationProvider,
   SupabaseAuthenticationProvider,
-} from '@speech-recorder/storage-adaptor';
+} from '@speech-recorder/storage-adaptor/auth';
 import { ConfigService } from '../services/config';
 import { SUPABASE_CLIENT } from '../supabase/supabase-client.token';
 

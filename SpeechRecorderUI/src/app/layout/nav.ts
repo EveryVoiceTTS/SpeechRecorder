@@ -5,7 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatMenuModule } from '@angular/material/menu';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
-import type { UserRole } from '@speech-recorder/storage-adaptor';
+import type { UserRole } from '@speech-recorder/storage-adaptor/auth';
 
 import { AuthenticationStateService } from '../core/auth/authentication-state.service';
 import { hasRequiredRole, ROUTE_ROLES } from '../core/auth/authorization-policy';

@@ -1,9 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import {
-  MemoryStorageAdaptor,
-  type AuthenticationProvider,
-  type UserRole,
-} from '@speech-recorder/storage-adaptor';
+import { MemoryStorageAdaptor } from '@speech-recorder/storage-adaptor';
+import type { AuthenticationProvider, UserRole } from '@speech-recorder/storage-adaptor/auth';
 import { vi } from 'vitest';
 
 import { AuthenticationStateService } from '../../../core/auth/authentication-state.service';

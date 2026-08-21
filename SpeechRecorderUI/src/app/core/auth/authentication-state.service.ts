@@ -6,7 +6,7 @@ import type {
   AuthSession,
   AuthenticationState,
   PasswordCredentials,
-} from '@speech-recorder/storage-adaptor';
+} from '@speech-recorder/storage-adaptor/auth';
 
 import { AUTHENTICATION_PROVIDER } from './authentication-provider.token';
 

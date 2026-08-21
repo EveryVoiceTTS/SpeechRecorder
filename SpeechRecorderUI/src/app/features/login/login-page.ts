@@ -9,7 +9,7 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router } from '@angular/router';
-import { AuthenticationError, type UserRole } from '@speech-recorder/storage-adaptor';
+import { AuthenticationError, type UserRole } from '@speech-recorder/storage-adaptor/auth';
 
 import { AuthenticationStateService } from '../../core/auth/authentication-state.service';
 import { defaultRouteForRoles } from '../../core/auth/authorization-policy';
