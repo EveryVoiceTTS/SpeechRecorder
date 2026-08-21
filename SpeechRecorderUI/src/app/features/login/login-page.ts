@@ -9,9 +9,10 @@ import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router } from '@angular/router';
-import { AuthenticationError } from '@speech-recorder/storage-adaptor';
+import { AuthenticationError, type UserRole } from '@speech-recorder/storage-adaptor';
 
 import { AuthenticationStateService } from '../../core/auth/authentication-state.service';
+import { defaultRouteForRoles } from '../../core/auth/authorization-policy';
 
 /** A temporary password sign-in screen for validating the Supabase setup. */
 @Component({
@@ -49,11 +50,11 @@ export class LoginPage {
     this.isSubmitting.set(true);
     this.errorMessage.set(null);
     try {
-      await this.authentication.signInWithPassword({
+      const session = await this.authentication.signInWithPassword({
         username: this.form.controls.email.value,
         password: this.form.controls.password.value,
       });
-      await this.router.navigateByUrl(this.returnUrl());
+      await this.router.navigateByUrl(this.returnUrl(session.user.roles));
     } catch (error) {
       this.errorMessage.set(loginErrorMessage(error));
     } finally {
@@ -61,9 +62,9 @@ export class LoginPage {
     }
   }
 
-  private returnUrl(): string {
+  private returnUrl(userRoles: readonly UserRole[]): string {
     const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-    return isSafeReturnUrl(returnUrl) ? returnUrl : '/record';
+    return isSafeReturnUrl(returnUrl) ? returnUrl : defaultRouteForRoles(userRoles);
   }
 }
 

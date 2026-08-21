@@ -18,7 +18,7 @@ import { RouterLink } from '@angular/router';
           <p>Your account does not have permission to open that page.</p>
         </mat-card-content>
         <mat-card-actions align="end">
-          <a mat-button routerLink="/record">Go to recording</a>
+          <a mat-button routerLink="/">Go to home</a>
         </mat-card-actions>
       </mat-card>
     </main>

@@ -7,7 +7,7 @@ import { Router } from '@angular/router';
 import type { UserRole } from '@speech-recorder/storage-adaptor';
 
 import { AuthenticationStateService } from './authentication-state.service';
-import { hasRequiredRole } from './authorization-policy';
+import { defaultRouteForRoles, hasRequiredRole } from './authorization-policy';
 
 /** Protects a route and refreshes the authenticated profile before granting access. */
 export function requireRoles(...requiredRoles: readonly UserRole[]): CanActivateFn {
@@ -30,6 +30,7 @@ export function requireRoles(...requiredRoles: readonly UserRole[]): CanActivate
 export const anonymousOnly: CanActivateFn = async () => {
   const authentication = inject(AuthenticationStateService);
   const router = inject(Router);
+  const session = await authentication.refreshSession();
 
-  return (await authentication.refreshSession()) ? router.createUrlTree(['/record']) : true;
+  return session ? router.createUrlTree([defaultRouteForRoles(session.user.roles)]) : true;
 };
