@@ -1,17 +1,17 @@
 import { Service } from '@angular/core';
 
-import { Sentence, SentenceFilter } from '../models/sentence';
+import { Prompt, PromptFilter } from '../models/prompt';
 
 /**
- * Sample prompts, shaped like StorageAdaptor/mock/sentences.ts, so the
+ * Sample prompts, shaped like StorageAdaptor/mock/prompts.ts, so the
  * Record flow has something realistic to display.
  *
- * TODO: replace with a real data source. Note the ADR's own `listSentences`
- * comment on the StorageAdaptor interface questions whether sentences even
+ * TODO: replace with a real data source. Note the ADR's own `listPrompts`
+ * comment on the StorageAdaptor interface questions whether prompts even
  * belong behind the storage adaptor -- see
  * internal_documentation/implementation-plan.md open question 4.
  */
-const MOCK_SENTENCES: Sentence[] = [
+const MOCK_PROMPTS: Prompt[] = [
   {
     id: 'sent-001',
     text: 'The sun rises over the mountains in the morning.',
@@ -94,29 +94,29 @@ const MOCK_SENTENCES: Sentence[] = [
   },
 ];
 
-/** Provides sentences for the recording queue. */
+/** Provides prompts for the recording queue. */
 @Service()
-export class SentenceService {
-  private readonly sentences: Sentence[] = MOCK_SENTENCES;
+export class PromptService {
+  private readonly prompts: Prompt[] = MOCK_PROMPTS;
 
   /**
-   * Returns sentences matching the given filters.
+   * Returns prompts matching the given filters.
    *
    * Async to mirror the shape a real backend call would have, even though
    * the mock data resolves immediately.
    */
-  async listSentences(filters: SentenceFilter = {}): Promise<Sentence[]> {
-    let results = this.sentences.filter((sentence) => {
-      if (filters.languageId && sentence.language !== filters.languageId) {
+  async listPrompts(filters: PromptFilter = {}): Promise<Prompt[]> {
+    let results = this.prompts.filter((prompt) => {
+      if (filters.languageId && prompt.language !== filters.languageId) {
         return false;
       }
-      if (filters.datasetId && sentence.dataset !== filters.datasetId) {
+      if (filters.datasetId && prompt.dataset !== filters.datasetId) {
         return false;
       }
-      if (filters.domain && sentence.domain !== filters.domain) {
+      if (filters.domain && prompt.domain !== filters.domain) {
         return false;
       }
-      if (filters.pattern && !sentence.text.includes(filters.pattern)) {
+      if (filters.pattern && !prompt.text.includes(filters.pattern)) {
         return false;
       }
       return true;

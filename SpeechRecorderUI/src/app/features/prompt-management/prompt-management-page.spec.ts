@@ -1,17 +1,17 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 
-import { SentenceManagementPage } from './sentence-management-page';
+import { PromptManagementPage } from './prompt-management-page';
 
-describe('SentenceManagementPage', () => {
-  let component: SentenceManagementPage;
-  let fixture: ComponentFixture<SentenceManagementPage>;
+describe('PromptManagementPage', () => {
+  let component: PromptManagementPage;
+  let fixture: ComponentFixture<PromptManagementPage>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [SentenceManagementPage],
+      imports: [PromptManagementPage],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(SentenceManagementPage);
+    fixture = TestBed.createComponent(PromptManagementPage);
     component = fixture.componentInstance;
     await fixture.whenStable();
   });

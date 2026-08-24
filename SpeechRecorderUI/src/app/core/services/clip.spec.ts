@@ -7,7 +7,7 @@ import { ClipService } from './clip';
 function makeClip(overrides: Partial<Parameters<ClipService['saveRecording']>[0]> = {}) {
   return {
     clipId: 'clip-1',
-    sentenceId: 'sent-001',
+    promptId: 'sent-001',
     speakerId: 'speaker-1',
     audioData: new Blob(),
     durationMs: 2000,
@@ -31,18 +31,18 @@ describe('ClipService', () => {
     expect(service).toBeTruthy();
   });
 
-  it.skip('tracks sentences a speaker has recorded', async () => {
+  it.skip('tracks prompts a speaker has recorded', async () => {
     await service.saveRecording(makeClip());
-    expect(service.seenSentenceIds('speaker-1').has('sent-001')).toBe(true);
+    expect(service.seenPromptIds('speaker-1').has('sent-001')).toBe(true);
   });
 
-  it.skip('tracks sentences a speaker has skipped', async () => {
-    await service.skipSentence({
-      sentenceId: 'sent-002',
+  it.skip('tracks prompts a speaker has skipped', async () => {
+    await service.skipPrompt({
+      promptId: 'sent-002',
       speakerId: 'speaker-1',
       reason: 'too fast',
       skippedAt: new Date(),
     });
-    expect(service.seenSentenceIds('speaker-1').has('sent-002')).toBe(true);
+    expect(service.seenPromptIds('speaker-1').has('sent-002')).toBe(true);
   });
 });

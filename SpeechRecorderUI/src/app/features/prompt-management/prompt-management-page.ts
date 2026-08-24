@@ -7,16 +7,16 @@ import { MatCardModule } from '@angular/material/card';
  * TODO: CSV/text upload with language/dataset/domain metadata.
  */
 @Component({
-  selector: 'app-sentence-management-page',
+  selector: 'app-prompt-management-page',
   imports: [MatCardModule],
   template: `
     <div class="placeholder">
       <mat-card appearance="outlined">
         <mat-card-header>
-          <mat-card-title>Sentence Management</mat-card-title>
+          <mat-card-title>Prompt Management</mat-card-title>
         </mat-card-header>
         <mat-card-content>
-          <p>Coming soon: upload a CSV or text file of sentences for speakers to record.</p>
+          <p>Coming soon: upload a CSV or text file of prompts for speakers to record.</p>
         </mat-card-content>
       </mat-card>
     </div>
@@ -29,4 +29,4 @@ import { MatCardModule } from '@angular/material/card';
     }
   `,
 })
-export class SentenceManagementPage {}
+export class PromptManagementPage { }

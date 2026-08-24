@@ -9,7 +9,7 @@ import { RecorderState } from '../../../core/services/audio-recorder';
 
 /**
  * Record / stop / playback / submit / re-record / skip controls for the
- * current sentence (PRD 5.1, 6.1). Purely presentational -- all recording
+ * current prompt (PRD 5.1, 6.1). Purely presentational -- all recording
  * and persistence happens in the parent RecordPage.
  */
 @Component({

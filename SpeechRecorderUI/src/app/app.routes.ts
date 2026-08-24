@@ -21,12 +21,12 @@ export const routes: Routes = [
     canActivate: [requireRoles(...ROUTE_ROLES.record)],
   },
   {
-    path: 'sentences',
+    path: 'prompts',
     loadComponent: () =>
-      import('./features/sentence-management/sentence-management-page').then(
-        (m) => m.SentenceManagementPage,
+      import('./features/prompt-management/prompt-management-page').then(
+        (m) => m.PromptManagementPage,
       ),
-    canActivate: [requireRoles(...ROUTE_ROLES.sentences)],
+    canActivate: [requireRoles(...ROUTE_ROLES.prompts)],
   },
   {
     path: 'review',

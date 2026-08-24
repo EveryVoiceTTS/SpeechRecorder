@@ -9,7 +9,7 @@ import { defaultRouteForRoles } from './authorization-policy';
 describe('defaultRouteForRoles', () => {
   it.each([
     [['speaker'], '/record'],
-    [['coordinator'], '/sentences'],
+    [['coordinator'], '/prompts'],
     [['reviewer'], '/review'],
     [['operator'], '/admin'],
     [['speaker', 'coordinator'], '/record'],

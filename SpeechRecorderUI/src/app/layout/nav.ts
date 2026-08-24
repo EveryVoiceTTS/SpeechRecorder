@@ -19,7 +19,7 @@ interface NavigationItem {
 
 const NAVIGATION_ITEMS: readonly NavigationItem[] = [
   { path: '/record', label: 'Record', requiredRoles: ROUTE_ROLES.record },
-  { path: '/sentences', label: 'Sentences', requiredRoles: ROUTE_ROLES.sentences },
+  { path: '/prompts', label: 'Prompts', requiredRoles: ROUTE_ROLES.prompts },
   { path: '/review', label: 'Review', requiredRoles: ROUTE_ROLES.review },
   { path: '/export', label: 'Export', requiredRoles: ROUTE_ROLES.export },
   { path: '/admin', label: 'Admin', requiredRoles: ROUTE_ROLES.admin },
@@ -50,8 +50,8 @@ export class Nav {
     const state = this.authenticationState();
     return state.status === 'authenticated'
       ? NAVIGATION_ITEMS.filter((item) =>
-          hasRequiredRole(state.session.user.roles, item.requiredRoles),
-        )
+        hasRequiredRole(state.session.user.roles, item.requiredRoles),
+      )
       : [];
   });
 

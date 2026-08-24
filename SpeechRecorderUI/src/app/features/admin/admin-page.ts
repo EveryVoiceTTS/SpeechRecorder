@@ -20,7 +20,7 @@ import { ConfigService } from '../../core/services/config';
         </mat-card-header>
         <mat-card-content>
           <p>Community: {{ config.community.name }} ({{ config.community.languageCode }})</p>
-          <p>Coming soon: usage dashboard (clips recorded today, total clips, sentences complete).</p>
+          <p>Coming soon: usage dashboard (clips recorded today, total clips, prompts complete).</p>
         </mat-card-content>
       </mat-card>
     </div>

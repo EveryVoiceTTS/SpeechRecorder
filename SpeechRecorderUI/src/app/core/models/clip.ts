@@ -1,7 +1,7 @@
 /** A recorded clip, submitted or awaiting submission to storage. */
 export interface ClipRecord {
   clipId: string;
-  sentenceId: string;
+  promptId: string;
   speakerId: string;
   audioData: Blob;
   durationMs: number;
@@ -11,13 +11,13 @@ export interface ClipRecord {
 }
 
 /**
- * A sentence a speaker chose not to record.
+ * A prompt a speaker chose not to record.
  *
  * PRD 5.1 step 4: a skip may include a plain-text reason under 150 chars.
  * TODO: enforce the 150-char limit once the skip UI is built.
  */
-export interface SkippedSentence {
-  sentenceId: string;
+export interface SkippedPrompt {
+  promptId: string;
   speakerId: string;
   reason: string;
   skippedAt: Date;

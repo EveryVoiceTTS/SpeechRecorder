@@ -1,17 +1,17 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 
-import { Sentence } from '../../../core/models/sentence';
+import { Prompt } from '../../../core/models/prompt';
 import { DEFAULT_BATCH_SIZE } from '../../../core/models/session';
 import { AudioRecorderService } from '../../../core/services/audio-recorder';
 import { ClipService } from '../../../core/services/clip';
 import { ConfigService } from '../../../core/services/config';
-import { SentenceService } from '../../../core/services/sentence';
+import { PromptService } from '../../../core/services/prompt';
 import { AuthenticationStateService } from '../../../core/auth/authentication-state.service';
 
 import { BatchProgress } from '../batch-progress/batch-progress';
 import { RecordingControls } from '../recording-controls/recording-controls';
-import { SentencePrompt } from '../sentence-prompt/sentence-prompt';
+import { PromptDisplay } from '../prompt-display/prompt-display';
 
 interface PendingClip {
   blob: Blob;
@@ -20,13 +20,13 @@ interface PendingClip {
 }
 
 /**
- * The core recording flow (PRD 5.1): pick a batch of sentences, record ->
+ * The core recording flow (PRD 5.1): pick a batch of prompts, record ->
  * play back -> submit or re-record, repeat, then celebrate at the end of
  * the batch.
  */
 @Component({
   selector: 'app-record-page',
-  imports: [BatchProgress, SentencePrompt, RecordingControls, MatButtonModule],
+  imports: [BatchProgress, PromptDisplay, RecordingControls, MatButtonModule],
   templateUrl: './record-page.html',
   styleUrl: './record-page.scss',
   host: {
@@ -34,21 +34,21 @@ interface PendingClip {
   },
 })
 export class RecordPage {
-  private readonly sentenceService = inject(SentenceService);
+  private readonly promptService = inject(PromptService);
   private readonly clipService = inject(ClipService);
   private readonly configService = inject(ConfigService);
   private readonly authentication = inject(AuthenticationStateService);
   protected readonly recorder = inject(AudioRecorderService);
 
   protected readonly loading = signal(true);
-  protected readonly batch = signal<Sentence[]>([]);
+  protected readonly batch = signal<Prompt[]>([]);
   protected readonly currentIndex = signal(0);
   protected readonly completedInBatch = signal(0);
   protected readonly batchComplete = signal(false);
   protected readonly pendingClip = signal<PendingClip | null>(null);
   protected readonly tooShort = signal(false);
 
-  protected readonly currentSentence = computed<Sentence | null>(
+  protected readonly currentPrompt = computed<Prompt | null>(
     () => this.batch()[this.currentIndex()] ?? null,
   );
 
@@ -90,8 +90,8 @@ export class RecordPage {
 
   protected async onSubmit(): Promise<void> {
     const clip = this.pendingClip();
-    const sentence = this.currentSentence();
-    if (!clip || !sentence) {
+    const prompt = this.currentPrompt();
+    if (!clip || !prompt) {
       return;
     }
     const speakerId = this.currentSpeakerId();
@@ -101,7 +101,7 @@ export class RecordPage {
 
     await this.clipService.saveRecording({
       clipId: crypto.randomUUID(),
-      sentenceId: sentence.id,
+      promptId: prompt.id,
       speakerId,
       audioData: clip.blob,
       durationMs: clip.durationMs,
@@ -115,8 +115,8 @@ export class RecordPage {
   }
 
   protected async onSkip(reason: string): Promise<void> {
-    const sentence = this.currentSentence();
-    if (!sentence) {
+    const prompt = this.currentPrompt();
+    if (!prompt) {
       return;
     }
     const speakerId = this.currentSpeakerId();
@@ -124,8 +124,8 @@ export class RecordPage {
       return;
     }
 
-    await this.clipService.skipSentence({
-      sentenceId: sentence.id,
+    await this.clipService.skipPrompt({
+      promptId: prompt.id,
       speakerId,
       reason,
       skippedAt: new Date(),
@@ -166,14 +166,14 @@ export class RecordPage {
       return;
     }
 
-    // TODO: filtering out already-seen sentences client-side only works
+    // TODO: filtering out already-seen prompts client-side only works
     // because storage is in-memory for now. A real backend should accept an
-    // excludeSentenceIds-style filter instead. See
+    // excludePromptIds-style filter instead. See
     // internal_documentation/implementation-plan.md open questions 1 and 8.
-    const seen = this.clipService.seenSentenceIds(speakerId);
-    const sentences = await this.sentenceService.listSentences({ randomized: true });
-    const nextBatch = sentences
-      .filter((sentence) => !seen.has(sentence.id))
+    const seen = this.clipService.seenPromptIds(speakerId);
+    const prompts = await this.promptService.listPrompts({ randomized: true });
+    const nextBatch = prompts
+      .filter((prompt) => !seen.has(prompt.id))
       .slice(0, DEFAULT_BATCH_SIZE);
 
     this.batch.set(nextBatch);
