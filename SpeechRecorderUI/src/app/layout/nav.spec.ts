@@ -46,7 +46,7 @@ describe('Nav', () => {
     );
     expect(hrefs).toEqual(expect.arrayContaining(['/login']));
     expect(hrefs).not.toEqual(
-      expect.arrayContaining(['/record', '/sentences', '/review', '/export', '/admin']),
+      expect.arrayContaining(['/record', '/prompts', '/review', '/export', '/admin']),
     );
   });
 });

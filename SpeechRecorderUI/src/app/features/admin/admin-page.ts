@@ -7,7 +7,7 @@ import { ConfigService } from '../../core/services/config';
  * Placeholder for community configuration + usage dashboard (PRD 6.6).
  * Shows the active config as a starting point; deferred beyond that for
  * this first pass -- see Docs/implementation-plan.md section 3.
- * TODO: usage stats (clips recorded today, total clips, sentences complete).
+ * TODO: usage stats (clips recorded today, total clips, prompts complete).
  */
 @Component({
   selector: 'app-admin-page',
@@ -20,7 +20,7 @@ import { ConfigService } from '../../core/services/config';
         </mat-card-header>
         <mat-card-content>
           <p>Community: {{ config.community.name }} ({{ config.community.languageCode }})</p>
-          <p>Coming soon: usage dashboard (clips recorded today, total clips, sentences complete).</p>
+          <p>Coming soon: usage dashboard (clips recorded today, total clips, prompts complete).</p>
         </mat-card-content>
       </mat-card>
     </div>

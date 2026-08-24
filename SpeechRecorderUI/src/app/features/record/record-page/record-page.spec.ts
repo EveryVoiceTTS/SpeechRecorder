@@ -48,12 +48,12 @@ describe('RecordPage', () => {
     expect(component).toBeTruthy();
   });
 
-  it('loads a batch of sentences on init', () => {
+  it('loads a batch of prompts on init', () => {
     expect(component['batch']().length).toBeGreaterThan(0);
   });
 
-  it('shows the first sentence once loaded', () => {
+  it('shows the first prompt once loaded', () => {
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('app-sentence-prompt')).toBeTruthy();
+    expect(compiled.querySelector('app-prompt-display')).toBeTruthy();
   });
 });

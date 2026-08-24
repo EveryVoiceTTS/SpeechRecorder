@@ -5,7 +5,7 @@ import { MatCardModule } from '@angular/material/card';
  * Placeholder for the reviewer valid/invalid clip workflow (PRD 5.3, 6.4).
  * Deferred for this first pass -- see Docs/implementation-plan.md section 3.
  * TODO: audio playback + waveform, single-click valid/invalid, filters by
- * sentence/contributor/status/date.
+ * prompt/contributor/status/date.
  */
 @Component({
   selector: 'app-review-page',
@@ -30,4 +30,4 @@ import { MatCardModule } from '@angular/material/card';
     }
   `,
 })
-export class ReviewPage {}
+export class ReviewPage { }

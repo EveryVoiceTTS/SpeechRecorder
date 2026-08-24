@@ -12,7 +12,7 @@ export interface RecordingResult {
  * real-time level meter (AnalyserNode), per PRD 6.1.
  *
  * Assumes only one recording happens at a time app-wide, which is true for
- * this app's single-sentence-at-a-time recording flow.
+ * this app's single-prompt-at-a-time recording flow.
  */
 @Service()
 export class AudioRecorderService {
@@ -71,7 +71,7 @@ export class AudioRecorderService {
     return { blob, durationMs };
   }
 
-  /** Discards recorder state so the next sentence starts from a clean slate. */
+  /** Discards recorder state so the next prompt starts from a clean slate. */
   reset(): void {
     this.teardown();
     this._state.set('idle');

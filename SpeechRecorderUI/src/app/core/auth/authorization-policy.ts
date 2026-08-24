@@ -6,7 +6,7 @@ import type { UserRole } from '@speech-recorder/storage-adaptor/auth';
 /** Roles permitted to open each protected top-level feature. */
 export const ROUTE_ROLES = {
   record: ['speaker'] as const,
-  sentences: ['coordinator'] as const,
+  prompts: ['coordinator'] as const,
   review: ['reviewer', 'coordinator'] as const,
   export: ['coordinator'] as const,
   admin: ['coordinator', 'operator'] as const,
@@ -23,8 +23,8 @@ export function defaultRouteForRoles(userRoles: readonly UserRole[]): string {
     return '/record';
   }
 
-  if (hasRequiredRole(userRoles, ROUTE_ROLES.sentences)) {
-    return '/sentences';
+  if (hasRequiredRole(userRoles, ROUTE_ROLES.prompts)) {
+    return '/prompts';
   }
 
   if (hasRequiredRole(userRoles, ROUTE_ROLES.review)) {

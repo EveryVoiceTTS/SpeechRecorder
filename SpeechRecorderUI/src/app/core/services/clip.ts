@@ -1,13 +1,13 @@
 import { inject, Service } from '@angular/core';
 
-import { ClipRecord, SkippedSentence } from '../models/clip';
+import { ClipRecord, SkippedPrompt } from '../models/clip';
 import { STORAGE_ADAPTOR } from '../storage/storage-adaptor.token';
 import { HealthStatus } from '@speech-recorder/storage-adaptor';
 
 /**
  * Records what a speaker has submitted or skipped.
  *
- * TODO: this stores skipped sentences in memory (lost on page reload) and never
+ * TODO: this stores skipped prompts in memory (lost on page reload) and never
  * talks to a real backend. A real implementation would call through to a
  * StorageAdaptor instance `saveSkipped`/`loadSkipped`, or a separate database service
  * to track a speaker's recording progress.
@@ -16,7 +16,7 @@ import { HealthStatus } from '@speech-recorder/storage-adaptor';
 @Service()
 export class ClipService {
   private readonly storage = inject(STORAGE_ADAPTOR);
-  private readonly skips: SkippedSentence[] = [];
+  private readonly skips: SkippedPrompt[] = [];
 
   async saveRecording(clip: ClipRecord): Promise<void> {
     return this.storage.saveRecording(clip);
@@ -26,8 +26,8 @@ export class ClipService {
     return this.storage.batchSaveRecordings(clips);
   }
 
-  async skipSentence(skip: SkippedSentence): Promise<void> {
-    console.warn('skipSentence is not implemented in StorageAdaptor');
+  async skipPrompt(skip: SkippedPrompt): Promise<void> {
+    console.warn('skipPrompt is not implemented in StorageAdaptor');
     this.skips.push(skip);
   }
 
@@ -36,7 +36,7 @@ export class ClipService {
   }
 
   /**
-   * Sentence IDs this speaker has already recorded or skipped in this
+   * Prompt IDs this speaker has already recorded or skipped in this
    * browser session, so they aren't served again (PRD 6.2).
    *
    * QUESTION: this only covers the current in-memory session, not a
@@ -44,15 +44,15 @@ export class ClipService {
    * that doesn't exist yet. See Docs/implementation-plan.md open questions
    * 1 and 8.
    */
-  seenSentenceIds(speakerId: string): Set<string> {
-    console.warn('StorageAdaptor does not have a getRecordedSentences() or equivalent');
+  seenPromptIds(speakerId: string): Set<string> {
+    console.warn('StorageAdaptor does not have a getRecordedPrompts() or equivalent');
 
     // const recorded = this.clips
     //   .filter((clip) => clip.speakerId === speakerId)
-    //   .map((clip) => clip.sentenceId);
+    //   .map((clip) => clip.promptId);
     const skipped = this.skips
       .filter((skip) => skip.speakerId === speakerId)
-      .map((skip) => skip.sentenceId);
+      .map((skip) => skip.promptId);
     return new Set([...skipped]);
   }
 }
