@@ -19,7 +19,7 @@ const sampleClip: Readonly<ClipRecord> = {
   durationMs: 5500,
   recordedAt: new Date(),
   sampleRate: 48000,
-  sentenceId: "sentence1",
+  promptId: "prompt1",
 };
 
 describe("TeeStorageAdaptor Unit Tests", () => {
@@ -187,7 +187,7 @@ describe("TeeStorageAdaptor Unit Tests", () => {
         metadata: {
           clipId: sampleClip.clipId,
           speakerId: sampleClip.speakerId,
-          sentenceId: sampleClip.sentenceId,
+          promptId: sampleClip.promptId,
         },
       });
       expect(failures[0].lastErrorMessage).toContain("Network Timeout");

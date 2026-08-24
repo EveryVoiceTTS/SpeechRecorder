@@ -22,7 +22,7 @@ const sampleClip: Readonly<ClipRecord> = {
   durationMs: 5500,
   recordedAt: new Date(),
   sampleRate: 48000,
-  sentenceId: "sentence1",
+  promptId: "prompt1",
 };
 
 describe("LocalStorageAdaptor", () => {
@@ -73,7 +73,7 @@ describe("LocalStorageAdaptor", () => {
 
     expect(
       mock.isFile(
-        `${VIRTUAL_ROOT}/recordings/${sampleClip.sentenceId}/clip-123.wav`,
+        `${VIRTUAL_ROOT}/recordings/${sampleClip.promptId}/clip-123.wav`,
       ),
     ).toBe(true);
     expect(mock.isFile(`${VIRTUAL_ROOT}/metadata/clips-speaker-456.json`)).toBe(
@@ -82,7 +82,7 @@ describe("LocalStorageAdaptor", () => {
 
     // Validate WAV data content
     const wavBuffer = mock.contents(
-      `${VIRTUAL_ROOT}/recordings/${sampleClip.sentenceId}/clip-123.wav`,
+      `${VIRTUAL_ROOT}/recordings/${sampleClip.promptId}/clip-123.wav`,
     );
     const wavText = new TextDecoder().decode(wavBuffer);
     expect(wavText).toBe("dummy-wav-data");
@@ -124,7 +124,7 @@ describe("LocalStorageAdaptor", () => {
 
     expect(
       mock.isFile(
-        `${VIRTUAL_ROOT}/recordings/${sampleClip.sentenceId}/clip-123.wav`,
+        `${VIRTUAL_ROOT}/recordings/${sampleClip.promptId}/clip-123.wav`,
       ),
     ).toBe(true);
     expect(mock.isFile(`${VIRTUAL_ROOT}/metadata/clips-speaker-456.json`)).toBe(
@@ -133,7 +133,7 @@ describe("LocalStorageAdaptor", () => {
 
     // Validate WAV data content
     const wavBuffer = mock.contents(
-      `${VIRTUAL_ROOT}/recordings/${sampleClip.sentenceId}/clip-123.wav`,
+      `${VIRTUAL_ROOT}/recordings/${sampleClip.promptId}/clip-123.wav`,
     );
     const wavText = new TextDecoder().decode(wavBuffer);
     expect(wavText).toBe("dummy-wav-data");
@@ -164,12 +164,12 @@ describe("LocalStorageAdaptor", () => {
 
     expect(
       mock.isFile(
-        `${VIRTUAL_ROOT}/recordings/${sampleClip.sentenceId}/clip-123.wav`,
+        `${VIRTUAL_ROOT}/recordings/${sampleClip.promptId}/clip-123.wav`,
       ),
     ).toBe(true);
     expect(
       mock.isFile(
-        `${VIRTUAL_ROOT}/recordings/${sampleClip.sentenceId}/clip-456.wav`,
+        `${VIRTUAL_ROOT}/recordings/${sampleClip.promptId}/clip-456.wav`,
       ),
     ).toBe(true);
     expect(mock.isFile(`${VIRTUAL_ROOT}/metadata/clips-speaker-456.json`)).toBe(
@@ -342,7 +342,7 @@ describe("LocalStorageAdaptor upload failure tracking", () => {
     durationMs: 5500,
     recordedAt: new Date(),
     sampleRate: 48000,
-    sentenceId: "sentence1",
+    promptId: "prompt1",
   };
 
   const makeFailure = (
@@ -411,7 +411,7 @@ describe("LocalStorageAdaptor upload failure tracking", () => {
         durationMs: clip.durationMs,
         recordedAt: clip.recordedAt,
         sampleRate: clip.sampleRate,
-        sentenceId: clip.sentenceId,
+        promptId: clip.promptId,
       },
     });
 
@@ -426,7 +426,7 @@ describe("LocalStorageAdaptor upload failure tracking", () => {
       expect.objectContaining({
         clipId: clip.clipId,
         speakerId: clip.speakerId,
-        sentenceId: clip.sentenceId,
+        promptId: clip.promptId,
       }),
     );
 
@@ -452,7 +452,7 @@ describe("LocalStorageAdaptor upload failure tracking", () => {
         durationMs: clip.durationMs,
         recordedAt: clip.recordedAt,
         sampleRate: clip.sampleRate,
-        sentenceId: clip.sentenceId,
+        promptId: clip.promptId,
       },
       failureCount: 2,
       retryCount: 1,

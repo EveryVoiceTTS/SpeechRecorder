@@ -42,7 +42,7 @@ export class LocalStorageAdaptor implements StorageAdaptor {
   private driver = new LocalDriver();
 
   private wavPath = (clip: AudioMetadata) =>
-    `recordings/${clip.sentenceId}/${clip.clipId}.wav`;
+    `recordings/${clip.promptId}/${clip.clipId}.wav`;
 
   private metadataPath = (clip: AudioMetadata) =>
     `metadata/clips-${clip.speakerId}.json`;

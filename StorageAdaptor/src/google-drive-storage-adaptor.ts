@@ -262,10 +262,10 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
     //no popup support
     setTimeout(
       () =>
-        (window.location.href = window.location.href.substring(
-          0,
-          window.location.href.indexOf("#"),
-        )),
+      (window.location.href = window.location.href.substring(
+        0,
+        window.location.href.indexOf("#"),
+      )),
       800,
     );
 
@@ -791,7 +791,7 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
 
   /**
    * Takes a clip and saves it the drive.
-   * The audio would be save in the folder {project_folder}/recordings/{sentence_id}/{clip_id}.wav
+   * The audio would be save in the folder {project_folder}/recordings/{prompt_id}/{clip_id}.wav
    * The meta data of the speaker would be updated
    * @param clip
    * @throws Error "incorrect configuration", "insufficient permission",
@@ -813,8 +813,8 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
 
     const { audioData, ...metadata } = clip;
 
-    const targetFolderId = await this.getOrCreateSentenceFolder(
-      metadata.sentenceId,
+    const targetFolderId = await this.getOrCreatePromptFolder(
+      metadata.promptId,
     );
     if (targetFolderId) {
       await this.writeFile(`${metadata.clipId}.wav`, audioData, [
@@ -833,7 +833,7 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
 
   /**
    * Takes a list of clips and saves it the drive.
-   * The audio would be save in the folder {project_folder}/recordings/{sentence_id}/{clip_id}.wav
+   * The audio would be save in the folder {project_folder}/recordings/{prompt_id}/{clip_id}.wav
    * The meta data of the speaker would be updated
    * @param clips
    * @throws Error "incorrect configuration", "insufficient permission",
@@ -854,7 +854,7 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
     if (!(await this.validateSessionStatus())) {
       throw new Error("Failed to validate session");
     }
-    const subFolder = await this.getOrCreateSentenceFolder(clips[0].sentenceId);
+    const subFolder = await this.getOrCreatePromptFolder(clips[0].promptId);
     if (subFolder) {
       //save all the audio
       const saveAudios = clips.map(async (clip) => {
@@ -905,15 +905,15 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
   }
 
   /**
-   * created a folder under recordings with the sentence id provided
-   * the path will be {project_folder}/recordings/{sentence_id}/
-   * @param sentenceId
+   * created a folder under recordings with the prompt id provided
+   * the path will be {project_folder}/recordings/{prompt_id}/
+   * @param promptId
    * @returns fileId
    */
-  private async getOrCreateSentenceFolder(
-    sentenceId: string,
+  private async getOrCreatePromptFolder(
+    promptId: string,
   ): Promise<string | null> {
-    this.debugLog("getOrCreateSentenceFolder", sentenceId);
+    this.debugLog("getOrCreatePromptFolder", promptId);
     //check status
     if (this.hasErrorState()) {
       throw new Error(this.status.replace("_", " "));
@@ -928,7 +928,7 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
     );
     if (recordingFolder) {
       const folder = await this.getOrCreateFolder(
-        sentenceId,
+        promptId,
         recordingFolder.id,
       );
       if (folder) return folder.id;

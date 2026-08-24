@@ -29,7 +29,7 @@ function silentWav(): Blob {
 export const mockClipRecords: ClipRecord[] = [
   {
     clipId: "clip-001",
-    sentenceId: "sent-001",
+    promptId: "sent-001",
     speakerId: "speaker-001",
     audioData: silentWav(),
     durationMs: 2340,
@@ -38,7 +38,7 @@ export const mockClipRecords: ClipRecord[] = [
   },
   {
     clipId: "clip-002",
-    sentenceId: "sent-002",
+    promptId: "sent-002",
     speakerId: "speaker-001",
     audioData: silentWav(),
     durationMs: 1870,
@@ -47,7 +47,7 @@ export const mockClipRecords: ClipRecord[] = [
   },
   {
     clipId: "clip-003",
-    sentenceId: "sent-001",
+    promptId: "sent-001",
     speakerId: "speaker-002",
     audioData: silentWav(),
     durationMs: 2610,
@@ -56,7 +56,7 @@ export const mockClipRecords: ClipRecord[] = [
   },
   {
     clipId: "clip-004",
-    sentenceId: "sent-003",
+    promptId: "sent-003",
     speakerId: "speaker-002",
     audioData: silentWav(),
     durationMs: 3120,
@@ -65,7 +65,7 @@ export const mockClipRecords: ClipRecord[] = [
   },
   {
     clipId: "clip-005",
-    sentenceId: "sent-004",
+    promptId: "sent-004",
     speakerId: "speaker-003",
     audioData: silentWav(),
     durationMs: 1990,

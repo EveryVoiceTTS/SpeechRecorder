@@ -40,7 +40,7 @@ describe("S3StorageAdaptor", () => {
   let adaptor: S3StorageAdaptor;
 
   const sampleClip: ClipRecord = {
-    sentenceId: "sentence-123",
+    promptId: "prompt-123",
     clipId: "clip-abc",
     speakerId: "speaker-789",
     audioData: new Blob(["audio-binary-payload"], { type: "audio/wav" }),
@@ -77,7 +77,7 @@ describe("S3StorageAdaptor", () => {
       // Extract generated S3 target keys from the calls array
       const targetKeys = putCalls.map((c) => c.args[0].input.Key);
       expect(targetKeys).toContain(
-        "my-prefix/recordings/sentence-123/clip-abc.wav",
+        "my-prefix/recordings/prompt-123/clip-abc.wav",
       );
       expect(targetKeys).toContain("my-prefix/metadata/clips-speaker-789.json");
 
@@ -99,7 +99,7 @@ describe("S3StorageAdaptor", () => {
     it("should merge with existing entries when metadata arrays are already present on the server", async () => {
       // Simulate an existing metadata array stored inside the target key file path
       const existingMetadataString = JSON.stringify([
-        { sentenceId: "old-1", clipId: "old-abc", speakerId: "speaker-789" },
+        { promptId: "old-1", clipId: "old-abc", speakerId: "speaker-789" },
       ]);
 
       // Stub the object stream mapping method
@@ -132,7 +132,7 @@ describe("S3StorageAdaptor", () => {
   describe("batchSaveRecordings", () => {
     it("should upload multiple audio clip files concurrently and group their array metadata contexts", async () => {
       const secondClip: ClipRecord = {
-        sentenceId: "sentence-456",
+        promptId: "prompt-456",
         clipId: "clip-def",
         speakerId: "speaker-789",
         audioData: new Blob(["more-audio-bytes"], { type: "audio/wav" }),

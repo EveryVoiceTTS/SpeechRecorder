@@ -1,6 +1,6 @@
-import type { Sentence } from "../src/types.js";
+import type { Prompt } from "../src/types.js";
 
-export const mockSentences: Sentence[] = [
+export const mockPrompts: Prompt[] = [
   {
     id: "sent-001",
     text: "The sun rises over the mountains in the morning.",

@@ -30,9 +30,9 @@ export function newS3Client(config: S3Config): S3Client {
     forcePathStyle: config.forcePathStyle,
     credentials: config.accessKeyId
       ? {
-          accessKeyId: config.accessKeyId,
-          secretAccessKey: config.secretAccessKey,
-        }
+        accessKeyId: config.accessKeyId,
+        secretAccessKey: config.secretAccessKey,
+      }
       : undefined,
   });
 }
@@ -43,7 +43,7 @@ export function newS3Client(config: S3Config): S3Client {
  */
 export class S3StorageAdaptor implements StorageAdaptor {
   private wavPath = (clip: ClipRecord) =>
-    `${this.prefix}/recordings/${clip.sentenceId}/${clip.clipId}.wav`;
+    `${this.prefix}/recordings/${clip.promptId}/${clip.clipId}.wav`;
 
   private metadataPath = (clip: ClipRecord) =>
     `${this.prefix}/metadata/clips-${clip.speakerId}.json`;

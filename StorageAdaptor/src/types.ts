@@ -1,6 +1,6 @@
 import { type CommunityConfig } from "./config";
 
-export interface Sentence {
+export interface Prompt {
   id: string;
   text: string;
   language: string;
@@ -9,7 +9,7 @@ export interface Sentence {
   source: string;
 }
 
-export interface SentenceFilter {
+export interface PromptFilter {
   languageId?: string;
   datasetId?: string;
   randomized?: boolean;
@@ -19,7 +19,7 @@ export interface SentenceFilter {
 
 export interface ClipRecord {
   clipId: string;
-  sentenceId: string; // from Sentence
+  promptId: string; // from Prompt
   speakerId: string;
   audioData: Blob;
   durationMs: number;
@@ -56,10 +56,10 @@ export interface StorageAdaptor {
   // AP: Not sure if we should limit this to a batch of 5 like in CommonVoice?
   batchSaveRecordings(clips: ClipRecord[]): Promise<void>;
 
-  // Retrieve the next batch of sentences for the speaker queue
-  // Actually, this shouldn't be in the StorageAdaptor, since the sentences are stored elsewhere
+  // Retrieve the next batch of prompts for the speaker queue
+  // Actually, this shouldn't be in the StorageAdaptor, since the prompts are stored elsewhere
   // Not sure where to put it, so will leave as TODO for now.
-  listSentences?(filters?: SentenceFilter): Promise<Sentence[]>;
+  listPrompts?(filters?: PromptFilter): Promise<Prompt[]>;
 
   // Export clips in the specified format from storage backend
   // AP: I'm not sure if we want to be able to export the dataset from within the application...
@@ -90,7 +90,7 @@ export function toAudioMetadata(clip: ClipRecord): AudioMetadata {
 }
 
 export const MAIN_FOLDERS = {
-  SENTENCE_FOLDER: "sentences",
+  PROMPT_FOLDER: "prompts",
   RECORDINGS_FOLDER: "recordings",
   METADATA_FOLDER: "metadata",
   EXPORTS_FOLDER: "exports",
