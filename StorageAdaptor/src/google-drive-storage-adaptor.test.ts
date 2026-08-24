@@ -39,7 +39,7 @@ const sampleClip: Readonly<ClipRecord> = {
   durationMs: 5500,
   recordedAt: new Date(),
   sampleRate: 48000,
-  sentenceId: crypto.randomUUID(),
+  promptId: crypto.randomUUID(),
 };
 const folderList: ApiResponseMeta[] = [
   {
@@ -67,7 +67,7 @@ const folderList: ApiResponseMeta[] = [
     kind: "drive#file",
     mimeType: "application/vnd.google-apps.folder",
     id: crypto.randomUUID(),
-    name: "sentences",
+    name: "prompts",
     parents: [driveConfig.rootFolderId],
   },
 ];
@@ -75,7 +75,7 @@ folderList.push({
   kind: "drive#file",
   mimeType: "application/vnd.google-apps.folder",
   id: crypto.randomUUID(),
-  name: sampleClip.sentenceId,
+  name: sampleClip.promptId,
   parents: [folderList[2].id], // parent is "recording" folder
 });
 const fullPermissionList = [
@@ -144,7 +144,7 @@ const responses = {
           "durationMs": 5500,
           "recordedAt": "${new Date()}",
           "sampleRate": 48000,
-          "sentenceId":"${crypto.randomUUID()}"
+          "promptId":"${crypto.randomUUID()}"
         }
       ]`,
         {
@@ -234,11 +234,11 @@ describe("GoogleDriveStorageAdaptor basics ", () => {
     "validateSessionStatus",
   );
 
-  const getOrCreateSentenceFolder = vi.spyOn(
+  const getOrCreatePromptFolder = vi.spyOn(
     adaptor as unknown as {
-      getOrCreateSentenceFolder: GoogleDriveStorageAdaptor["getOrCreateSentenceFolder"];
+      getOrCreatePromptFolder: GoogleDriveStorageAdaptor["getOrCreatePromptFolder"];
     },
-    "getOrCreateSentenceFolder",
+    "getOrCreatePromptFolder",
   );
   const writeFile = vi.spyOn(
     adaptor as unknown as { writeFile: GoogleDriveStorageAdaptor["writeFile"] },
@@ -355,7 +355,7 @@ describe("GoogleDriveStorageAdaptor basics ", () => {
       parents: [driveConfig.rootFolderId],
     });
     expect(driveFileCreateSpy).toHaveBeenCalledWith({
-      name: "sentences",
+      name: "prompts",
       mimeType: "application/vnd.google-apps.folder",
       parents: [driveConfig.rootFolderId],
     });
@@ -365,9 +365,9 @@ describe("GoogleDriveStorageAdaptor basics ", () => {
   it("should save a recording", async () => {
     await adaptor.saveRecording(sampleClip);
     expect(validateSessionStatus).toHaveBeenCalled();
-    expect(getOrCreateSentenceFolder).toHaveBeenCalled();
-    expect(getOrCreateSentenceFolder).toHaveBeenCalledWith(
-      sampleClip.sentenceId,
+    expect(getOrCreatePromptFolder).toHaveBeenCalled();
+    expect(getOrCreatePromptFolder).toHaveBeenCalledWith(
+      sampleClip.promptId,
     );
     expect(readTextFile).toHaveBeenCalled();
     expect(readJsonFile).toHaveBeenCalled();
@@ -393,7 +393,7 @@ describe("GoogleDriveStorageAdaptor basics ", () => {
   it("should batch save recordings", async () => {
     await adaptor.batchSaveRecordings([sampleClip, sampleClip]);
     expect(validateSessionStatus).toHaveBeenCalled();
-    expect(getOrCreateSentenceFolder).toHaveBeenCalled();
+    expect(getOrCreatePromptFolder).toHaveBeenCalled();
     expect(readTextFile).toHaveBeenCalled();
     expect(readJsonFile).toHaveBeenCalled();
     expect(driveGetFileData).toHaveBeenCalled();
@@ -620,13 +620,13 @@ describe("GoogleDriveStorageAdaptor error handling", () => {
         HttpResponse.json({
           permissions: request.url.includes(folderList[0].id)
             ? [
-                {
-                  id: crypto.randomUUID(),
-                  type: "user",
-                  kind: "drive#permission",
-                  role: "reader",
-                },
-              ]
+              {
+                id: crypto.randomUUID(),
+                type: "user",
+                kind: "drive#permission",
+                role: "reader",
+              },
+            ]
             : fullPermissionList,
         }),
       ),

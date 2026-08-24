@@ -4,7 +4,7 @@ import type { ClipRecord } from "../../types";
 
 // A dummy service that uses the StorageAdaptor
 class ExampleService {
-  constructor(private storage: MockStorageAdaptor) {}
+  constructor(private storage: MockStorageAdaptor) { }
 
   async uploadClip(clip: ClipRecord) {
     const health = await this.storage.healthCheck();
@@ -24,7 +24,7 @@ describe("VideoService with MockStorageAdaptor", () => {
     durationMs: 1000,
     recordedAt: new Date(),
     sampleRate: 48000,
-    sentenceId: "sentence-1",
+    promptId: "prompt-1",
     speakerId: "speaker-1",
     audioData: new Blob(["audio-binary-payload"], { type: "audio/wav" }),
   };
