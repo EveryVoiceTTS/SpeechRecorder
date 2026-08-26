@@ -18,9 +18,9 @@ in-memory `STORAGE_ADAPTOR` supplied by its test injector. The focused
 `provide-authentication.spec.ts` suite passes (2 tests). `ng serve` was previously
 smoke-tested on port 4300 (`/`, `/record`, `/sentences`, `/review`, `/export`, `/admin`
 all returned HTTP 200 with `<app-root>` rendered), then stopped cleanly.
-`StorageAdaptor/`: `npm test` — 7 files, 73 tests passing (with existing jsdom "Not
-implemented" console notices); `npm run typecheck`, `npm run lint`, and `npm run build`
-— all green.
+`StorageAdaptor/`: On 2026-08-26, `npm test` — 9 files, 85 tests passing (with
+existing jsdom "Not implemented" console notices); `npm run typecheck` and `npm run
+lint` — green. The last recorded `npm run build` result remains green.
 
 ## 1. What's implemented
 
@@ -61,11 +61,13 @@ and RLS.
 **Tests** — one spec per model-backed service/component; mostly "creates successfully" plus a handful of behavior assertions (filtering, dedupe tracking, output emission). Specs that instantiate `ClipService`, including `RecordPage`, supply `MemoryStorageAdaptor` for the required `STORAGE_ADAPTOR` dependency. Intentionally not exhaustive per `CLAUDE.md` ("don't over-invest").
 
 **Authentication foundation** (`StorageAdaptor/src/auth/`) — provider-neutral public
-types, an `AuthenticationProvider` interface, stable typed authentication errors, and
-`SupabaseAuthenticationProvider`. The provider receives a caller-created Supabase client,
-adapts browser session restore/sign-in/sign-out/auth-state subscriptions, reads profile
-identity and roles from `profiles`, and uses immutable `auth.users.id` as the future clip
-speaker ID. Focused Vitest coverage mocks the client without network calls.
+types, an `AuthenticationProvider` interface, stable typed authentication errors,
+`NoOpAuthenticationProvider`, and `SupabaseAuthenticationProvider`. The no-op provider
+always remains anonymous and rejects password sign-in with a typed configuration error.
+The Supabase provider receives a caller-created Supabase client, adapts browser session
+restore/sign-in/sign-out/auth-state subscriptions, reads profile identity and roles from
+`profiles`, and uses immutable `auth.users.id` as the future clip speaker ID. Focused
+Vitest coverage mocks the client without network calls.
 
 **Supabase client boundary** (`src/app/core/supabase/`) — `SUPABASE_CLIENT` is provided
 from the runtime Supabase authentication configuration and is lazily created once per
@@ -109,8 +111,9 @@ home link routes through this same login redirect rather than always pointing at
   account menu deliberately contains only identity details and Logout until a profile
   feature is defined.
 - **Only Supabase is currently supported by Angular provider composition.** Auth0,
-  Google, and `none` configurations produce an explicit unimplemented error; a disabled
-  authentication provider and the other provider adapters have not been designed yet.
+  Google, and `none` configurations still produce an explicit unimplemented error. A
+  reusable `NoOpAuthenticationProvider` now exists in `StorageAdaptor`, but Angular's
+  disabled-auth behavior has not yet been defined.
 - **No coordinator administration path.** Supabase migrations create `profiles`,
   validate roles, enable RLS, and create a default speaker profile for new accounts;
   the application still has no secure coordinator user-provisioning UI.
