@@ -4,6 +4,7 @@
 export { AuthenticationError } from "./auth-errors";
 export type { AuthenticationErrorCode } from "./auth-errors";
 export type { AuthenticationProvider } from "./authentication-provider";
+export { NoOpAuthenticationProvider } from "./no-op-authentication-provider";
 export { SupabaseAuthenticationProvider } from "./supabase-auth-provider";
 export type {
   AuthenticatedUser,
