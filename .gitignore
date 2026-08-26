@@ -7,3 +7,4 @@ _tmp
 .claude
 .vite
 .agents
+/SpeechRecorderUI/public/config/community-config.yaml

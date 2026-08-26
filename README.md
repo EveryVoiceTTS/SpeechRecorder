@@ -1,5 +1,67 @@
 # SpeechRecorder
 
-This is the location of the NRC/HeritageLab SpeechRecorder Web Application. For copies of our product requirements documentation and architecture decision record, please visit the [Docs folder](./Docs/).
+This is the location of the NRC/HeritageLab SpeechRecorder Web Application. For
+copies of our product requirements documentation and architecture decision
+record, please visit the [Docs folder](./Docs/).
 
-For the SpeechRecorderUI front end code base, visit [SpeechRecorderUI](./SpeechRecorderUI/), and for code related to the StorageAdaptor, visit [StorageAdaptor](./StorageAdaptor/).
+For the SpeechRecorderUI front end code base, visit
+[SpeechRecorderUI](./SpeechRecorderUI/), and for code related to the
+StorageAdaptor, visit [StorageAdaptor](./StorageAdaptor/).
+
+
+## Development getting started
+
+1. First copy the example community configuration file, and customize it as
+required.
+
+    ```bash
+    cp SpeechRecorderUI/public/config/community-config.example.yaml SpeechRecorderUI/public/config/community-config.yaml
+    ```
+
+The file `community-config.example.yaml` is documented and contains multiple
+configuration options.
+
+2. Install the projects dependencies
+
+    ```bash
+    npm install --prefix StorageAdaptor/
+    npm install --prefix SpeechRecorderUI/
+    ```
+
+3. Start the Angular UI interface
+
+    ```bash
+    npm start --prefix SpeechRecorderUI
+    ```
+
+4. (optional) If actively working on StorageAdaptor code start it's build
+   process in watch mode
+
+    ```bash
+    npm run build:watch --prefix StorageAdaptor
+    ```
+
+
+## Container deployments
+
+1. First copy the .env.example file and customize it as required.
+
+    ```bash
+    cp .env.example .env
+    ```
+
+2. Prepare the `COMMUNITY_CONFIG` directory and configure
+   `$COMMUNITY_CONFIG/community-config.yaml` as required.
+
+    ```bash
+    source .env
+    mkdir -p $COMMUNITY_CONFIG
+    cp SpeechRecorderUI/public/config/community-config.example.yaml $COMMUNITY_CONFIG/community-config.yaml
+    ```
+
+3. Build and start the container
+
+    ```bash
+    podman compose up --build -d
+    ```
+
