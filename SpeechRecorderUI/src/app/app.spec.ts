@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { type AuthenticationProvider } from '@speech-recorder/storage-adaptor/auth';
+import { type AuthenticationProvider } from '@speech-recorder/speech-recorder-api/auth';
 import { vi } from 'vitest';
 
 import { App } from './app';

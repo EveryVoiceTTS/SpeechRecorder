@@ -3,11 +3,11 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
-    "start": "concurrently -n storage-adaptor,ng -k \"npm run build:watch --prefix ../StorageAdaptor\" \"ng serve\"",
+    "start": "concurrently -n storage-adaptor,ng -k \"npm run build:watch --prefix ../SpeechRecorderAPI\" \"ng serve\"",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
-    "postinstall": "npm run build --prefix ../StorageAdaptor"
+    "postinstall": "npm run build --prefix ../SpeechRecorderAPI"
   },
   "private": true,
   "packageManager": "npm@11.17.0",
@@ -20,7 +20,7 @@
     "@angular/material": "^22.0.4",
     "@angular/platform-browser": "^22.0.0",
     "@angular/router": "^22.0.0",
-    "@speech-recorder/storage-adaptor": "file:../StorageAdaptor",
+    "@speech-recorder/speech-recorder-api": "file:../SpeechRecorderAPI",
     "@supabase/supabase-js": "^2.112.3",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"

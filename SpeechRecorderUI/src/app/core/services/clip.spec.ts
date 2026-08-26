@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { MemoryStorageAdaptor } from '@speech-recorder/storage-adaptor';
+import { MemoryStorageAdaptor } from '@speech-recorder/speech-recorder-api';
 
 import { STORAGE_ADAPTOR } from '../storage/storage-adaptor.token';
 import { ClipService } from './clip';

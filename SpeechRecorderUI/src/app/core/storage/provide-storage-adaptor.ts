@@ -9,7 +9,7 @@ import {
   S3StorageAdaptor,
   StorageAdaptor,
   TeeStorageAdaptor,
-} from '@speech-recorder/storage-adaptor';
+} from '@speech-recorder/speech-recorder-api';
 import { environment } from '@/environments/environment';
 
 /**

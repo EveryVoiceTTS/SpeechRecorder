@@ -1,6 +1,6 @@
 /**
  *
- * Field names mirror the camelCased output of StorageAdaptor/src/config.ts's
+ * Field names mirror the camelCased output of SpeechRecorderAPI/src/config.ts's
  * parser, which is the actual implemented schema.
  *
  * Decided: anonymous contributors are not allowed -- every recording must
@@ -12,7 +12,7 @@
  * and 12, now resolved).
  */
 
-import { type CommunityConfig as StorageCommunityConfig } from '@speech-recorder/storage-adaptor';
+import { type CommunityConfig as StorageCommunityConfig } from '@speech-recorder/speech-recorder-api';
 
 /**
  * The subset of `community-config.yaml` the UI cares about (display +

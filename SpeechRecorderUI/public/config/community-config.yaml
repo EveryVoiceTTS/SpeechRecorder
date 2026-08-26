@@ -21,9 +21,9 @@ backend:
 authentication:
   type: supabase
   # Serge's Supabase configuration
-  url: https://nbgfcfkvyxomazghboia.supabase.co
-  publishable_key: sb_publishable_7KzN-Vtu-hbEZOk8SC8AJw_HSM-VsKa
+  # url: https://nbgfcfkvyxomazghboia.supabase.co
+  # publishable_key: sb_publishable_7KzN-Vtu-hbEZOk8SC8AJw_HSM-VsKa
 
   # Group's Supabase configuration
-  # url: https://kvqkrcavtynofdfywbgw.supabase.co
-  # publishable_key: sb_publishable_VTBp4STICdbhKG5MmhjZJA_NtYvx1fW
+  url: https://kvqkrcavtynofdfywbgw.supabase.co
+  publishable_key: sb_publishable_VTBp4STICdbhKG5MmhjZJA_NtYvx1fW

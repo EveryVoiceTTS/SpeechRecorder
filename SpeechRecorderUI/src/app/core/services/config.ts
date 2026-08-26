@@ -2,7 +2,7 @@
 // (model: unknown) on 2026-07-15.
 
 import { Service } from '@angular/core';
-import { parseCommunityConfig } from '@speech-recorder/storage-adaptor';
+import { parseCommunityConfig } from '@speech-recorder/speech-recorder-api';
 
 import { environment } from '@/environments/environment';
 import type { CommunityConfig, AuthConfig, StorageConfig } from '../models/config';

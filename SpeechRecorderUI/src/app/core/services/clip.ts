@@ -2,7 +2,7 @@ import { inject, Service } from '@angular/core';
 
 import { ClipRecord, SkippedPrompt } from '../models/clip';
 import { STORAGE_ADAPTOR } from '../storage/storage-adaptor.token';
-import { HealthStatus } from '@speech-recorder/storage-adaptor';
+import { HealthStatus } from '@speech-recorder/speech-recorder-api';
 
 /**
  * Records what a speaker has submitted or skipped.
@@ -27,7 +27,7 @@ export class ClipService {
   }
 
   async skipPrompt(skip: SkippedPrompt): Promise<void> {
-    console.warn('skipPrompt is not implemented in StorageAdaptor');
+    console.warn('skipPrompt is not implemented in SpeechRecorderAPI');
     this.skips.push(skip);
   }
 
@@ -45,7 +45,7 @@ export class ClipService {
    * 1 and 8.
    */
   seenPromptIds(speakerId: string): Set<string> {
-    console.warn('StorageAdaptor does not have a getRecordedPrompts() or equivalent');
+    console.warn('SpeechRecorderAPI does not have a getRecordedPrompts() or equivalent');
 
     // const recorded = this.clips
     //   .filter((clip) => clip.speakerId === speakerId)

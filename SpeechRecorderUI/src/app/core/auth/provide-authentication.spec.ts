@@ -3,7 +3,7 @@
 
 import { TestBed } from '@angular/core/testing';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { SupabaseAuthenticationProvider } from '@speech-recorder/storage-adaptor/auth';
+import { SupabaseAuthenticationProvider } from '@speech-recorder/speech-recorder-api/auth';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { AuthConfig } from '../models/config';

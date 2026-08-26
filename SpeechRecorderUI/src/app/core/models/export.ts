@@ -2,7 +2,7 @@
  * Export formats.
  *
  * QUESTION: PRD 6.5 also mentions "CommonVoice TSV", but only these two are
- * implemented anywhere in the codebase (StorageAdaptor/src/types.ts) -- see
+ * implemented anywhere in the codebase (SpeechRecorderAPI/src/types.ts) -- see
  * Docs/implementation-plan.md open question 7.
  */
 export type ExportFormat = 'everyvoice' | 'json';

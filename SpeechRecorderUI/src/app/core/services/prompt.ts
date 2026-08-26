@@ -3,7 +3,7 @@ import { Service } from '@angular/core';
 import { Prompt, PromptFilter } from '../models/prompt';
 
 /**
- * Sample prompts, shaped like StorageAdaptor/mock/prompts.ts, so the
+ * Sample prompts, shaped like SpeechRecorderAPI/mock/prompts.ts, so the
  * Record flow has something realistic to display.
  *
  * TODO: replace with a real data source. Note the ADR's own `listPrompts`
