@@ -1,9 +1,10 @@
 import { EnvironmentProviders, inject, makeEnvironmentProviders } from '@angular/core';
-import { AUTHENTICATION_PROVIDER } from './authentication-provider.token';
+import type { AuthenticationProvider } from '@speech-recorder/storage-adaptor/auth';
 import {
-  AuthenticationProvider,
+  NoOpAuthenticationProvider,
   SupabaseAuthenticationProvider,
 } from '@speech-recorder/storage-adaptor/auth';
+import { AUTHENTICATION_PROVIDER } from './authentication-provider.token';
 import { ConfigService } from '../services/config';
 import { SUPABASE_CLIENT } from '../supabase/supabase-client.token';
 
@@ -22,7 +23,7 @@ export function provideAuthentication(): EnvironmentProviders {
             break;
 
           case 'none':
-            break;
+            return new NoOpAuthenticationProvider();
 
           case 'supabase':
             return new SupabaseAuthenticationProvider(inject(SUPABASE_CLIENT));

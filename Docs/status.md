@@ -1,23 +1,20 @@
 # Status — SpeechRecorderUI and StorageAdaptor (basic first version)
 
-**Date:** 2026-08-21
+**Date:** 2026-08-26
 **Scope:** Angular front end (`SpeechRecorderUI/`) and an isolated, provider-agnostic
 browser authentication layer in `StorageAdaptor/src/auth/`, built per
 `Docs/implementation-plan.md` and `CLAUDE.md`. Angular now has provider
 composition, Supabase password sign-in, role-aware navigation, and route-level
 RBAC re-verification. Coordinator administration functionality remains absent.
 
-**Build health:** On 2026-08-21, `SpeechRecorderUI/`: `npm run build` passes with the
-Material account menu (existing initial-bundle budget warning: 1.02 MB vs. 500 kB).
-The production error ceiling is 1.1 MB to accommodate the Material menu. `npm test --
---run` was attempted but Angular's test builder rejects that
-argument. `npm test` completes 39 of 40 tests; the lone pre-existing
-`ClipService` seen-sentence assertion fails because `MemoryStorageAdaptor` has no
-`getRecordedSentences()` equivalent. The focused `record-page.spec.ts` suite has an
-in-memory `STORAGE_ADAPTOR` supplied by its test injector. The focused
-`provide-authentication.spec.ts` suite passes (2 tests). `ng serve` was previously
-smoke-tested on port 4300 (`/`, `/record`, `/sentences`, `/review`, `/export`, `/admin`
-all returned HTTP 200 with `<app-root>` rendered), then stopped cleanly.
+**Build health:** On 2026-08-26, `SpeechRecorderUI/`: `npm run build` passes (existing
+initial-bundle budget warning: 1.02 MB vs. 500 kB). The production error ceiling is
+1.1 MB to accommodate the Material menu. `npm test` passes 44 tests with 2 skipped.
+The focused `record-page.spec.ts` suite has an in-memory `STORAGE_ADAPTOR` supplied by
+its test injector. The focused `provide-authentication.spec.ts` suite passes (2 tests).
+`ng serve` was previously smoke-tested on port 4300 (`/`, `/record`, `/sentences`,
+`/review`, `/export`, `/admin` all returned HTTP 200 with `<app-root>` rendered), then
+stopped cleanly.
 `StorageAdaptor/`: On 2026-08-26, `npm test` — 9 files, 85 tests passing (with
 existing jsdom "Not implemented" console notices); `npm run typecheck` and `npm run
 lint` — green. The last recorded `npm run build` result remains green.
@@ -76,10 +73,10 @@ error produced if a non-Supabase deployment incorrectly requests the client.
 
 **Angular authentication provider composition** (`src/app/core/auth/`) —
 `AUTHENTICATION_PROVIDER` supplies `SupabaseAuthenticationProvider` when the runtime
-configuration selects Supabase, consuming the shared `SUPABASE_CLIENT`. The factory and
-its singleton behavior have focused unit coverage. Auth0, Google, and disabled-auth
-configuration branches intentionally fail as unimplemented until their behavior is
-defined.
+configuration selects Supabase, consuming the shared `SUPABASE_CLIENT`, or
+`NoOpAuthenticationProvider` when the configuration type is `none`. The factory and its
+singleton behavior have focused unit coverage. Auth0 and Google configuration branches
+intentionally fail as unimplemented until their behavior is defined.
 
 **Supabase login test page** (`src/app/features/login/`) — `/login` is now the default
 route and provides a Material email/password form backed by the injected
@@ -110,10 +107,10 @@ home link routes through this same login redirect rather than always pointing at
   no registration, password reset, OAuth, or actual profile self-management; the nav
   account menu deliberately contains only identity details and Logout until a profile
   feature is defined.
-- **Only Supabase is currently supported by Angular provider composition.** Auth0,
-  Google, and `none` configurations still produce an explicit unimplemented error. A
-  reusable `NoOpAuthenticationProvider` now exists in `StorageAdaptor`, but Angular's
-  disabled-auth behavior has not yet been defined.
+- **Auth0 and Google are not yet supported by Angular provider composition.** The `none`
+  configuration uses `NoOpAuthenticationProvider`, which supplies a fixed local test-user
+  session with all application roles; the intended production behavior for disabled
+  authentication still needs a human decision.
 - **No coordinator administration path.** Supabase migrations create `profiles`,
   validate roles, enable RLS, and create a default speaker profile for new accounts;
   the application still has no secure coordinator user-provisioning UI.

@@ -3,7 +3,10 @@
 
 import { TestBed } from '@angular/core/testing';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { SupabaseAuthenticationProvider } from '@speech-recorder/storage-adaptor/auth';
+import {
+  NoOpAuthenticationProvider,
+  SupabaseAuthenticationProvider,
+} from '@speech-recorder/storage-adaptor/auth';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { AuthConfig } from '../models/config';
@@ -43,11 +46,9 @@ describe('provideAuthentication', () => {
     expect(firstProvider).toBe(secondProvider);
   });
 
-  it('does not require a Supabase client for an unsupported configuration', () => {
+  it('provides a no-op authentication provider without requiring a Supabase client', () => {
     configureTestBed({ type: 'none' });
 
-    expect(() => TestBed.inject(AUTHENTICATION_PROVIDER)).toThrow(
-      /Authentication not implemented: none/,
-    );
+    expect(TestBed.inject(AUTHENTICATION_PROVIDER)).toBeInstanceOf(NoOpAuthenticationProvider);
   });
 });
