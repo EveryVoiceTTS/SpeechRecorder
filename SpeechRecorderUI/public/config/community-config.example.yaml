@@ -1,0 +1,79 @@
+# Example configuration for local development.
+# Copy this file to community-config.yaml and customize it before deployment.
+#
+# Loaded by default via environment.communityConfigPath (see
+# src/environments/environment.ts). Uses the in-memory storage backend so the
+# app runs with zero external setup (no Google Drive / S3 credentials needed).
+
+community:
+  name: 'Test Community'
+  language_code: test
+  contact_email: dev@example.com
+
+recording:
+  min_clip_duration_ms: 1000
+  max_clip_duration_ms: 15000
+  sampling_rate: 44100
+
+## Also write recordings and metadata to the user's local drive. Can be used in
+## conjunction with a different backend implementation.
+##
+## Note: not supported by Firefox and Safari, and that failure is not yet
+## handled gracefully.
+##
+local_backup: false
+
+## Backend: memory configuration. Persists recordings and metadata in memory
+## only, for development or unit-testing purposes.
+##
+backend:
+  type: memory
+
+## Backend: local configuration. Persists recordings on the speaker's local
+## drive. Firefox and Safari are not supported, and that failure is not yet
+## handled gracefully.
+##
+# backend:
+#   type: local
+
+
+## Backend: S3 configuration. Persists recordings in S3 API-compatible storage.
+## Confirmed to work with the following providers:
+##
+##   - Supabase Storage
+##   - CloudFlare R2
+##   - DigitalOcean Spaces
+##   - Garage (open source)
+##
+## `bucket` is the name of your bucket, often user-generated during the creation
+## process.
+##
+## `prefix` acts as the root folder name.
+##
+## `force_path_style` uses URLs like `endpoint/bucket/key` instead of
+## `bucket.endpoint/key`; enable it for S3-compatible providers that require
+## path-style requests.
+##
+##  `endpoint`, `region`, `access_key_id` and `secret_access_key` are available
+##  from the S3 service provider.
+##
+# backend:
+#   type: s3
+#   endpoint: https://nbgfcfkvyxomazghboia.storage.supabase.co/storage/v1/s3
+#   bucket: default
+#   prefix: community-name
+#   region: ca-central-1
+#   access_key_id:
+#   secret_access_key:
+#   force_path_style: true
+
+## Authentication: Supabase configuration. Provides user authentication services.
+##
+## A future alternative might be Auth0, but only Supabase is currently supported.
+## The configuration below are for the group's shared Supabase organization.
+authentication:
+  type: supabase
+  url: https://kvqkrcavtynofdfywbgw.supabase.co
+  publishable_key: sb_publishable_VTBp4STICdbhKG5MmhjZJA_NtYvx1fW
+
+
