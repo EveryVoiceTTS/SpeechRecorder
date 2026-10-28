@@ -266,8 +266,9 @@ justifications for the tables now in the live database.
   separately in the dashboard (see the Supabase setup guide); the scratch pad still
   allows sign-up.
 - **`community-config.example.yaml` uses placeholders** for the Supabase URL and key,
-  with the scratch-pad values in a comment, so copies don't silently use the
-  frequently-wiped scratch pad.
+  so copies don't silently use the frequently-wiped scratch pad. The scratch-pad values
+  aren't kept in the repo; developers get them from the team and put them in their
+  git-ignored `community-config.yaml`.
 
 ---
 
