@@ -50,8 +50,8 @@ export class Nav {
     const state = this.authenticationState();
     return state.status === 'authenticated'
       ? NAVIGATION_ITEMS.filter((item) =>
-        hasRequiredRole(state.session.user.roles, item.requiredRoles),
-      )
+          hasRequiredRole(state.session.user.roles, item.requiredRoles),
+        )
       : [];
   });
 

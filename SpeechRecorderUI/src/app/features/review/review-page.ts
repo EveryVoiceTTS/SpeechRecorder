@@ -30,4 +30,4 @@ import { MatCardModule } from '@angular/material/card';
     }
   `,
 })
-export class ReviewPage { }
+export class ReviewPage {}

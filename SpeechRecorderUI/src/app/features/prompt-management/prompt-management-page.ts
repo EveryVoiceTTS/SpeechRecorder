@@ -2,7 +2,7 @@ import { Component } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
 
 /**
- * Placeholder for coordinator sentence uploads (PRD 5.2, 6.2). Deferred for
+ * Placeholder for coordinator prompt uploads (PRD 5.2, 6.2). Deferred for
  * this first pass -- see internal_documentation/implementation-plan.md section 3.
  * TODO: CSV/text upload with language/dataset/domain metadata.
  */
@@ -29,4 +29,4 @@ import { MatCardModule } from '@angular/material/card';
     }
   `,
 })
-export class PromptManagementPage { }
+export class PromptManagementPage {}

@@ -30,9 +30,9 @@ export function newS3Client(config: S3Config): S3Client {
     forcePathStyle: config.forcePathStyle,
     credentials: config.accessKeyId
       ? {
-        accessKeyId: config.accessKeyId,
-        secretAccessKey: config.secretAccessKey,
-      }
+          accessKeyId: config.accessKeyId,
+          secretAccessKey: config.secretAccessKey,
+        }
       : undefined,
   });
 }

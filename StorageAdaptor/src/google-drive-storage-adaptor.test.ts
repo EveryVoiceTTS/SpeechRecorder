@@ -366,9 +366,7 @@ describe("GoogleDriveStorageAdaptor basics ", () => {
     await adaptor.saveRecording(sampleClip);
     expect(validateSessionStatus).toHaveBeenCalled();
     expect(getOrCreatePromptFolder).toHaveBeenCalled();
-    expect(getOrCreatePromptFolder).toHaveBeenCalledWith(
-      sampleClip.promptId,
-    );
+    expect(getOrCreatePromptFolder).toHaveBeenCalledWith(sampleClip.promptId);
     expect(readTextFile).toHaveBeenCalled();
     expect(readJsonFile).toHaveBeenCalled();
     expect(driveGetFileData).toHaveBeenCalled();
@@ -620,13 +618,13 @@ describe("GoogleDriveStorageAdaptor error handling", () => {
         HttpResponse.json({
           permissions: request.url.includes(folderList[0].id)
             ? [
-              {
-                id: crypto.randomUUID(),
-                type: "user",
-                kind: "drive#permission",
-                role: "reader",
-              },
-            ]
+                {
+                  id: crypto.randomUUID(),
+                  type: "user",
+                  kind: "drive#permission",
+                  role: "reader",
+                },
+              ]
             : fullPermissionList,
         }),
       ),

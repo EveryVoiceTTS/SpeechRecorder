@@ -10,7 +10,7 @@
 export interface Prompt {
   id: string;
   text: string;
-  secondary_text?: string;
+  secondaryText?: string;
   language: string;
   dataset: string;
   domain: string;

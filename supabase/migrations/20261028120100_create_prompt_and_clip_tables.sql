@@ -218,7 +218,7 @@ grant execute on function public.has_role(text) to authenticated;
 
 -- New tables aren't exposed to the Data API without explicit grants.
 -- TODO: coordinator write access to language/category/dataset/prompt
--- (uploading and retiring prompts), once Sentence Management is built.
+-- (uploading and retiring prompts), once Prompt Management is built.
 
 alter table public.language enable row level security;
 alter table public.category enable row level security;

@@ -13,11 +13,11 @@
 // source    — Prompt.source
 
 export const everyvoiceMetadataPsv = `basename|raw_text|speaker|id|text|language|dataset|domain|source
-TEST0001|The sun rises over the mountains in the morning.|speaker-001|sent-001|The sun rises over the mountains in the morning.|xyz|dataset-alpha|nature|nature.csv
-TEST0002|We gather near the river every summer.|speaker-001|sent-002|We gather near the river every summer.|xyz|dataset-alpha|conversational|conversation.psv
-TEST0003|The sun rises over the mountains in the morning.|speaker-002|sent-001|The sun rises over the mountains in the morning.|xyz|dataset-alpha|nature|nature.csv
-TEST0004|The children are learning the old songs.|speaker-002|sent-003|The children are learning the old songs.|xyz|dataset-alpha|conversational|elders-archive.txt
-TEST0005|Fresh berries grow along the northern path.|speaker-003|sent-004|Fresh berries grow along the northern path.|xyz|dataset-alpha|nature|nature.csv
+TEST0001|The sun rises over the mountains in the morning.|speaker-001|prompt-001|The sun rises over the mountains in the morning.|xyz|dataset-alpha|nature|nature.csv
+TEST0002|We gather near the river every summer.|speaker-001|prompt-002|We gather near the river every summer.|xyz|dataset-alpha|conversational|conversation.psv
+TEST0003|The sun rises over the mountains in the morning.|speaker-002|prompt-001|The sun rises over the mountains in the morning.|xyz|dataset-alpha|nature|nature.csv
+TEST0004|The children are learning the old songs.|speaker-002|prompt-003|The children are learning the old songs.|xyz|dataset-alpha|conversational|elders-archive.txt
+TEST0005|Fresh berries grow along the northern path.|speaker-003|prompt-004|Fresh berries grow along the northern path.|xyz|dataset-alpha|nature|nature.csv
 `;
 
 // --- JSON export ---
@@ -27,14 +27,14 @@ TEST0005|Fresh berries grow along the northern path.|speaker-003|sent-004|Fresh 
 export const jsonExportContent = [
   {
     clipId: "clip-001",
-    promptId: "sent-001",
+    promptId: "prompt-001",
     speakerId: "speaker-001",
     audioFile: "clip-001.wav",
     durationMs: 2340,
     sampleRate: 48000,
     recordedAt: "2026-05-01T10:15:00.000Z",
     prompt: {
-      id: "sent-001",
+      id: "prompt-001",
       text: "The sun rises over the mountains in the morning.",
       language: "xyz",
       dataset: "dataset-alpha",
@@ -44,14 +44,14 @@ export const jsonExportContent = [
   },
   {
     clipId: "clip-002",
-    promptId: "sent-002",
+    promptId: "prompt-002",
     speakerId: "speaker-001",
     audioFile: "clip-002.wav",
     durationMs: 1870,
     sampleRate: 48000,
     recordedAt: "2026-05-01T10:16:12.000Z",
     prompt: {
-      id: "sent-002",
+      id: "prompt-002",
       text: "We gather near the river every summer.",
       language: "xyz",
       dataset: "dataset-alpha",

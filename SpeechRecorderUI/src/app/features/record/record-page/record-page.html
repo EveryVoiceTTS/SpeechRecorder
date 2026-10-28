@@ -1,27 +1,24 @@
 @if (loading()) {
-<p class="record-page__status">Loading prompts&hellip;</p>
+  <p class="record-page__status">Loading prompts&hellip;</p>
 } @else if (batchComplete()) {
-<div class="record-page__congrats">
-  <p>Nice work! You've completed this batch of {{ batch().length }}
-    prompts.</p>
-  <button type="button" mat-flat-button (click)="startNextBatch()">Record
-    another batch</button>
-</div>
+  <div class="record-page__congrats">
+    <p>Nice work! You've completed this batch of {{ batch().length }} prompts.</p>
+    <button type="button" mat-flat-button (click)="startNextBatch()">Record another batch</button>
+  </div>
 } @else if (currentPrompt(); as prompt) {
-<app-batch-progress [completed]="completedInBatch()" [total]="batch().length" />
-<app-prompt-display [prompt]="prompt" />
-<app-recording-controls
-  [recorderState]="recorder.state()"
-  [level]="recorder.level()"
-  [pendingClipUrl]="pendingClip()?.url ?? null"
-  [tooShort]="tooShort()"
-  (record)="onRecordStart()"
-  (stop)="onRecordStop()"
-  (submit)="onSubmit()"
-  (reRecord)="onReRecord()"
-  (skip)="onSkip($event)" />
+  <app-batch-progress [completed]="completedInBatch()" [total]="batch().length" />
+  <app-prompt-display [prompt]="prompt" />
+  <app-recording-controls
+    [recorderState]="recorder.state()"
+    [level]="recorder.level()"
+    [pendingClipUrl]="pendingClip()?.url ?? null"
+    [tooShort]="tooShort()"
+    (record)="onRecordStart()"
+    (stop)="onRecordStop()"
+    (submit)="onSubmit()"
+    (reRecord)="onReRecord()"
+    (skip)="onSkip($event)"
+  />
 } @else {
-<p class="record-page__status">
-  No prompts available for this language/dataset right now.
-</p>
+  <p class="record-page__status">No prompts available for this language/dataset right now.</p>
 }

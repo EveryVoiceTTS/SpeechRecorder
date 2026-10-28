@@ -5,7 +5,7 @@ import { Prompt } from '../../../core/models/prompt';
 import { PromptDisplay } from './prompt-display';
 
 const PROMPT: Prompt = {
-  id: 'sent-001',
+  id: 'prompt-001',
   text: 'The sun rises over the mountains.',
   language: 'xyz',
   dataset: 'dataset-alpha',

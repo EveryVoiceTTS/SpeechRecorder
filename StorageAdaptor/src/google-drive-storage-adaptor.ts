@@ -262,10 +262,10 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
     //no popup support
     setTimeout(
       () =>
-      (window.location.href = window.location.href.substring(
-        0,
-        window.location.href.indexOf("#"),
-      )),
+        (window.location.href = window.location.href.substring(
+          0,
+          window.location.href.indexOf("#"),
+        )),
       800,
     );
 
@@ -927,10 +927,7 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
       this.rootFolderId,
     );
     if (recordingFolder) {
-      const folder = await this.getOrCreateFolder(
-        promptId,
-        recordingFolder.id,
-      );
+      const folder = await this.getOrCreateFolder(promptId, recordingFolder.id);
       if (folder) return folder.id;
     }
     return null;

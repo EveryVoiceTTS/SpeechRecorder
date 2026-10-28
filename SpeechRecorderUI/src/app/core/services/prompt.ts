@@ -13,7 +13,7 @@ import { Prompt, PromptFilter } from '../models/prompt';
  */
 const MOCK_PROMPTS: Prompt[] = [
   {
-    id: 'sent-001',
+    id: 'prompt-001',
     text: 'The sun rises over the mountains in the morning.',
     language: 'xyz',
     dataset: 'dataset-alpha',
@@ -21,7 +21,7 @@ const MOCK_PROMPTS: Prompt[] = [
     source: 'nature.csv',
   },
   {
-    id: 'sent-002',
+    id: 'prompt-002',
     text: 'We gather near the river every summer.',
     language: 'xyz',
     dataset: 'dataset-alpha',
@@ -29,7 +29,7 @@ const MOCK_PROMPTS: Prompt[] = [
     source: 'conversation.psv',
   },
   {
-    id: 'sent-003',
+    id: 'prompt-003',
     text: 'The children are learning the old songs.',
     language: 'xyz',
     dataset: 'dataset-alpha',
@@ -37,7 +37,7 @@ const MOCK_PROMPTS: Prompt[] = [
     source: 'elders-archive.txt',
   },
   {
-    id: 'sent-004',
+    id: 'prompt-004',
     text: 'Fresh berries grow along the northern path.',
     language: 'xyz',
     dataset: 'dataset-alpha',
@@ -45,7 +45,7 @@ const MOCK_PROMPTS: Prompt[] = [
     source: 'nature.csv',
   },
   {
-    id: 'sent-005',
+    id: 'prompt-005',
     text: 'Our elders share stories by the fire.',
     language: 'xyz',
     dataset: 'dataset-alpha',
@@ -53,7 +53,7 @@ const MOCK_PROMPTS: Prompt[] = [
     source: 'elders-archive2.txt',
   },
   {
-    id: 'sent-006',
+    id: 'prompt-006',
     text: 'The wind carries the sound of the water.',
     language: 'xyz',
     dataset: 'dataset-alpha',
@@ -61,7 +61,7 @@ const MOCK_PROMPTS: Prompt[] = [
     source: 'nature.csv',
   },
   {
-    id: 'sent-007',
+    id: 'prompt-007',
     text: 'Spring brings new life to the valley.',
     language: 'xyz',
     dataset: 'dataset-beta',
@@ -69,7 +69,7 @@ const MOCK_PROMPTS: Prompt[] = [
     source: 'nature.csv',
   },
   {
-    id: 'sent-008',
+    id: 'prompt-008',
     text: 'She walks slowly through the tall grass.',
     language: 'xyz',
     dataset: 'dataset-beta',
@@ -77,7 +77,7 @@ const MOCK_PROMPTS: Prompt[] = [
     source: 'conversation.psv',
   },
   {
-    id: 'sent-009',
+    id: 'prompt-009',
     text: 'Count the stars visible on a clear night.',
     language: 'xyz',
     dataset: 'dataset-beta',
@@ -85,7 +85,7 @@ const MOCK_PROMPTS: Prompt[] = [
     source: 'admin',
   },
   {
-    id: 'sent-010',
+    id: 'prompt-010',
     text: 'The river runs deep beneath the old bridge.',
     language: 'xyz',
     dataset: 'dataset-beta',

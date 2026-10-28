@@ -172,9 +172,7 @@ export class RecordPage {
     // internal_documentation/implementation-plan.md open questions 1 and 8.
     const seen = this.clipService.seenPromptIds(speakerId);
     const prompts = await this.promptService.listPrompts({ randomized: true });
-    const nextBatch = prompts
-      .filter((prompt) => !seen.has(prompt.id))
-      .slice(0, DEFAULT_BATCH_SIZE);
+    const nextBatch = prompts.filter((prompt) => !seen.has(prompt.id)).slice(0, DEFAULT_BATCH_SIZE);
 
     this.batch.set(nextBatch);
     this.currentIndex.set(0);
