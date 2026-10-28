@@ -1,132 +1,250 @@
 # Status — SpeechRecorderUI and StorageAdaptor (basic first version)
 
-**Date:** 2026-08-26
-**Scope:** Angular front end (`SpeechRecorderUI/`) and an isolated, provider-agnostic
-browser authentication layer in `StorageAdaptor/src/auth/`, built per
-`Docs/implementation-plan.md` and `CLAUDE.md`. Angular now has provider
-composition, Supabase password sign-in, role-aware navigation, and route-level
-RBAC re-verification. Coordinator administration functionality remains absent.
+**Date:** 2026-10-28
+**Scope:** Angular front end (`SpeechRecorderUI/`), the `StorageAdaptor/` package it
+consumes (storage backends, config parsing, and the provider-agnostic browser
+authentication layer in `StorageAdaptor/src/auth/`), and the Supabase project in
+`supabase/`. Angular has provider composition, Supabase password sign-in, role-aware
+navigation, route-level RBAC re-verification, runtime-loaded community config, and clip
+saving through the configured storage adaptor. Sentences, recording history, and
+coordinator administration are not yet backed by Supabase.
 
-**Build health:** On 2026-08-26, `SpeechRecorderUI/`: `npm run build` passes (existing
-initial-bundle budget warning: 1.02 MB vs. 500 kB). The production error ceiling is
-1.1 MB to accommodate the Material menu. `npm test` passes 44 tests with 2 skipped.
-The focused `record-page.spec.ts` suite has an in-memory `STORAGE_ADAPTOR` supplied by
-its test injector. The focused `provide-authentication.spec.ts` suite passes (2 tests).
-`ng serve` was previously smoke-tested on port 4300 (`/`, `/record`, `/sentences`,
-`/review`, `/export`, `/admin` all returned HTTP 200 with `<app-root>` rendered), then
-stopped cleanly.
-`StorageAdaptor/`: On 2026-08-26, `npm test` — 9 files, 85 tests passing (with
-existing jsdom "Not implemented" console notices); `npm run typecheck` and `npm run
-lint` — green. The last recorded `npm run build` result remains green.
+**MVP target (decided 2026-10-28):** everything running on Supabase (Auth + Postgres as
+the application DB), with the existing S3 storage adaptor holding the audio and plugged
+in to the Supabase data model. Google Drive is parked (see §3).
+
+**Tooling:** Supabase CLI v2.122.0 (installed at `~/.local/bin/supabase`), linked to
+the hosted project. `supabase start` (a local stack) needs Docker, which isn't
+installed. The CLI's direct Postgres connection (ports 5432/6543) is blocked on the
+VPN, but `supabase db query --linked` still works there because it goes over HTTPS.
+
+**Build health:** On 2026-10-28, after `npm ci` in both packages (a fresh checkout was
+missing `@supabase/supabase-js` in `node_modules`, even though it was declared in
+`package.json`/`package-lock.json`, so builds failed until it was installed):
+
+- `SpeechRecorderUI/`: `npm run build` passes, with the existing initial-bundle budget
+  warning (1.02 MB vs. 500 kB warning budget; the production error ceiling is 1.1 MB
+  to accommodate the Material menu). `ng test` passes: 18 files, 44 tests, 2 skipped
+  (`ClipService` dedupe tests in `clip.spec.ts`).
+- `StorageAdaptor/`: `npm test` passes (9 files, 85 tests); `npm run typecheck` and
+  `npm run build` are green. **`npm run lint` fails with 1 error:** unused `credentials`
+  parameter in `src/auth/no-op-authentication-provider.ts:27`.
 
 ## 1. What's implemented
 
-**Scaffold** — Angular 22 workspace via `ng new` (standalone, zoneless, SCSS, no SSR/static SPA, routing). `angular.json` uses `@angular/build:application`; no `server.ts`.
+**Scaffold** — Angular 22 workspace via `ng new` (standalone, zoneless, SCSS, no SSR/static SPA, routing), Angular Material throughout. `angular.json` uses `@angular/build:application`; no `server.ts`.
+
+**StorageAdaptor dependency wiring** — `SpeechRecorderUI/package.json` depends on
+`@speech-recorder/storage-adaptor` via `file:../StorageAdaptor`; `npm start` builds the
+adaptor and runs its watcher alongside `ng serve`. (Resolves implementation-plan open
+question 16.)
+
+**Community config** (`src/app/core/services/config.ts`) — `ConfigService.load()`
+fetches `community-config.yaml` at startup and validates it with
+`parseCommunityConfig()` from the StorageAdaptor package, exposing community/recording,
+authentication, and storage sections separately. QAT builds (`NG_BUILD_CONFIG=qat`) can
+override the config path via a `?communityConfig=` query parameter.
+
+**Storage adaptor composition** (`src/app/core/storage/provide-storage-adaptor.ts`) —
+`STORAGE_ADAPTOR` is selected from the config's `backend.type`: `memory`, `local`, `s3`
+(optionally teed with a local backup when `local_backup` is set), and `google_drive`,
+which currently falls back to the memory adaptor.
 
 **Domain models** (`src/app/core/models/`) — `Sentence`/`SentenceFilter`, `ClipRecord`/`SkippedSentence`, `ReviewDecision`/`ReviewStatus`, `RecordingSession`/`DEFAULT_BATCH_SIZE`, `Speaker`/`Role`, `ExportFormat`/`ExportOptions`/`ExportResult`, `CommunityConfig`.
 
-**Core services** (`src/app/core/services/`, all mock/in-memory):
+**Core services** (`src/app/core/services/`):
 
-- `ConfigService` — hardcoded `CommunityConfig` (mirrors `StorageAdaptor/mock/community-config-memory.yaml`).
 - `SentenceService` — 10 mock sentences; `listSentences()` supports language/dataset/domain/pattern filters, randomize, limit.
-- `ClipService` — persists recordings through the configured `StorageAdaptor`, tracks recordings and skips in-memory for the browser session, and exposes `seenSentenceIds(speakerId)` for per-speaker dedupe.
+- `ClipService` — saves recordings through the configured `StorageAdaptor`. Skips are kept in memory only. `seenSentenceIds()` currently has no data source (it logs a warning), so per-speaker dedupe doesn't work at the moment; its two tests are skipped.
 - `AudioRecorderService` — wraps `getUserMedia` + `MediaRecorder` + an `AnalyserNode`-based level meter behind signals.
 
-**Record feature** (`src/app/features/record/`) — the one fully-built flow (PRD 5.1): loads a batch of up to 5 unseen sentences, record → stop → playback → submit/re-record, skip-with-reason, minimum-duration quality check, live level meter, `space`/`enter` keyboard shortcuts, batch-complete congratulations screen. Split into `record-page` (container) + `sentence-prompt`, `recording-controls`, `batch-progress` (presentational).
+**Record feature** (`src/app/features/record/`) — the one fully-built flow (PRD 5.1): loads a batch of up to 5 sentences, record → stop → playback → submit/re-record, skip-with-reason, minimum-duration quality check, live level meter, `space`/`enter` keyboard shortcuts, batch-complete congratulations screen. Split into `record-page` (container) + `sentence-prompt`, `recording-controls`, `batch-progress` (presentational).
 
-**Placeholder routes** — `SentenceManagementPage`, `ReviewPage`, `ExportPage` (all "Coming soon" + a `TODO`/`QUESTION`), `AdminPage` (reads live `ConfigService` data to show the community name/language, otherwise "Coming soon").
+**Placeholder routes** — `SentenceManagementPage`, `ReviewPage`, `ExportPage` (all "Coming soon" + a `TODO`/`QUESTION`), `AdminPage` (shows the community name/language from `ConfigService`, otherwise "Coming soon").
 
 **Routing and RBAC** — `/login`, `/record`, `/sentences`, `/review`, `/export`, and
 `/admin` are lazy-loaded via `loadComponent`; `''` redirects to `/login`. Protected
 routes refresh the provider session/profile before every navigation. Anonymous users
 return to `/login` with a safe return URL; authenticated but unauthorized users see
-`/access-denied`. A normal sign-in (or a restored session visiting `/login`) now opens
-the first permitted feature instead of always opening `/record`: speaker → Record;
-coordinator → Sentences; reviewer → Review; operator → Admin. A safe requested return
-URL is still honoured and an authenticated user who has no application role sees
-`/access-denied`. Current policy: speaker → Record; coordinator → Sentences/Export;
-reviewer or coordinator → Review; coordinator or operator → Admin.
+`/access-denied`. Sign-in (or a restored session visiting `/login`) opens the first
+permitted feature: speaker → Record; coordinator → Sentences; reviewer → Review;
+operator → Admin. A safe requested return URL is still honoured, and an authenticated
+user with no application role sees `/access-denied`. Current policy: speaker → Record;
+coordinator → Sentences/Export; reviewer or coordinator → Review; coordinator or
+operator → Admin.
 
-**App shell / navigation** (`src/app/layout/nav.ts`) — a header (`app-nav`, wraps
-`<router-outlet />` in `app.html`) showing the active community's name and only links
-allowed by the current profile. For authenticated users, the profile icon opens an
-account menu with their display name, username, and Logout; it deliberately leaves a
-TODO extension point for future self-management actions. Anonymous users see Login
-only. Hiding links is UX only; future data APIs must enforce equivalent authorization
-and RLS.
-
-**Tests** — one spec per model-backed service/component; mostly "creates successfully" plus a handful of behavior assertions (filtering, dedupe tracking, output emission). Specs that instantiate `ClipService`, including `RecordPage`, supply `MemoryStorageAdaptor` for the required `STORAGE_ADAPTOR` dependency. Intentionally not exhaustive per `CLAUDE.md` ("don't over-invest").
+**App shell / navigation** (`src/app/layout/nav.ts`) — a header showing the active
+community's name and only the links the current profile allows. Authenticated users get
+an account menu (display name, username, Logout); anonymous users see Login only.
+Hiding links is UX only; data APIs must enforce equivalent authorization and RLS.
 
 **Authentication foundation** (`StorageAdaptor/src/auth/`) — provider-neutral public
-types, an `AuthenticationProvider` interface, stable typed authentication errors,
-`NoOpAuthenticationProvider`, and `SupabaseAuthenticationProvider`. The no-op provider
-always remains anonymous and rejects password sign-in with a typed configuration error.
-The Supabase provider receives a caller-created Supabase client, adapts browser session
-restore/sign-in/sign-out/auth-state subscriptions, reads profile identity and roles from
-`profiles`, and uses immutable `auth.users.id` as the future clip speaker ID. Focused
-Vitest coverage mocks the client without network calls.
+types, an `AuthenticationProvider` interface, typed authentication errors,
+`NoOpAuthenticationProvider`, and `SupabaseAuthenticationProvider`.
 
-**Supabase client boundary** (`src/app/core/supabase/`) — `SUPABASE_CLIENT` is provided
-from the runtime Supabase authentication configuration and is lazily created once per
-Angular injector. Its provider has focused coverage for client sharing and for the clear
-error produced if a non-Supabase deployment incorrectly requests the client.
+- The **no-op provider** (for development, `authentication.type: none`) always
+  returns a fixed local "Test User" session with all four application roles, for both
+  session restore and password sign-in.
+- The **Supabase provider** receives a caller-created Supabase client, adapts session
+  restore/sign-in/sign-out/auth-state subscriptions, reads identity and roles from
+  `profiles`, and uses the immutable `auth.users.id` as the clip speaker ID.
+
+**Supabase schema** (`supabase/migrations/`) — tables are named in the singular.
+The repo now defines the full schema:
+
+- `profile`: role validation, RLS, an own-row select policy, and an insert trigger
+  that creates a default speaker profile for each new `auth.users` row. The trigger
+  was broken (it inserted into `profiles`) and is fixed in `20261028120000_…`.
+- `20261028120100_create_prompt_and_clip_tables.sql` adds:
+  - reference data: `language`, `category` (domain and category combined), `dataset`
+  - `prompt`: the sentences, with int4 ids, an operator-supplied `external_id` that
+    is unique within a dataset, and retirement fields (`retired_at`, `retired_by`,
+    `retired_reason`). The three must be set together.
+  - `clip_record`: renamed from `recording`. Its `id` is the storage adaptor's clip
+    UUID, and `storage_path` holds the audio's location relative to the community's
+    storage root (e.g. `recordings/{prompt_id}/{clip_id}.wav`), not a URL.
+  - `review_decision`: one decision per clip (valid/invalid, optional reason,
+    reviewer, time); changing a decision updates the row.
+  - `prompt_skip_record`: one row per speaker × skipped prompt, with skip reasons (array) and
+    a suggested correction. It replaces the draft's `speaker_prompt` progress table.
+  - `next_prompts(language, dataset, category, limit = 5, randomize = true)`: returns
+    the signed-in speaker's next batch. A prompt is available unless it's retired,
+    the speaker skipped it, or the speaker has a clip for it that isn't marked
+    invalid. A clip rejected in review therefore puts its prompt back in the pool
+    automatically, with `previously_recorded = true` so the UI can say re-recording is
+    expected.
+  - `has_role(role)`: used by RLS policies; reads only the caller's own profile.
+  - an index on `clip_record (speaker_id, prompt_id)`, which `next_prompts` checks for
+    every candidate prompt.
+- RLS is enabled on every table. Authenticated users can read reference data and
+  prompts. Speakers can read and add only their own clips and skips, and can read
+  decisions on their own clips. Reviewers and coordinators (the Review route's roles)
+  can read all clips and add or change decisions.
+
+These migrations were applied in order and exercised in PGlite (a WebAssembly
+Postgres) with a stubbed `auth` schema. The stub test checked:
+
+- the trigger now creates profiles
+- `external_id` must be unique within a dataset
+- a speaker can record the same prompt twice
+- a speaker can't write rows as someone else, write prompts, or read another speaker's
+  rows
+
+On 2026-10-28 the hosted project (`SpeechRecorderScratchPad`) was wiped and rebuilt
+from these migrations with `supabase db reset --linked`, so it now matches the repo
+exactly. Checks on the hosted project: RLS is enabled on all seven tables, the migration
+history lists all four versions, a test `auth.users` insert (rolled back) produced a
+speaker profile, and `supabase db advisors` reports no issues. The RLS policies have
+only been exercised as a signed-in user in PGlite, not yet through the real Data API.
+The app still reads only `profile`.
+
+**Supabase client boundary** (`src/app/core/supabase/`) — `SUPABASE_CLIENT` is lazily
+created once per injector from the runtime authentication config; requesting it in a
+non-Supabase deployment produces a clear error.
 
 **Angular authentication provider composition** (`src/app/core/auth/`) —
-`AUTHENTICATION_PROVIDER` supplies `SupabaseAuthenticationProvider` when the runtime
-configuration selects Supabase, consuming the shared `SUPABASE_CLIENT`, or
-`NoOpAuthenticationProvider` when the configuration type is `none`. The factory and its
-singleton behavior have focused unit coverage. Auth0 and Google configuration branches
-intentionally fail as unimplemented until their behavior is defined.
+`AUTHENTICATION_PROVIDER` supplies the Supabase or no-op provider based on config.
+Auth0 and Google configuration branches deliberately throw as unimplemented.
 
-**Supabase login test page** (`src/app/features/login/`) — `/login` is now the default
-route and provides a Material email/password form backed by the injected
-`AUTHENTICATION_PROVIDER`. `AuthenticationStateService` restores the browser session,
-subscribes to future Supabase auth changes, and exposes the current state to Angular.
-Successful sign-in returns to the requested in-app route or the user's first permitted
-top-level feature; the anonymous-only guard uses the same route selection when it
-redirects restored sessions away from `/login`. This avoids immediately denying users
-without the speaker role. This validates the existing Supabase flow; it does not provide
-registration, password reset, or OAuth.
+**Login page** (`src/app/features/login/`) — Material email/password form backed by
+`AUTHENTICATION_PROVIDER`. `AuthenticationStateService` restores the session,
+subscribes to auth changes, and exposes state to Angular.
 
-**Authenticated recording attribution** (`src/app/features/record/record-page.ts`) —
-recorded and skipped clips use the signed-in user's immutable UUID rather than a
-hardcoded demo identity.
+**Authenticated recording attribution** (`record-page.ts`) — recorded and skipped clips
+use the signed-in user's UUID.
 
-**Post-login role-aware routing** (`src/app/core/auth/authorization-policy.ts`) —
-`defaultRouteForRoles()` selects a permitted landing route for speaker, coordinator,
-reviewer, and operator roles; its focused Vitest coverage also verifies that an account
-with no recognized application role reaches `/access-denied`. The access-denied page's
-home link routes through this same login redirect rather than always pointing at
-`/record`.
+**Tests** — one spec per model-backed service/component, mostly "creates successfully" plus some behavior assertions, and focused coverage for auth provider composition, the Supabase client token, and `defaultRouteForRoles()`. Intentionally not exhaustive, per `CLAUDE.md`.
+
+**Data model notes** (`layout.md`, untracked at repo root) — design notes and
+justifications for the tables now in the live database.
 
 ---
 
 ## 2. What was deliberately left basic
 
-- **Authentication has only password sign-in and a minimal shared account UI.** There is
-  no registration, password reset, OAuth, or actual profile self-management; the nav
-  account menu deliberately contains only identity details and Logout until a profile
-  feature is defined.
-- **Auth0 and Google are not yet supported by Angular provider composition.** The `none`
-  configuration uses `NoOpAuthenticationProvider`, which supplies a fixed local test-user
-  session with all application roles; the intended production behavior for disabled
-  authentication still needs a human decision.
-- **No coordinator administration path.** Supabase migrations create `profiles`,
-  validate roles, enable RLS, and create a default speaker profile for new accounts;
-  the application still has no secure coordinator user-provisioning UI.
-- **Sentence Management / Review / Export / Admin have no real functionality** — placeholders only, now reachable via the nav bar but with nothing behind them yet.
-- **Everything is in-memory.** Nothing survives a page reload; there's no real backend or `StorageAdaptor` wiring from the Angular app.
-- **Only a minimum-duration quality check** — no silence/clipping detection (PRD 6.1 asks for both).
+- **Authentication has only password sign-in and a minimal account UI.** No password
+  reset, OAuth, or profile self-management. Self-registration is deliberately not
+  planned: coordinators will create users (see §3).
+- **No coordinator user-provisioning path yet.** It needs a server-side path (e.g. a
+  Supabase Edge Function using the service-role key); the browser must only ever hold
+  the anon/publishable key.
+- **Authorization is browser-side only.** Route guards protect navigation, not data;
+  RLS policies for future tables are still to be written.
+- **Auth0 and Google are not supported by Angular provider composition.** The no-op
+  provider grants every role; what a production deployment with auth disabled should do
+  still needs a human decision.
+- **Sentences are mock data.** The `prompt`, `clip_record`, `prompt_skip_record`, and
+  `review_decision` tables and `next_prompts` exist in Supabase, but the app doesn't
+  use them yet, so per-speaker dedupe doesn't work
+  and skips don't survive a reload.
+- **Sentence Management / Review / Export / Admin have no real functionality** — placeholders only.
+- **Only a minimum-duration quality check** — no silence/clipping detection (PRD 6.1 asks for both), and no waveform view.
 - **No i18n implementation** (explicitly out of scope for v1 per PRD).
-- **No CSV/text sentence upload, no GitHub-triggered upload, no dataset export generation, no usage dashboard** beyond the community name/language shown on the Admin placeholder.
+- **No CSV/text sentence upload, no GitHub-triggered upload, no dataset export generation, no usage dashboard.**
 
 ---
 
 ## 3. Recently resolved
 
-- **Anonymous contributors are not allowed** (decided during the previous pass). Every recording must be attributed to a registered speaker account. `Docs/ADR-001-Storage-Adaptor.md`'s example `community-config.yaml` was corrected to drop the `allow_anonymous_contributors` flag it previously showed (that flag never existed in the real `StorageAdaptor/src/config.ts` parser either). This sharpens open question 3 below — real sign-in is now unambiguously required — without fully resolving it.
-- **Styling approach resolved as SCSS** (not the plain-CSS default originally proposed in the plan), per direct correction during scaffolding.
-- **App layout and navigation built** (implementation-plan step 4, this pass) — see `src/app/layout/nav.ts`. Its own `TODO`, tracking the missing nav shell, is now gone from the codebase (see the list below).
+- **Users are created by a coordinator** (decided 2026-10-28). No self-registration.
+  This resolves the provisioning half of open question 3. Remaining work: the secure
+  server-side provisioning path and RLS enforcement.
+- **MVP is Supabase + S3** (decided 2026-10-28): Supabase Auth and Postgres as the
+  application DB, the S3 adaptor for audio. This settles the direction for open
+  question 1 (app DB: Supabase Postgres, not SQLite or flat files) and open question 4
+  (sentences live in Supabase, not behind the storage adaptor). The tables already
+  now exist as repo migrations (§1).
+- **Schema review changes agreed with the DB developer** (2026-10-28), now in
+  `20261028120100_…`:
+  - Tables are singular. `recording` is renamed `clip_record`, matching `ClipRecord`.
+  - `clip_record.id` is the storage adaptor's clip id. It's a UUID rather than int4
+    because the browser already generates `clipId` with `crypto.randomUUID()`
+    (`record-page.ts`), so the file and the row can share it without a round trip.
+  - `storage_path` (a path relative to the storage root, not a URL) records where the
+    audio was written, so storage can move without rewriting rows.
+  - `prompt.id` is int4, and `sample_rate` is int4.
+  - `prompt.external_id` is new, for operator-supplied ids from external systems.
+  - `dataset.source` is kept, and "category" combines domain and category.
+  - `skip_reason` stays an array, and `prompt_skip_record.suggestion` holds a speaker's
+    correction (e.g. a typo fix) when skipping.
+  - The same prompt can be recorded more than once, so `clip_record` has no unique
+    (speaker, prompt).
+  - Smaller fixes: `recorded_at` is now `timestamptz`, and the speaker id columns
+    default to `auth.uid()`.
+- **Progress is derived, not stored; review added** (2026-10-28, decided after the DB
+  handover). `speaker_prompt` is replaced by `prompt_skip_record`, plus a `review_decision`
+  table (one decision per clip) and a `next_prompts` function that works out what a
+  speaker should see from their clips, review decisions, and skips. This resolves the
+  two questions about `speaker_prompt`: nothing is written when a prompt is merely
+  shown, and an invalid review returns the prompt to the speaker's pool with no extra
+  bookkeeping. Prompts can be retired (`retired_at`, `retired_by`, `retired_reason`)
+  rather than deleted. Tested against the hosted project in a rolled-back transaction
+  as real signed-in users (speaker, second speaker, reviewer), covering serving,
+  skipping, review, re-serving after an invalid review, role checks, and isolation
+  between speakers. `supabase db advisors` reports no issues.
+- **The DB developer handed the schema over** (2026-10-28); schema decisions now sit
+  with the project lead. The `''` default on `category.id` and the leftover
+    `sentence_*` constraint names are gone.
+- **Profile-creation trigger fixed** (`20261028120000_…`): it inserted into
+  `public.profiles`, which doesn't exist, so every new user insert failed (reproduced
+  in PGlite). The same migration revokes public/anon/authenticated `EXECUTE` on the
+  function, which the Supabase security advisor flagged as callable via
+  `/rest/v1/rpc`.
+- **Hosted project rebuilt from the repo** (2026-10-28). `SpeechRecorderScratchPad`
+  was reset to the repo migrations; the draft tables were empty. **The reset also
+  deleted both `auth.users` accounts**, and with them their profiles: one speaker +
+  coordinator, one speaker. They need to be recreated in the Supabase dashboard
+  (Authentication → Users), then have their roles set on `profile`. Their usernames and
+  roles were saved outside the repo before the reset.
+- **Google Drive adaptor parked** (decided 2026-10-28). `StorageAdaptor/src/google-drive-storage-adaptor.ts`
+  stays in the package but is out of MVP scope. The OAuth problems recorded in
+  `pr10-review.md` (blocked popups, hang when the popup is closed, 60-minute implicit-grant
+  token expiry) are not being worked on.
+- **StorageAdaptor is wired into the Angular app** via a `file:` dependency (implementation-plan open question 16).
+- **Community config is loaded at runtime** from `community-config.yaml` rather than hardcoded.
+- **Authentication provider: Supabase**, behind the provider-neutral `AuthenticationProvider` interface. `AuthenticationService/` (an empty Cloudflare Worker scaffold) is unused.
+- **Anonymous contributors are not allowed** (2026-07-14). Every recording must be attributed to a registered speaker account.
+- **Styling approach resolved as SCSS + Angular Material.**
 
 ---
 
@@ -138,55 +256,32 @@ home link routes through this same login redirect rather than always pointing at
 
 ### `src/app/core/models/export.ts`
 
-- **QUESTION:** PRD 6.5 also mentions "CommonVoice TSV", but only `everyvoice`/`json` are implemented anywhere in the codebase (`StorageAdaptor/src/types.ts`) — see implementation-plan open question 7.
+- **QUESTION:** PRD 6.5 also mentions "CommonVoice TSV", but only `everyvoice`/`json` are implemented (`StorageAdaptor/src/types.ts`) — implementation-plan open question 7.
 
 ### `src/app/core/models/sentence.ts`
 
-- **QUESTION:** this mirrors the `Sentence` shape already defined in `StorageAdaptor/src/types.ts`, duplicated here rather than imported because the Angular app doesn't yet depend on the StorageAdaptor package — see implementation-plan open question 16. Once that dependency is wired in, consider importing the shared type instead.
+- **QUESTION:** duplicates the `Sentence` shape from `StorageAdaptor/src/types.ts`. The original reason (no package dependency) no longer applies now that the dependency is wired in. The database calls these `prompt`s (with `text`, `secondary_text`, `language_id`, `dataset_id`, `category_id`, `external_id`, and int4 IDs), so this model should follow that table, ideally using generated Supabase types. Should the app rename "sentence" to "prompt" to match?
+
+### `src/app/core/models/speaker.ts`
+
+- **TODO:** "replace with a real authenticated user once auth is built". This is now stale: auth is built and clips use the signed-in user's UUID. The comment and the `Speaker` type should be reconciled with `AuthSession.user`.
 
 ### `src/app/core/models/session.ts`
 
-- **QUESTION:** `DEFAULT_BATCH_SIZE` (the UI session-pacing number) is distinct from `community-config.yaml`'s `recording.targetClipsPerSentence` (how many total recordings a _sentence_ needs across all speakers). They share the value 5 in the ADR's example config, which may be coincidence — see implementation-plan open question 10. UPDATE: abandon targetClipsPerSentence
+- ~~**QUESTION:** `DEFAULT_BATCH_SIZE` vs. `targetClipsPerSentence`.~~ **Resolved:** `target_clips_per_sentence` was abandoned and removed from the codebase (commit `c70913f`).
 
-### `src/app/core/auth/authentication-state.service.ts`
+### `src/app/core/storage/provide-storage-adaptor.ts`
 
-- **TODO:** equivalent authorization must be enforced by future data APIs and Supabase
-  RLS; route guards only protect browser navigation.
-
-### `src/app/core/auth/route-permissions.ts`
-
-- **QUESTION:** the PRD defines broad user responsibilities but does not explicitly
-  define the route-to-role matrix. Confirm whether coordinators, reviewers, or
-  operators should also be allowed to record.
-
-### `src/app/layout/nav.html`
-
-- **TODO:** add profile self-management actions to the account menu once their
-  requirements and backing authorization flow are defined.
-
-### `src/app/features/login/login-page.ts`
-
-- **TODO:** add registration, password-reset, and OAuth choices only after their
-  Supabase configuration and expected user-provisioning flow are decided.
-
-### `StorageAdaptor/src/auth/types.ts`
-
-- **TODO:** browser clients must only use a Supabase anon or publishable key.
-- **TODO:** coordinator user administration needs a server-side or Supabase Edge Function
-  path using the service-role key.
+- **TODO:** `google_drive` backend falls back to the memory adaptor. Parked along with the Drive adaptor (§3).
 
 ### `src/app/core/services/clip.ts`
 
-- **TODO:** `ClipService` only stores data in memory (lost on page reload) and never talks to a real backend. A real implementation would call through to a `StorageAdaptor` instance (`saveRecording`/`batchSaveRecordings`) — this is where that would plug in. See implementation-plan open question 16 for why that dependency isn't wired up yet.
-- **QUESTION:** `seenSentenceIds()` only covers the current in-memory session, not a speaker's full history across visits — real dedupe needs persistence that doesn't exist yet. See implementation-plan open questions 1 and 8.
-
-### `src/app/core/services/config.ts`
-
-- **TODO:** `ConfigService`'s config is hardcoded (mirroring `StorageAdaptor/mock/community-config-memory.yaml`) rather than loaded from a real `community-config.yaml`. A real implementation would fetch the file at startup and parse it with the same schema as `StorageAdaptor/src/config.ts` — this is where that would plug in.
+- **TODO:** skipped sentences are stored in memory only. They need a persistent home, which for the MVP means a Supabase table.
+- **QUESTION:** `seenSentenceIds()` has no data source (the StorageAdaptor has no "recorded sentences" query), so dedupe is currently non-functional. Now answered by `next_prompts` in Supabase, which should replace both this method and the client-side filtering.
 
 ### `src/app/core/services/sentence.ts`
 
-- **TODO:** replace the 10 hardcoded mock sentences with a real data source. The ADR's own `listSentences` comment on the StorageAdaptor interface questions whether sentences even belong behind the storage adaptor — see implementation-plan open question 4.
+- **TODO:** replace the 10 hardcoded mock sentences with queries against the Supabase `prompt` table (open question 4 resolved).
 
 ### `src/app/features/admin/admin-page.ts`
 
@@ -194,11 +289,11 @@ home link routes through this same login redirect rather than always pointing at
 
 ### `src/app/features/export/export-page.ts`
 
-- **QUESTION:** whether export should happen inside the app at all is still unresolved — see implementation-plan open question 6.
+- **QUESTION:** whether export should happen inside the app at all is still unresolved — implementation-plan open question 6.
 
-### `src/app/features/record/record-page.ts`
+### `src/app/features/record/record-page/record-page.ts`
 
-- **TODO:** `loadBatch()` filters out already-seen sentences client-side, which only works because storage is in-memory for now. A real backend should accept an `excludeSentenceIds`-style filter instead. See implementation-plan open questions 1 and 8.
+- **TODO:** filtering already-seen sentences client-side only works with in-memory storage. A Supabase query should exclude them server-side instead.
 
 ### `src/app/features/review/review-page.ts`
 
@@ -208,17 +303,54 @@ home link routes through this same login redirect rather than always pointing at
 
 - **TODO:** CSV/text upload with language/dataset/domain metadata (PRD 5.2, 6.2).
 
+### `src/app/layout/nav.html`
+
+- **TODO:** add profile self-management actions to the account menu once their requirements are defined.
+
+### `StorageAdaptor/src/types.ts`
+
+- **TODO:** the `listSentences` comment questions whether sentences belong behind the storage adaptor. Now decided: they don't. Sentences live in Supabase, so `listSentences` can eventually be removed from the interface.
+
+### `StorageAdaptor/src/google-drive-storage-adaptor.ts`
+
+- **TODO:** save state before re-load. Parked with the Drive adaptor.
+
+### Previously listed, no longer tagged in code
+
+These items appeared in the previous version of this list, but their comments are no longer in the code. They're kept here so they aren't lost, since the work is still outstanding:
+
+- Data APIs and Supabase RLS must enforce the same authorization as the route guards (was `authentication-state.service.ts`).
+- Should coordinators, reviewers, or operators also be allowed to record? The PRD doesn't define a route-to-role matrix (was `route-permissions.ts`; the roles now live in `authorization-policy.ts`).
+- Password reset and OAuth on the login page (was `login-page.ts`). Registration was dropped from this item: coordinators create users.
+- Browser clients must only use a Supabase anon/publishable key, and coordinator user administration needs a server-side/Edge Function path with the service-role key (was `StorageAdaptor/src/auth/types.ts`).
+- `ConfigService` config was hardcoded (was `config.ts`). **Resolved:** config is now fetched at runtime.
+
+### `supabase/migrations/20261028120100_create_prompt_and_clip_tables.sql`
+
+- ~~**TODO:** add a `review_decision` table.~~ **Resolved:** added, one decision per clip.
+- **QUESTION:** is `prompt.external_id` unique within a dataset? Assumed yes.
+- ~~**QUESTION:** what was the hosted draft's `prompt.text_id` for?~~ **Resolved:** dropped. `external_id` covers linking prompts to other systems, and nothing else needed grouping.
+- **TODO:** index `clip_record (prompt_id)` once Review filters clips by prompt or Admin counts clips per prompt. The Supabase performance advisor lists it, along with other unindexed foreign keys, as INFO. Those others are on columns that are rarely deleted or joined on (prompts are retired, not deleted), so they're deliberately left unindexed.
+- ~~**QUESTION:** when are `speaker_prompt` rows written, and how does an invalid clip return its prompt to the pool?~~ **Resolved:** `speaker_prompt` was replaced by `prompt_skip_record`, and availability is derived in `next_prompts` (see §3). Its `previously_recorded` flag supports the "you've recorded this before, re-recording is fine" note.
+- **QUESTION:** should reviewers be prevented from reviewing their own clips? Currently allowed.
+- **TODO:** allowed skip reasons should come from the community configuration (the Record page collects one free-text reason today).
+- **TODO:** coordinator write access to reference data and prompts (uploading and retiring), once Sentence Management is built. Reviewer access to clips and decisions is done.
+
 ---
 
 ## 5. Top open questions needing a human decision
 
-Ranked by how much they block further work:
+Ranked by how much they block the Supabase + S3 MVP:
 
-1. **StorageAdaptor wiring (implementation-plan Q16).** The Angular app currently duplicates types and uses mock services instead of depending on the already-implemented `StorageAdaptor` package. Someone needs to decide how that dependency gets wired (npm workspace? `file:` dependency? published package?) before any service can talk to a real backend.
-2. **App DB / persistence strategy (Q1).** Still explicitly "decision to make" in the ADR itself. Blocks real per-speaker sentence dedupe, session durability across reloads, and where `ClipService`/`SentenceService` ultimately read/write.
-3. **Authentication administration and server-side authorization (Q3).** The
-   provider-neutral Supabase browser layer, `profiles` schema, and browser RBAC now
-   exist, and anonymous contributors remain disallowed. Next, provide a secure
-   coordinator provisioning path and enforce equivalent authorization in data APIs/RLS.
-4. **Where sentence data lives (Q4).** The StorageAdaptor interface's own author doubts sentences belong behind the storage adaptor at all. Needs a decision before `SentenceService` can move off mock data.
-5. **Export flow: in-app vs. external (Q6).** PRD offers two competing flows and the ADR author is explicitly unsure. Currently just a placeholder route either way, but the decision shapes whether `ExportPage` gets built at all.
+1. **S3 credentials are exposed to the browser.** The S3 adaptor runs client-side with
+   `access_key_id`/`secret_access_key` read from `community-config.yaml`, which the app
+   fetches publicly. Any visitor could read the bucket keys. Before the MVP ships, audio
+   uploads need per-user credentials. Options: Supabase Storage's S3-compatible endpoint
+   authenticated with the user's session (needs verifying against the current Supabase
+   docs), presigned upload URLs from an Edge Function, or short-lived scoped credentials.
+   This choice also determines how RLS ties clip objects to `auth.users.id`.
+2. **Coordinator provisioning path.** Decided that coordinators create users. Still to
+   design: the Edge Function (service-role) flow, what a coordinator enters, and how
+   initial passwords or invites reach the speaker.
+3. **Role matrix for recording.** Can non-speaker roles record?
+4. **Export flow: in-app vs. external (Q6).** Shapes whether `ExportPage` gets built at all.
