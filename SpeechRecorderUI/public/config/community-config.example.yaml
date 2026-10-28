@@ -70,10 +70,17 @@ backend:
 ## Authentication: Supabase configuration. Provides user authentication services.
 ##
 ## A future alternative might be Auth0, but only Supabase is currently supported.
-## The configuration below are for the group's shared Supabase organization.
+## Use your own Supabase project's URL and publishable key (Project Settings →
+## API Keys); see "Setting up Supabase" in the docs site (docs/). Never put
+## the secret (service-role) key here: this file is served publicly.
+##
+## For development, the team's shared scratch-pad project is:
+##   url: https://kvqkrcavtynofdfywbgw.supabase.co
+##   publishable_key: sb_publishable_VTBp4STICdbhKG5MmhjZJA_NtYvx1fW
+## It is wiped and rebuilt often, so don't rely on data there.
 authentication:
   type: supabase
-  url: https://kvqkrcavtynofdfywbgw.supabase.co
-  publishable_key: sb_publishable_VTBp4STICdbhKG5MmhjZJA_NtYvx1fW
+  url: https://<project-ref>.supabase.co
+  publishable_key: sb_publishable_<key>
 
 

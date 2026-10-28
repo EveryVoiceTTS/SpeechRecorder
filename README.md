@@ -2,11 +2,19 @@
 
 This is the location of the NRC/HeritageLab SpeechRecorder Web Application. For
 copies of our product requirements documentation and architecture decision
-record, please visit the [Docs folder](./Docs/).
+record, please visit the [internal_documentation folder](./internal_documentation/).
 
 For the SpeechRecorderUI front end code base, visit
 [SpeechRecorderUI](./SpeechRecorderUI/), and for code related to the
 StorageAdaptor, visit [StorageAdaptor](./StorageAdaptor/).
+
+Setup guides (such as creating a Supabase project for a deployment) live in the
+Docusaurus site in [docs](./docs/). To view it locally:
+
+```bash
+npm install --prefix docs/
+npm start --prefix docs
+```
 
 
 ## Development getting started

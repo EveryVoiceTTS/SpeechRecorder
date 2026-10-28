@@ -4,7 +4,7 @@
  * QUESTION: this mirrors the `Sentence` shape already defined in
  * `StorageAdaptor/src/types.ts`. It's duplicated here rather than imported
  * because the Angular app doesn't yet depend on the StorageAdaptor package
- * (see Docs/implementation-plan.md open question 16). Once that dependency
+ * (see internal_documentation/implementation-plan.md open question 16). Once that dependency
  * is wired in, consider importing the shared type instead.
  */
 export interface Sentence {

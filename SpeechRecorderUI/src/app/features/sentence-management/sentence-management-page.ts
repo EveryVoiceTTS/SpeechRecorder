@@ -3,7 +3,7 @@ import { MatCardModule } from '@angular/material/card';
 
 /**
  * Placeholder for coordinator sentence uploads (PRD 5.2, 6.2). Deferred for
- * this first pass -- see Docs/implementation-plan.md section 3.
+ * this first pass -- see internal_documentation/implementation-plan.md section 3.
  * TODO: CSV/text upload with language/dataset/domain metadata.
  */
 @Component({

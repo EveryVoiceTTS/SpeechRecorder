@@ -3,7 +3,7 @@
 ## What this repository is
 
 This repo will hold a web application built with Angular in SpeechRecorderUI. The authoritative
-specifications live in the `Docs/` folder:
+specifications live in the `internal_documentation/` folder:
 
 - **Product Requirements Document (PRD)** — what to build and why (features, user flows, scope).
 - **Architecture Decision Record (ADR)** — the technical decisions to honor (framework choices, routing, rendering, state, styling, data/persistence).
@@ -64,9 +64,9 @@ comment tags consistently so we can grep for them later:
 
 Don't block on ambiguity — make the most reasonable simple choice, mark it, and move on.
 
-## Keeping Docs/status.md current
+## Keeping internal_documentation/status.md current
 
-`Docs/status.md` is the team's triage log for this build. After implementing any
+`internal_documentation/status.md` is the team's triage log for this build. After implementing any
 feature or fixing any bug, update it in the same change:
 
 - Move the relevant item into "what's implemented" (or add it if new), and trim

@@ -169,7 +169,7 @@ export class RecordPage {
     // TODO: filtering out already-seen sentences client-side only works
     // because storage is in-memory for now. A real backend should accept an
     // excludeSentenceIds-style filter instead. See
-    // Docs/implementation-plan.md open questions 1 and 8.
+    // internal_documentation/implementation-plan.md open questions 1 and 8.
     const seen = this.clipService.seenSentenceIds(speakerId);
     const sentences = await this.sentenceService.listSentences({ randomized: true });
     const nextBatch = sentences

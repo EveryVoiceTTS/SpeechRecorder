@@ -6,7 +6,7 @@ import { ConfigService } from '../../core/services/config';
 /**
  * Placeholder for community configuration + usage dashboard (PRD 6.6).
  * Shows the active config as a starting point; deferred beyond that for
- * this first pass -- see Docs/implementation-plan.md section 3.
+ * this first pass -- see internal_documentation/implementation-plan.md section 3.
  * TODO: usage stats (clips recorded today, total clips, sentences complete).
  */
 @Component({

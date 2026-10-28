@@ -11,7 +11,7 @@ import { HealthStatus } from '@speech-recorder/storage-adaptor';
  * talks to a real backend. A real implementation would call through to a
  * StorageAdaptor instance `saveSkipped`/`loadSkipped`, or a separate database service
  * to track a speaker's recording progress.
- * See Docs/implementation-plan.md open questions 1 and 8.
+ * See internal_documentation/implementation-plan.md open questions 1 and 8.
  */
 @Service()
 export class ClipService {
@@ -41,7 +41,7 @@ export class ClipService {
    *
    * QUESTION: this only covers the current in-memory session, not a
    * speaker's full history across visits -- real dedupe needs persistence
-   * that doesn't exist yet. See Docs/implementation-plan.md open questions
+   * that doesn't exist yet. See internal_documentation/implementation-plan.md open questions
    * 1 and 8.
    */
   seenSentenceIds(speakerId: string): Set<string> {

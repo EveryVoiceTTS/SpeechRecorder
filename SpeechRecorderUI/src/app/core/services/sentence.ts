@@ -9,7 +9,7 @@ import { Sentence, SentenceFilter } from '../models/sentence';
  * TODO: replace with a real data source. Note the ADR's own `listSentences`
  * comment on the StorageAdaptor interface questions whether sentences even
  * belong behind the storage adaptor -- see
- * Docs/implementation-plan.md open question 4.
+ * internal_documentation/implementation-plan.md open question 4.
  */
 const MOCK_SENTENCES: Sentence[] = [
   {

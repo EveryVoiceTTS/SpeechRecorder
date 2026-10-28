@@ -1,0 +1,81 @@
+import {themes as prismThemes} from 'prism-react-renderer';
+import type {Config} from '@docusaurus/types';
+import type * as Preset from '@docusaurus/preset-classic';
+
+// This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
+
+const repoUrl = 'https://github.com/EveryVoiceTTS/SpeechRecorder';
+
+const config: Config = {
+  title: 'SpeechRecorder',
+  tagline: 'Documentation for running and developing SpeechRecorder',
+  favicon: 'img/favicon.ico',
+
+  // Future flags, see https://docusaurus.io/docs/api/docusaurus-config#future
+  future: {
+    v4: true, // Improve compatibility with the upcoming Docusaurus v4
+  },
+
+  // TODO: set the production URL once the docs are hosted somewhere.
+  url: 'https://example.com',
+  baseUrl: '/',
+
+  onBrokenLinks: 'throw',
+
+  i18n: {
+    defaultLocale: 'en',
+    locales: ['en'],
+  },
+
+  presets: [
+    [
+      'classic',
+      {
+        docs: {
+          // Serve the docs at the site root; there is no separate landing page.
+          routeBasePath: '/',
+          sidebarPath: './sidebars.ts',
+          editUrl: `${repoUrl}/tree/main/docs/`,
+        },
+        blog: false,
+        theme: {
+          customCss: './src/css/custom.css',
+        },
+      } satisfies Preset.Options,
+    ],
+  ],
+
+  themeConfig: {
+    colorMode: {
+      respectPrefersColorScheme: true,
+    },
+    navbar: {
+      title: 'SpeechRecorder',
+      items: [
+        {
+          type: 'docSidebar',
+          sidebarId: 'docsSidebar',
+          position: 'left',
+          label: 'Docs',
+        },
+        {
+          href: repoUrl,
+          label: 'GitHub',
+          position: 'right',
+        },
+      ],
+    },
+    footer: {
+      style: 'dark',
+      copyright: `Copyright © ${new Date().getFullYear()} National Research
+Council Canada. Built with Docusaurus.`,
+    },
+    prism: {
+      theme: prismThemes.github,
+      darkTheme: prismThemes.dracula,
+      additionalLanguages: ['bash', 'sql', 'yaml', 'toml'],
+    },
+  } satisfies Preset.ThemeConfig,
+};
+
+export default config;

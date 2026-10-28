@@ -3,9 +3,9 @@ import { MatCardModule } from '@angular/material/card';
 
 /**
  * Placeholder for dataset export (PRD 5.4, 6.5). Deferred for this first
- * pass -- see Docs/implementation-plan.md section 3.
+ * pass -- see internal_documentation/implementation-plan.md section 3.
  * QUESTION: whether export should happen inside the app at all is still
- * unresolved -- see Docs/implementation-plan.md open question 6.
+ * unresolved -- see internal_documentation/implementation-plan.md open question 6.
  */
 @Component({
   selector: 'app-export-page',
