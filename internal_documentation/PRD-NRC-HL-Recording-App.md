@@ -1,5 +1,4 @@
 # Product Requirements Document
-
 ## NRC/HL Recording App
 
 **Version:** 0.1 (Draft)
@@ -26,19 +25,15 @@ Creating high-quality TTS (text-to-speech) datasets for Indigenous languages is 
 ## 3. Users
 
 ### Speaker (Contributor)
-
 A community member who records prompts. May have limited technical capabilities. Needs a simple, low-friction interface that works on a standard laptop or desktop browser. May record in short sessions of 10–30 minutes, or longer sessions of multiple hours. Might record in settings with intermittent network issues.
 
 ### Reviewer (Contributor)
-
 A community member who reviews prompts and annotates recorded prompts. May have limited technical capabilities. Needs a simple, low-friction interface that works on a standard laptop or desktop browser. May review in short sessions of 10–30 minutes, or longer sessions of multiple hours. Might review in settings with intermittent network issues.
 
 ### Coordinator
-
 A community language coordinator or researcher who manages the recording project. Uploads prompt lists, monitors coverage, reviews and validates clips, and configures the instance. The coordinator should have the ability to add/remove users. Has moderate technical literacy.
 
 ### Instance Operator
-
 A technically capable person (often the same as the coordinator in smaller communities) who deploys and maintains the app. Configures the storage backend and community settings via `community-config.yaml`.
 
 ---
@@ -51,7 +46,7 @@ A technically capable person (often the same as the coordinator in smaller commu
 
 1. Contributor navigates to the community's instance URL
 2. Signs in and continues as a registered speaker
-3. Contributor can select which prompts to record (i.e. language, dataset or other filters, and whether the prompt prompt order should be randomized, default yes)
+3. Contributor can select which prompts to record (i.e. language, dataset or other filters, and whether the prompt order should be randomized, default yes)
 4. A prompt is displayed in large, readable text. A prompt can be skipped and a plain text reason (<150 char) can be provided
 5. Contributor clicks **Record**, reads the prompt aloud, clicks **Stop**
 6. Contributor listens back to their recording

@@ -14,14 +14,12 @@ local disk). The output is parallel text/audio data for training TTS models on
 Indigenous languages.
 
 **Roles:**
-
 - **Speaker/Contributor** — records prompts read aloud, low-friction, may work offline-ish.
 - **Reviewer** — listens to clips and marks them valid/invalid.
 - **Coordinator** — manages prompt lists, reviews coverage, exports datasets, manages users.
 - **Instance Operator** — deploys the app, configures `community-config.yaml` (storage backend, community settings).
 
 **Core flows:**
-
 1. **Recording** — speaker signs in, picks language/dataset filters, is shown one prompt
    at a time, records → plays back → submits or re-records → repeats in batches of 5,
    with a progress indicator and a congratulatory message after each batch.
@@ -38,17 +36,17 @@ Indigenous languages.
 
 ## 2. Technical decisions from the ADR (constraints on the build)
 
-| Area             | Decision                                                                           | Notes                                                                                                                                                                                                                                                                                                                                                                                |
-| ---------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Framework        | Angular                                                                            | Per `CLAUDE.md`, use current best practices: standalone components (no NgModules), signals for state, `inject()`, `input()`/`output()`, built-in control flow, `OnPush`, lazy-loaded routes.                                                                                                                                                                                         |
-| i18n             | Structural support expected, English-only content for now                          | PRD                                                                                                                                                                                                                                                                                                                                                                                  |
-| Rendering        | Static SPA, not SSR                                                                | ADR says the UI must be "serverless and easy to deploy." This is reinforced by the existing `Dockerfile`/`compose.yaml`, which build a static `dist/` and serve it via plain nginx — no Node server at runtime.                                                                                                                                                                      |
-| Routing          | Not specified explicitly                                                           | Implied by the PRD's distinct panels (Record, Prompt Management, Review, Export, Admin). We'll use lazy-loaded feature routes per `CLAUDE.md` conventions.                                                                                                                                                                                                                           |
-| State            | Signals, no state library                                                          | Per `CLAUDE.md`/Angular best practices — `signal`/`computed`, no NgRx or similar.                                                                                                                                                                                                                                                                                                    |
-| Styling          | **Angular Material**, SCSS                                                         | Resolved 2026-07-14 — see §4 open question 2. All styled components (buttons, nav/toolbars, cards, form fields, progress indicators) should use Angular Material; custom SCSS is limited to layout and content Material has no equivalent for.                                                                                                                                       |
+| Area | Decision | Notes |
+|---|---|---|
+| Framework | Angular | Per `CLAUDE.md`, use current best practices: standalone components (no NgModules), signals for state, `inject()`, `input()`/`output()`, built-in control flow, `OnPush`, lazy-loaded routes. |
+| i18n | Structural support expected, English-only content for now | PRD |
+| Rendering | Static SPA, not SSR | ADR says the UI must be "serverless and easy to deploy." This is reinforced by the existing `Dockerfile`/`compose.yaml`, which build a static `dist/` and serve it via plain nginx — no Node server at runtime. |
+| Routing | Not specified explicitly | Implied by the PRD's distinct panels (Record, Prompt Management, Review, Export, Admin). We'll use lazy-loaded feature routes per `CLAUDE.md` conventions. |
+| State | Signals, no state library | Per `CLAUDE.md`/Angular best practices — `signal`/`computed`, no NgRx or similar. |
+| Styling | **Angular Material**, SCSS | Resolved 2026-07-14 — see §4 open question 2. All styled components (buttons, nav/toolbars, cards, form fields, progress indicators) should use Angular Material; custom SCSS is limited to layout and content Material has no equivalent for. |
 | Data/persistence | `StorageAdaptor` interface, backend chosen at startup from `community-config.yaml` | Already implemented as a standalone package at `StorageAdaptor/` (not part of this Angular workspace) with `Memory`, `Local`, and `S3` adaptors, plus config parsing (`valibot` + `yaml`). Google Drive is designed for in the ADR but not yet implemented in code. The app DB question (SQLite vs. flat files, for prompts/sessions) is explicitly marked **undecided** in the ADR. |
 
-**Important:** the _actual_ `community-config.yaml` schema implemented in
+**Important:** the *actual* `community-config.yaml` schema implemented in
 `StorageAdaptor/src/config.ts` differs from the example shown in the ADR (see §4,
 open question 5). The implementation must follow the real schema, not the ADR's example.
 
@@ -57,7 +55,6 @@ open question 5). The implementation must follow the real schema, not the ADR's 
 ## 3. Minimal v1 scope
 
 **Build now:**
-
 - App shell with lazy-loaded routes for Record / Prompt Management / Review / Export / Admin
   (only Record fully implemented; the rest can be minimal placeholders so navigation is complete).
 - Startup config loading: parse `community-config.yaml` via the existing `StorageAdaptor` config parser.
@@ -76,7 +73,6 @@ open question 5). The implementation must follow the real schema, not the ADR's 
   since real authentication isn't ready yet (see open question 3).
 
 **Deferring:**
-
 - Real authentication (coordinator/contributor username+password accounts, sessions). The PRD calls
   this out as a v1 requirement, but a dedicated `AuthenticationService` exists in the repo and is
   currently just scaffolding with no defined API — building against it now would mean guessing its
@@ -97,7 +93,7 @@ open question 5). The implementation must follow the real schema, not the ADR's 
 
 ## 4. Open questions (ambiguities, gaps, and contradictions)
 
-1. **App DB is explicitly undecided.** The ADR says "_Decision to make_: do we want to use a
+1. **App DB is explicitly undecided.** The ADR says "*Decision to make*: do we want to use a
    cloud-storage based Sqlite db or just use flat file db of prompts and a user-based session
    json flat file." This blocks any real design for prompt-queue persistence, per-speaker
    dedupe, and session state. For v1 we'll keep this in-memory/mocked and mark it clearly.
@@ -116,8 +112,8 @@ open question 5). The implementation must follow the real schema, not the ADR's 
    as out of scope for this basic first pass?
 
 4. **Where do prompts actually live?** The `StorageAdaptor` interface's own author comment says:
-   _"Actually, this shouldn't be in the StorageAdaptor, since the prompts are stored elsewhere...
-   will leave as TODO."_ `listPrompts` is optional on the interface. There's no defined home for
+   *"Actually, this shouldn't be in the StorageAdaptor, since the prompts are stored elsewhere...
+   will leave as TODO."* `listPrompts` is optional on the interface. There's no defined home for
    prompt data independent of the clip-storage backend — ties directly into open question 1.
 
 5. **The ADR's example `community-config.yaml` doesn't match the schema actually implemented** in
@@ -129,8 +125,8 @@ open question 5). The implementation must follow the real schema, not the ADR's 
 
 6. **Export flow is genuinely undecided in two places.** PRD §5.4 offers two alternative flows
    (in-app export via web UI vs. an operator-driven export through third-party storage tooling)
-   without picking one. The ADR's own author adds: _"I'm not sure if we want to be able to export
-   the dataset from within the application... We might need to discuss this,"_ and makes
+   without picking one. The ADR's own author adds: *"I'm not sure if we want to be able to export
+   the dataset from within the application... We might need to discuss this,"* and makes
    `exportDataset` optional on the interface.
 
 7. **Export format list is inconsistent across three places.** PRD §6.5 mentions "EveryVoice,
@@ -150,10 +146,10 @@ open question 5). The implementation must follow the real schema, not the ADR's 
 
 10. **Two different "5"s that look related but probably aren't.** PRD §6.1 says contributors record
     5 prompts before progressing to the next batch (a UI/session pacing concept). Separately,
-    `community-config.yaml`'s `recording.target_clips_per_prompt: 5` sets how many total recordings
-    a _prompt_ needs across all speakers (a dataset-completeness concept). The ADR's own author
+    `community-config.yaml`'s `recording.target_clips_per_sentence: 5` sets how many total recordings
+    a *prompt* needs across all speakers (a dataset-completeness concept). The ADR's own author
     flags this exact ambiguity ("Not sure if we should limit \[batchSaveRecordings] to a batch of 5
-    like in CommonVoice?"). We're treating these as unrelated knobs unless told otherwise. UPDATE: ignore target_clips_per_prompt entirely. We will not use it for now.
+    like in CommonVoice?"). We're treating these as unrelated knobs unless told otherwise. UPDATE: ignore target_clips_per_sentence entirely. We will not use it for now.
 
 11. **Prompt metadata for coordinator uploads is explicitly tentative.** PRD §5.2 Option A says,
     in the author's own words: "I think we might need some dataset metadata as well, like language
@@ -175,7 +171,7 @@ open question 5). The implementation must follow the real schema, not the ADR's 
     anywhere. Deferred per §3; will need real numbers before implementing.
 
 15. **Waveform display scope is unclear.** PRD §6.1 asks for both a real-time sound-level meter
-    _and_ a waveform display of the recorded clip, without saying how much fidelity is expected.
+    *and* a waveform display of the recorded clip, without saying how much fidelity is expected.
     Proposing the level meter for v1 and deferring the waveform view as the more complex of the two.
 
 16. **How the Angular app is meant to consume `StorageAdaptor` is unstated.** It's a separate
@@ -214,4 +210,4 @@ open question 5). The implementation must follow the real schema, not the ADR's 
 
 ---
 
-_Waiting for review before any code is written._
+*Waiting for review before any code is written.*
