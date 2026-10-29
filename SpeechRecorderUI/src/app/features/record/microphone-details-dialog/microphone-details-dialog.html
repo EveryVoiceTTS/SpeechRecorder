@@ -1,0 +1,75 @@
+<h2 mat-dialog-title>Microphone details</h2>
+
+<mat-dialog-content>
+  @if (info(); as info) {
+    <dl class="microphone-details">
+      <dt>Microphone</dt>
+      <dd>{{ info.deviceLabel }}</dd>
+
+      <dt>Microphone's sample rate</dt>
+      <dd>{{ rate(info.inputSampleRate) }}</dd>
+
+      <dt>Captured at</dt>
+      <dd>{{ rate(info.captureSampleRate) }}</dd>
+
+      <dt>Saved as</dt>
+      <dd>
+        WAV, 16-bit, mono, {{ rate(info.savedSampleRate) }}
+        <span class="microphone-details__hint">
+          (this community asks for {{ rate(info.configuredSampleRate) }})
+        </span>
+      </dd>
+
+      <dt>Channels</dt>
+      <dd>{{ info.channelCount ?? 'Not reported by this browser' }}</dd>
+
+      <dt>Echo cancellation</dt>
+      <dd [class.microphone-details__warning]="info.echoCancellation === true">
+        {{ processing(info.echoCancellation) }}
+      </dd>
+
+      <dt>Noise suppression</dt>
+      <dd [class.microphone-details__warning]="info.noiseSuppression === true">
+        {{ processing(info.noiseSuppression) }}
+      </dd>
+
+      <dt>Automatic gain</dt>
+      <dd [class.microphone-details__warning]="info.autoGainControl === true">
+        {{ processing(info.autoGainControl) }}
+      </dd>
+    </dl>
+
+    @if (belowConfigured()) {
+      <p class="microphone-details__warning" role="status">
+        <mat-icon aria-hidden="true">warning</mat-icon>
+        This microphone records at {{ rate(info.captureSampleRate) }}, below the
+        {{ rate(info.configuredSampleRate) }} this community asks for. Recordings are saved at
+        {{ rate(info.savedSampleRate) }} rather than upsampled. To match, use a microphone or audio
+        interface set to {{ rate(info.configuredSampleRate) }} or higher.
+      </p>
+    }
+  } @else {
+    <p>Check your microphone to see what this browser is recording with.</p>
+  }
+
+  @if (checkError(); as error) {
+    <p class="microphone-details__warning" role="alert">{{ error }}</p>
+  }
+
+  <p class="microphone-details__hint">
+    These details are read fresh for every recording. If you plug in an audio interface or change
+    your computer's sound settings, check again.
+  </p>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button
+    type="button"
+    matButton="outlined"
+    [disabled]="checking() || recording()"
+    (click)="check()"
+  >
+    {{ checking() ? 'Checking…' : 'Check microphone' }}
+  </button>
+  <button type="button" matButton="filled" mat-dialog-close>Close</button>
+</mat-dialog-actions>

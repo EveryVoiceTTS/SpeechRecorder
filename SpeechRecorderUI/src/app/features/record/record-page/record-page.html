@@ -76,6 +76,10 @@
         <kbd>Space</kbd> record / stop &middot; <kbd>Enter</kbd> accept, then submit &middot;
         <kbd>S</kbd> skip &middot; <kbd>1</kbd>&ndash;<kbd>{{ slots().length }}</kbd> go to a prompt
       </p>
+      <button type="button" matButton (click)="showMicrophoneDetails()">
+        <mat-icon>settings_voice</mat-icon>
+        Microphone details
+      </button>
     } @else {
       <p class="record-page__status">
         You've recorded every prompt available for these filters. Thank you! Try different filters,

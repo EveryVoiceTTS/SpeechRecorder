@@ -10,6 +10,14 @@ community:
   language_code: test
   contact_email: dev@example.com
 
+## Recording: clips are saved as lossless 16-bit mono WAV files.
+##
+## min_clip_duration_ms: shorter recordings are rejected ("too short").
+## max_clip_duration_ms: a recording stops automatically at this length.
+## sampling_rate: the sample rate (Hz) of the saved WAV files: 16000, 22050,
+##   24000, 44100, 48000, or 96000. The microphone is recorded at its own rate
+##   and converted down to this one. Audio is never upsampled: if a speaker's
+##   microphone runs at a lower rate, their files are saved at that rate.
 recording:
   min_clip_duration_ms: 1000
   max_clip_duration_ms: 15000
@@ -35,7 +43,6 @@ backend:
 ##
 # backend:
 #   type: local
-
 
 ## Backend: S3 configuration. Persists recordings in S3 API-compatible storage.
 ## Confirmed to work with the following providers:
@@ -77,5 +84,3 @@ authentication:
   type: supabase
   url: https://<project-ref>.supabase.co
   publishable_key: sb_publishable_<key>
-
-

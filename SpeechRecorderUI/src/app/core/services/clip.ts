@@ -1,58 +1,92 @@
 import { inject, Service } from '@angular/core';
-
-import { ClipRecord, SkippedPrompt } from '../models/clip';
-import { STORAGE_ADAPTOR } from '../storage/storage-adaptor.token';
 import { HealthStatus } from '@speech-recorder/storage-adaptor';
 
+import { ClipRecord, MAX_SKIP_REASON_LENGTH, RecordedTake } from '../models/clip';
+import { STORAGE_ADAPTOR } from '../storage/storage-adaptor.token';
+import { injectSupabaseClientIfConfigured } from '../supabase/inject-supabase-client';
+
 /**
- * Records what a speaker has submitted or skipped.
- *
- * TODO: this stores skipped prompts in memory (lost on page reload) and never
- * talks to a real backend. A real implementation would call through to a
- * StorageAdaptor instance `saveSkipped`/`loadSkipped`, or a separate database service
- * to track a speaker's recording progress.
- * See internal_documentation/implementation-plan.md open questions 1 and 8.
+ * Saves what a speaker records or skips: audio goes to the configured
+ * StorageAdaptor, and clip and skip records go to Supabase.
  */
 @Service()
 export class ClipService {
   private readonly storage = inject(STORAGE_ADAPTOR);
-  private readonly skips: SkippedPrompt[] = [];
+  private readonly supabase = injectSupabaseClientIfConfigured();
 
-  async saveRecording(clip: ClipRecord): Promise<void> {
-    return this.storage.saveRecording(clip);
+  /**
+   * Saves a finished batch (PRD 5.1 step 9): the audio first, then one
+   * `clip_record` row per take, so a row never points at audio that wasn't
+   * written.
+   */
+  async submitRecordings(speakerId: string, takes: RecordedTake[]): Promise<void> {
+    const clips = takes.map((take) => toClipRecord(speakerId, take));
+    await this.storage.batchSaveRecordings(clips);
+
+    if (!this.supabase) {
+      return;
+    }
+    const { error } = await this.supabase.from('clip_record').insert(
+      clips.map((clip, i) => ({
+        id: clip.clipId,
+        prompt_id: takes[i].prompt.id,
+        text_recorded: takes[i].prompt.text,
+        storage_path: storagePath(clip),
+        duration_ms: clip.durationMs,
+        sample_rate: clip.sampleRate,
+        recorded_at: clip.recordedAt.toISOString(),
+      })),
+    );
+    if (error) {
+      throw new Error(`Couldn't save clip records: ${error.message}`);
+    }
   }
 
-  async batchSaveRecordings(clips: ClipRecord[]): Promise<void> {
-    return this.storage.batchSaveRecordings(clips);
-  }
-
-  async skipPrompt(skip: SkippedPrompt): Promise<void> {
-    console.warn('skipPrompt is not implemented in StorageAdaptor');
-    this.skips.push(skip);
+  /**
+   * Records that the signed-in speaker skipped a prompt (PRD 5.1 step 4), so
+   * it isn't offered to them again. The reason is optional.
+   *
+   * TODO: without Supabase, skips aren't saved anywhere.
+   */
+  async skipPrompt(promptId: number, reason: string): Promise<void> {
+    const trimmedReason = reason.trim().slice(0, MAX_SKIP_REASON_LENGTH);
+    if (!this.supabase) {
+      return;
+    }
+    const { error } = await this.supabase.from('prompt_skip_record').insert({
+      prompt_id: promptId,
+      skip_reason: trimmedReason ? [trimmedReason] : null,
+    });
+    if (error) {
+      throw new Error(`Couldn't save the skip: ${error.message}`);
+    }
   }
 
   async healthCheck(): Promise<HealthStatus> {
     return this.storage.healthCheck();
   }
+}
 
-  /**
-   * Prompt IDs this speaker has already recorded or skipped in this
-   * browser session, so they aren't served again (PRD 6.2).
-   *
-   * QUESTION: this only covers the current in-memory session, not a
-   * speaker's full history across visits -- real dedupe needs persistence
-   * that doesn't exist yet. See internal_documentation/implementation-plan.md open questions
-   * 1 and 8.
-   */
-  seenPromptIds(speakerId: string): Set<string> {
-    console.warn('StorageAdaptor does not have a getRecordedPrompts() or equivalent');
+function toClipRecord(speakerId: string, take: RecordedTake): ClipRecord {
+  return {
+    clipId: take.clipId,
+    promptId: String(take.prompt.id),
+    speakerId,
+    audioData: take.audio,
+    durationMs: Math.round(take.durationMs),
+    sampleRate: take.sampleRate,
+    recordedAt: take.recordedAt,
+  };
+}
 
-    // const recorded = this.clips
-    //   .filter((clip) => clip.speakerId === speakerId)
-    //   .map((clip) => clip.promptId);
-    const skipped = this.skips
-      .filter((skip) => skip.speakerId === speakerId)
-      .map((skip) => skip.promptId);
-    return new Set([...skipped]);
-  }
+/**
+ * Where the storage adaptor writes a clip, relative to the community's storage
+ * root.
+ *
+ * QUESTION: this duplicates the path layout inside the S3 and local adaptors
+ * (`recordings/{promptId}/{clipId}.wav`). Should `saveRecording` return the
+ * path it wrote instead, so the two can't drift apart?
+ */
+function storagePath(clip: ClipRecord): string {
+  return `recordings/${clip.promptId}/${clip.clipId}.wav`;
 }

@@ -1,3 +1,4 @@
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MemoryStorageAdaptor } from '@speech-recorder/storage-adaptor';
 import type { AuthenticationProvider, UserRole } from '@speech-recorder/storage-adaptor/auth';
@@ -6,6 +7,7 @@ import { vi } from 'vitest';
 import { provideTestConfigService } from '../../../../testing/config-service.testing';
 import { AuthenticationStateService } from '../../../core/auth/authentication-state.service';
 import { AUTHENTICATION_PROVIDER } from '../../../core/auth/authentication-provider.token';
+import { AudioRecorderService } from '../../../core/services/audio-recorder';
 import { STORAGE_ADAPTOR } from '../../../core/storage/storage-adaptor.token';
 import { RecordPage } from './record-page';
 
@@ -21,16 +23,37 @@ describe('RecordPage', () => {
   let component: RecordPage;
   let fixture: ComponentFixture<RecordPage>;
   let storage: MemoryStorageAdaptor;
+  /** Stands in for the microphone, which tests can't use. */
+  let recorder: {
+    state: ReturnType<typeof signal<'idle' | 'recording' | 'stopped'>>;
+    level: ReturnType<typeof signal<number>>;
+    start: ReturnType<typeof vi.fn>;
+    stop: ReturnType<typeof vi.fn>;
+    reset: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(async () => {
     // jsdom doesn't implement object URLs.
     URL.revokeObjectURL = vi.fn();
+    URL.createObjectURL = vi.fn(() => 'blob:take');
     storage = new MemoryStorageAdaptor();
+    const state = signal<'idle' | 'recording' | 'stopped'>('idle');
+    recorder = {
+      state,
+      level: signal(0),
+      start: vi.fn(async () => state.set('recording')),
+      stop: vi.fn(async () => {
+        state.set('stopped');
+        return { blob: new Blob(), durationMs: 10000, sampleRate: 48000 };
+      }),
+      reset: vi.fn(() => state.set('idle')),
+    };
 
     await TestBed.configureTestingModule({
       imports: [RecordPage],
       providers: [
         provideTestConfigService(),
+        { provide: AudioRecorderService, useValue: recorder },
         { provide: STORAGE_ADAPTOR, useValue: storage },
         {
           provide: AUTHENTICATION_PROVIDER,
@@ -124,5 +147,21 @@ describe('RecordPage', () => {
     await component['submitBatch']();
 
     expect(storage.recordings.size).toBe(0);
+  });
+
+  it('records at the configured sampling rate and stops at the maximum length', async () => {
+    vi.useFakeTimers();
+    try {
+      await component['toggleRecording']();
+      // The test config has sampling_rate 48000 and max_clip_duration_ms 10000.
+      expect(recorder.start).toHaveBeenCalledWith(48000);
+
+      vi.advanceTimersByTime(9999);
+      expect(recorder.stop).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      await vi.waitFor(() => expect(recorder.stop).toHaveBeenCalledOnce());
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

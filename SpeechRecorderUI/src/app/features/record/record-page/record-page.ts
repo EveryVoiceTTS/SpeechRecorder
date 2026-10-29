@@ -1,5 +1,7 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
 import { AuthenticationStateService } from '../../../core/auth/authentication-state.service';
@@ -14,6 +16,10 @@ import { PromptService } from '../../../core/services/prompt';
 import { BatchProgress, SlotStatus } from '../batch-progress/batch-progress';
 import { PromptDisplay } from '../prompt-display/prompt-display';
 import { PromptFilters } from '../prompt-filters/prompt-filters';
+import {
+  MicrophoneDetailsDialog,
+  MicrophoneDetailsDialogData,
+} from '../microphone-details-dialog/microphone-details-dialog';
 import { RecordingControls } from '../recording-controls/recording-controls';
 
 /** A recording of one prompt, kept in the browser until the batch is submitted. */
@@ -50,7 +56,14 @@ type PageStatus = 'loading' | 'active' | 'submitting' | 'complete' | 'ended' | '
  */
 @Component({
   selector: 'app-record-page',
-  imports: [BatchProgress, PromptDisplay, PromptFilters, RecordingControls, MatButtonModule],
+  imports: [
+    BatchProgress,
+    PromptDisplay,
+    PromptFilters,
+    RecordingControls,
+    MatButtonModule,
+    MatIconModule,
+  ],
   templateUrl: './record-page.html',
   styleUrl: './record-page.scss',
   host: {
@@ -63,6 +76,7 @@ export class RecordPage {
   private readonly configService = inject(ConfigService);
   private readonly authentication = inject(AuthenticationStateService);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
   protected readonly recorder = inject(AudioRecorderService);
 
   protected readonly status = signal<PageStatus>('loading');
@@ -79,6 +93,8 @@ export class RecordPage {
   protected readonly tooShort = signal(false);
   protected readonly submittedCount = signal(0);
   private skipInProgress = false;
+  /** Stops a recording automatically at `max_clip_duration_ms`. */
+  private maxLengthTimer: ReturnType<typeof setTimeout> | undefined;
 
   protected readonly currentSlot = computed(() => this.slots()[this.currentIndex()] ?? null);
   protected readonly isRecording = computed(() => this.recorder.state() === 'recording');
@@ -107,6 +123,14 @@ export class RecordPage {
 
   protected stopForNow(): void {
     this.status.set('ended');
+  }
+
+  /** Shows which microphone and sample rates the browser is recording with. */
+  protected showMicrophoneDetails(): void {
+    this.dialog.open<MicrophoneDetailsDialog, MicrophoneDetailsDialogData>(
+      MicrophoneDetailsDialog,
+      { data: { configuredSampleRate: this.configService.getConfig().recording.samplingRate } },
+    );
   }
 
   protected retry(): void {
@@ -149,6 +173,7 @@ export class RecordPage {
     if (this.isRecording() || index < 0 || index >= this.slots().length) {
       return;
     }
+    this.clearMaxLengthTimer();
     this.recorder.reset();
     this.tooShort.set(false);
     this.currentIndex.set(index);
@@ -295,8 +320,19 @@ export class RecordPage {
 
   private async startRecording(): Promise<void> {
     this.tooShort.set(false);
+    const { samplingRate, maxClipDurationMs } = this.configService.getConfig().recording;
     try {
-      await this.recorder.start();
+      await this.recorder.start(samplingRate);
+      this.maxLengthTimer = setTimeout(() => {
+        if (this.isRecording()) {
+          void this.stopRecording();
+          this.snackBar.open(
+            `Recording stopped at the maximum length (${maxClipDurationMs / 1000} seconds).`,
+            undefined,
+            { duration: 4000 },
+          );
+        }
+      }, maxClipDurationMs);
     } catch {
       this.snackBar.open(
         "Couldn't use your microphone. Check that this site is allowed to use it.",
@@ -306,6 +342,7 @@ export class RecordPage {
   }
 
   private async stopRecording(): Promise<void> {
+    this.clearMaxLengthTimer();
     const result = await this.recorder.stop();
     if (result.durationMs < this.configService.getConfig().recording.minClipDurationMs) {
       this.tooShort.set(true);
@@ -338,8 +375,14 @@ export class RecordPage {
       }
     }
     this.slots.set([]);
+    this.clearMaxLengthTimer();
     this.recorder.reset();
     this.tooShort.set(false);
+  }
+
+  private clearMaxLengthTimer(): void {
+    clearTimeout(this.maxLengthTimer);
+    this.maxLengthTimer = undefined;
   }
 
   private showError(error: unknown): void {

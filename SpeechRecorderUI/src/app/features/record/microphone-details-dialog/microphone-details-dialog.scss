@@ -1,0 +1,26 @@
+.microphone-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.5rem 1.5rem;
+  margin: 0 0 1rem;
+}
+
+dt {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+dd {
+  margin: 0;
+}
+
+.microphone-details__hint {
+  font-size: 0.875rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.microphone-details__warning {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  color: var(--mat-sys-error);
+}

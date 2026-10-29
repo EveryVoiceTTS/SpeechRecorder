@@ -1,48 +1,56 @@
 import { TestBed } from '@angular/core/testing';
 import { MemoryStorageAdaptor } from '@speech-recorder/storage-adaptor';
 
+import { provideTestConfigService } from '../../../testing/config-service.testing';
+import { RecordedTake } from '../models/clip';
 import { STORAGE_ADAPTOR } from '../storage/storage-adaptor.token';
 import { ClipService } from './clip';
 
-function makeClip(overrides: Partial<Parameters<ClipService['saveRecording']>[0]> = {}) {
+function makeTake(clipId: string, promptId: number): RecordedTake {
   return {
-    clipId: 'clip-1',
-    promptId: 'prompt-001',
-    speakerId: 'speaker-1',
-    audioData: new Blob(),
-    durationMs: 2000,
+    prompt: {
+      id: promptId,
+      text: 'The sun rises over the mountains.',
+      secondaryText: null,
+      languageId: 'xyz',
+      datasetId: 'dataset-alpha',
+      categoryId: null,
+      externalId: null,
+      previouslyRecorded: false,
+    },
+    clipId,
+    audio: new Blob(),
+    durationMs: 2000.4,
     sampleRate: 48000,
     recordedAt: new Date(),
-    ...overrides,
   };
 }
 
+// Without Supabase configured, ClipService only writes to the storage adaptor.
+// TODO: expand tests to cover the Supabase inserts with a mocked client.
 describe('ClipService', () => {
   let service: ClipService;
+  let storage: MemoryStorageAdaptor;
 
   beforeEach(() => {
+    storage = new MemoryStorageAdaptor();
     TestBed.configureTestingModule({
-      providers: [{ provide: STORAGE_ADAPTOR, useValue: new MemoryStorageAdaptor() }],
+      providers: [provideTestConfigService(), { provide: STORAGE_ADAPTOR, useValue: storage }],
     });
     service = TestBed.inject(ClipService);
   });
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
+  it('saves every take in a batch to storage', async () => {
+    await service.submitRecordings('speaker-1', [makeTake('clip-1', 1), makeTake('clip-2', 2)]);
+
+    expect(storage.recordings.size).toBe(2);
+    const saved = storage.recordings.get('clip-1');
+    expect(saved?.promptId).toBe('1');
+    expect(saved?.speakerId).toBe('speaker-1');
+    expect(saved?.durationMs).toBe(2000);
   });
 
-  it.skip('tracks prompts a speaker has recorded', async () => {
-    await service.saveRecording(makeClip());
-    expect(service.seenPromptIds('speaker-1').has('prompt-001')).toBe(true);
-  });
-
-  it.skip('tracks prompts a speaker has skipped', async () => {
-    await service.skipPrompt({
-      promptId: 'prompt-002',
-      speakerId: 'speaker-1',
-      reason: 'too fast',
-      skippedAt: new Date(),
-    });
-    expect(service.seenPromptIds('speaker-1').has('prompt-002')).toBe(true);
+  it('accepts a skip without Supabase', async () => {
+    await expect(service.skipPrompt(1, 'typo')).resolves.toBeUndefined();
   });
 });

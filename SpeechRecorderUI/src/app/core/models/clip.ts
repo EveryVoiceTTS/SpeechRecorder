@@ -1,4 +1,9 @@
-/** A recorded clip, submitted or awaiting submission to storage. */
+import { Prompt } from './prompt';
+
+/**
+ * A recorded clip in the shape the StorageAdaptor saves. `promptId` is a
+ * string because storage paths and the adaptor's types use string keys.
+ */
 export interface ClipRecord {
   clipId: string;
   promptId: string;
@@ -10,15 +15,19 @@ export interface ClipRecord {
   notes?: string;
 }
 
-/**
- * A prompt a speaker chose not to record.
- *
- * PRD 5.1 step 4: a skip may include a plain-text reason under 150 chars.
- * TODO: enforce the 150-char limit once the skip UI is built.
- */
-export interface SkippedPrompt {
-  promptId: string;
-  speakerId: string;
-  reason: string;
-  skippedAt: Date;
+/** One accepted recording of a prompt, ready to submit with its batch. */
+export interface RecordedTake {
+  prompt: Prompt;
+  /**
+   * Chosen when the take is recorded, so retrying a failed submission
+   * overwrites the same audio files instead of leaving copies behind.
+   */
+  clipId: string;
+  audio: Blob;
+  durationMs: number;
+  sampleRate: number;
+  recordedAt: Date;
 }
+
+/** The longest skip reason a speaker can give (PRD 5.1 step 4). */
+export const MAX_SKIP_REASON_LENGTH = 150;
