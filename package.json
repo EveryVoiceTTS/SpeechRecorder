@@ -1,0 +1,20 @@
+{
+  "name": "speech-recorder-repo",
+  "private": true,
+  "description": "Repository-wide developer tooling: git hooks that format staged files with Prettier and check commit messages with commitlint. Each app keeps its own package.json.",
+  "scripts": {
+    "prepare": "husky",
+    "format": "prettier --write --ignore-unknown",
+    "format:check": "prettier --check --ignore-unknown"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.2.3",
+    "@commitlint/config-conventional": "21.2.3",
+    "husky": "9.1.7",
+    "lint-staged": "17.6.0",
+    "prettier": "3.9.5"
+  },
+  "lint-staged": {
+    "*.{ts,tsx,js,mjs,cjs,json,html,scss,css,md,yml,yaml}": "prettier --write --ignore-unknown"
+  }
+}
