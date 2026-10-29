@@ -1,0 +1,184 @@
+<mat-card appearance="outlined">
+  <mat-card-header>
+    <mat-card-title>Review</mat-card-title>
+    <mat-card-subtitle
+      >Mark recorded clips valid or invalid, or correct their text.</mat-card-subtitle
+    >
+  </mat-card-header>
+
+  <mat-card-content>
+    @if (!available) {
+      <p>Reviewing clips needs a Supabase project, and this community isn't set up with one.</p>
+    } @else {
+      <p class="review-page__notice" role="note">
+        <mat-icon aria-hidden="true">info</mat-icon>
+        Audio playback isn't available yet, so review from the text for now.
+      </p>
+
+      <div class="review-page__filters">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Status</mat-label>
+          <mat-select [value]="status()" (selectionChange)="setStatus($event.value)">
+            <mat-option value="unreviewed">Not reviewed yet</mat-option>
+            <mat-option value="valid">Valid</mat-option>
+            <mat-option value="invalid">Invalid</mat-option>
+            <mat-option value="all">All</mat-option>
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Language</mat-label>
+          <mat-select [value]="languageId()" (selectionChange)="setLanguage($event.value)">
+            <mat-option [value]="null">Any language</mat-option>
+            @for (language of languages.value(); track language.id) {
+              <mat-option [value]="language.id">{{ language.displayName }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Speaker</mat-label>
+          <mat-select [value]="speakerId()" (selectionChange)="setSpeaker($event.value)">
+            <mat-option [value]="null">Any speaker</mat-option>
+            @for (speaker of speakers.value(); track speaker.id) {
+              <mat-option [value]="speaker.id">{{ speaker.displayName }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="review-page__search">
+          <mat-label>Search text</mat-label>
+          <input
+            matInput
+            #searchBox
+            type="search"
+            [value]="searchText()"
+            (input)="onSearchInput(searchBox.value)"
+          />
+          <mat-icon matSuffix aria-hidden="true">search</mat-icon>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Recorded between</mat-label>
+          <mat-date-range-input [rangePicker]="picker">
+            <input
+              matStartDate
+              placeholder="Start date"
+              [value]="from()"
+              (dateChange)="setFrom($event.value)"
+            />
+            <input
+              matEndDate
+              placeholder="End date"
+              [value]="to()"
+              (dateChange)="setTo($event.value)"
+            />
+          </mat-date-range-input>
+          <mat-datepicker-toggle matIconSuffix [for]="picker" />
+          <mat-date-range-picker #picker />
+        </mat-form-field>
+      </div>
+
+      @if (page.isLoading()) {
+        <mat-progress-bar mode="indeterminate" aria-label="Loading clips" />
+      }
+      @if (page.error()) {
+        <p class="review-page__error" role="alert">{{ errorMessage() }}</p>
+      }
+
+      <div class="review-page__scroll">
+        <table mat-table [dataSource]="page.value().clips">
+          <ng-container matColumnDef="prompt">
+            <th mat-header-cell *matHeaderCellDef>Prompt</th>
+            <td mat-cell *matCellDef="let clip">
+              <div class="review-page__hint">#{{ clip.promptId }}</div>
+              <div>{{ clip.textRecorded }}</div>
+              @if (clip.promptText !== clip.textRecorded) {
+                <div class="review-page__hint">The prompt now reads: "{{ clip.promptText }}"</div>
+              }
+              @if (clip.correctedText) {
+                <div class="review-page__correction">Said: "{{ clip.correctedText }}"</div>
+              }
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="speaker">
+            <th mat-header-cell *matHeaderCellDef>Speaker</th>
+            <td mat-cell *matCellDef="let clip">{{ clip.speakerName ?? '—' }}</td>
+          </ng-container>
+
+          <ng-container matColumnDef="details">
+            <th mat-header-cell *matHeaderCellDef>Recording</th>
+            <td mat-cell *matCellDef="let clip">
+              <div>{{ clip.recordedAt | date: 'medium' }}</div>
+              <div class="review-page__hint">
+                {{ clip.durationMs / 1000 | number: '1.1-1' }} s &middot;
+                {{ languageName(clip.languageId) }} &middot; {{ clip.datasetId }}
+              </div>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef>Status</th>
+            <td mat-cell *matCellDef="let clip">
+              @switch (clip.status) {
+                @case ('valid') {
+                  <span class="review-page__status review-page__status--valid">Valid</span>
+                }
+                @case ('invalid') {
+                  <span class="review-page__status review-page__status--invalid">Invalid</span>
+                }
+                @default {
+                  <span class="review-page__status">Not reviewed</span>
+                }
+              }
+              @if (clip.reason) {
+                <div class="review-page__hint">{{ clip.reason }}</div>
+              }
+              @if (clip.reviewedAt) {
+                <div class="review-page__hint">
+                  by {{ clip.reviewerName ?? 'unknown' }},
+                  {{ clip.reviewedAt | date: 'mediumDate' }}
+                </div>
+              }
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="actions">
+            <th mat-header-cell *matHeaderCellDef>
+              <span class="cdk-visually-hidden">Actions</span>
+            </th>
+            <td mat-cell *matCellDef="let clip">
+              <div class="review-page__actions">
+                <button type="button" matButton="tonal" (click)="markValid(clip)">Valid</button>
+                <button type="button" matButton="outlined" (click)="markInvalid(clip)">
+                  Invalid
+                </button>
+                <button type="button" matButton (click)="correctText(clip)">Correct text</button>
+              </div>
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="columns"></tr>
+          <tr mat-row *matRowDef="let row; columns: columns"></tr>
+          <tr class="mat-mdc-row" *matNoDataRow>
+            <td class="mat-mdc-cell review-page__empty" [attr.colspan]="columns.length">
+              @if (!page.isLoading()) {
+                No clips match these filters.
+              }
+            </td>
+          </tr>
+        </table>
+      </div>
+
+      <mat-paginator
+        [length]="page.value().total"
+        [pageIndex]="pageIndex()"
+        [pageSize]="pageSize()"
+        [pageSizeOptions]="[10, 25, 50, 100]"
+        (page)="onPage($event)"
+        aria-label="Choose a page of clips"
+      />
+    }
+  </mat-card-content>
+</mat-card>
