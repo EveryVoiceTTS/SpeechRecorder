@@ -1,0 +1,88 @@
+<h2 mat-dialog-title>Edit prompt #{{ prompt.id }}</h2>
+
+<mat-dialog-content>
+  <form id="edit-prompt-form" [formRoot]="editForm" class="dialog__form">
+    <mat-form-field appearance="outline">
+      <mat-label>Text</mat-label>
+      <textarea matInput rows="3" [formField]="editForm.text"></textarea>
+      @for (error of editForm.text().errors(); track error.kind) {
+        <mat-error>{{ error.message }}</mat-error>
+      }
+    </mat-form-field>
+
+    @if (createsNewVersion()) {
+      <p class="dialog__warning" role="status">
+        This prompt has been {{ usage }}, so saving the new text will retire it and create a new
+        version. Existing recordings stay with the old version.
+      </p>
+    }
+
+    <mat-form-field appearance="outline">
+      <mat-label>Secondary text (optional)</mat-label>
+      <input matInput [formField]="editForm.secondaryText" />
+    </mat-form-field>
+
+    <div class="dialog__row">
+      <mat-form-field appearance="outline">
+        <mat-label>Language</mat-label>
+        <mat-select [formField]="editForm.languageId">
+          @for (language of options.languages; track language.id) {
+            <mat-option [value]="language.id">{{ language.displayName }}</mat-option>
+          }
+        </mat-select>
+        @for (error of editForm.languageId().errors(); track error.kind) {
+          <mat-error>{{ error.message }}</mat-error>
+        }
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>Dataset</mat-label>
+        <mat-select [formField]="editForm.datasetId">
+          @for (dataset of options.datasets; track dataset.id) {
+            <mat-option [value]="dataset.id">{{ dataset.displayName }}</mat-option>
+          }
+        </mat-select>
+        @for (error of editForm.datasetId().errors(); track error.kind) {
+          <mat-error>{{ error.message }}</mat-error>
+        }
+      </mat-form-field>
+    </div>
+
+    <div class="dialog__row">
+      <mat-form-field appearance="outline">
+        <mat-label>Category</mat-label>
+        <mat-select [formField]="editForm.categoryId">
+          <mat-option value="">No category</mat-option>
+          @for (category of options.categories; track category.id) {
+            <mat-option [value]="category.id">{{ category.displayName }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+
+      <mat-form-field appearance="outline">
+        <mat-label>External id (optional)</mat-label>
+        <input matInput [formField]="editForm.externalId" />
+      </mat-form-field>
+    </div>
+
+    @for (error of editForm().errors(); track error.kind) {
+      <p class="dialog__error" role="alert">{{ error.message }}</p>
+    }
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button type="button" matButton mat-dialog-close>Cancel</button>
+  <button
+    type="submit"
+    form="edit-prompt-form"
+    matButton="filled"
+    [disabled]="editForm().submitting()"
+  >
+    @if (createsNewVersion()) {
+      Save as new version
+    } @else {
+      Save
+    }
+  </button>
+</mat-dialog-actions>

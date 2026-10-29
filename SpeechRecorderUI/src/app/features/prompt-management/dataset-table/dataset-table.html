@@ -1,0 +1,115 @@
+@if (selectedIds().size > 0) {
+  <div class="dataset-table__bulk" role="region" aria-label="Selected datasets">
+    <span>{{ selectedIds().size }} selected</span>
+    <button type="button" matButton="tonal" (click)="retireSelected()">Retire</button>
+    <button type="button" matButton="tonal" (click)="reactivateSelected()">Make active</button>
+    <button type="button" matButton (click)="clearSelection()">Clear selection</button>
+  </div>
+}
+
+@if (datasets.isLoading()) {
+  <mat-progress-bar mode="indeterminate" aria-label="Loading datasets" />
+}
+@if (datasets.error()) {
+  <p class="dataset-table__error" role="alert">{{ errorMessage() }}</p>
+}
+
+<div class="dataset-table__scroll">
+  <table mat-table [dataSource]="datasets.value()" class="dataset-table">
+    <ng-container matColumnDef="select">
+      <th mat-header-cell *matHeaderCellDef>
+        <mat-checkbox
+          [checked]="allSelected()"
+          [indeterminate]="someSelected()"
+          (change)="toggleAll()"
+          aria-label="Select all datasets"
+        />
+      </th>
+      <td mat-cell *matCellDef="let dataset">
+        <mat-checkbox
+          [checked]="selectedIds().has(dataset.id)"
+          (change)="toggleSelected(dataset.id)"
+          [aria-label]="'Select dataset ' + dataset.id"
+        />
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="dataset">
+      <th mat-header-cell *matHeaderCellDef>Dataset</th>
+      <td mat-cell *matCellDef="let dataset">
+        <div>{{ dataset.name ?? dataset.id }}</div>
+        <div class="dataset-table__hint">{{ dataset.id }}</div>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="source">
+      <th mat-header-cell *matHeaderCellDef>Source</th>
+      <td mat-cell *matCellDef="let dataset">{{ dataset.source ?? '—' }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="languages">
+      <th mat-header-cell *matHeaderCellDef>Languages</th>
+      <td mat-cell *matCellDef="let dataset">
+        {{ namesOf(options().languages, dataset.languageIds) }}
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="categories">
+      <th mat-header-cell *matHeaderCellDef>Categories</th>
+      <td mat-cell *matCellDef="let dataset">
+        {{ namesOf(options().categories, dataset.categoryIds) }}
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="prompts">
+      <th mat-header-cell *matHeaderCellDef>Prompts</th>
+      <td mat-cell *matCellDef="let dataset">
+        {{ dataset.activePromptCount }}
+        <div class="dataset-table__hint">of {{ dataset.promptCount }} active</div>
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="recordings">
+      <th mat-header-cell *matHeaderCellDef>Recordings</th>
+      <td mat-cell *matCellDef="let dataset">{{ dataset.clipCount }}</td>
+    </ng-container>
+
+    <ng-container matColumnDef="active">
+      <th mat-header-cell *matHeaderCellDef>Active</th>
+      <td mat-cell *matCellDef="let dataset">
+        <mat-slide-toggle
+          [checked]="!dataset.retiredAt"
+          (change)="toggleActive(dataset, $event)"
+          [aria-label]="'Dataset ' + dataset.id + ' is active'"
+        />
+        @if (dataset.retiredReason) {
+          <div class="dataset-table__hint">{{ dataset.retiredReason }}</div>
+        }
+      </td>
+    </ng-container>
+
+    <ng-container matColumnDef="actions">
+      <th mat-header-cell *matHeaderCellDef><span class="cdk-visually-hidden">Actions</span></th>
+      <td mat-cell *matCellDef="let dataset">
+        <button
+          type="button"
+          mat-icon-button
+          (click)="edit(dataset)"
+          [aria-label]="'Edit dataset ' + dataset.id"
+        >
+          <mat-icon>edit</mat-icon>
+        </button>
+      </td>
+    </ng-container>
+
+    <tr mat-header-row *matHeaderRowDef="columns"></tr>
+    <tr mat-row *matRowDef="let row; columns: columns"></tr>
+    <tr class="mat-mdc-row" *matNoDataRow>
+      <td class="mat-mdc-cell dataset-table__empty" [attr.colspan]="columns.length">
+        @if (!datasets.isLoading()) {
+          No datasets yet. Upload a file of prompts to create one.
+        }
+      </td>
+    </tr>
+  </table>
+</div>

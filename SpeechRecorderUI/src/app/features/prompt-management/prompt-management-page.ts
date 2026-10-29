@@ -1,32 +1,58 @@
-import { Component } from '@angular/core';
+import { Component, inject, signal, viewChild } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
+import { MatTabsModule } from '@angular/material/tabs';
+
+import { PromptFilterOptions } from '../../core/models/prompt';
+import { PromptService } from '../../core/services/prompt';
+import { PromptAdminService } from '../../core/services/prompt-admin';
+import { DatasetTable } from './dataset-table/dataset-table';
+import { PromptTable } from './prompt-table/prompt-table';
+import { PromptUploadForm } from './prompt-upload/prompt-upload';
 
 /**
- * Placeholder for coordinator prompt uploads (PRD 5.2, 6.2). Deferred for
- * this first pass -- see internal_documentation/implementation-plan.md section 3.
- * TODO: CSV/text upload with language/dataset/domain metadata.
+ * The coordinator's Prompts page: browse and edit existing prompts, manage
+ * whole datasets, or upload new prompts (PRD 5.2 Option A, 6.2).
  */
 @Component({
   selector: 'app-prompt-management-page',
-  imports: [MatCardModule],
-  template: `
-    <div class="placeholder">
-      <mat-card appearance="outlined">
-        <mat-card-header>
-          <mat-card-title>Prompt Management</mat-card-title>
-        </mat-card-header>
-        <mat-card-content>
-          <p>Coming soon: upload a CSV or text file of prompts for speakers to record.</p>
-        </mat-card-content>
-      </mat-card>
-    </div>
-  `,
-  styles: `
-    .placeholder {
-      max-width: 40rem;
-      margin: 0 auto;
-      padding: 2rem 1rem;
-    }
-  `,
+  imports: [DatasetTable, MatCardModule, MatTabsModule, PromptTable, PromptUploadForm],
+  templateUrl: './prompt-management-page.html',
+  styleUrl: './prompt-management-page.scss',
 })
-export class PromptManagementPage {}
+export class PromptManagementPage {
+  private readonly promptService = inject(PromptService);
+  private readonly promptTable = viewChild(PromptTable);
+  private readonly datasetTable = viewChild(DatasetTable);
+
+  protected readonly available = inject(PromptAdminService).available;
+  protected readonly options = signal<PromptFilterOptions | null>(null);
+  protected readonly loadError = signal<string | null>(null);
+
+  constructor() {
+    if (this.available) {
+      void this.loadOptions();
+    }
+  }
+
+  /** New prompts may come with a new language, dataset, or category. */
+  protected async onUploaded(): Promise<void> {
+    await this.loadOptions();
+    this.promptTable()?.refresh();
+    this.datasetTable()?.refresh();
+  }
+
+  /** Dataset changes can rename datasets and move prompts between languages and categories. */
+  protected async onDatasetsChanged(): Promise<void> {
+    await this.loadOptions();
+    this.promptTable()?.refresh();
+  }
+
+  private async loadOptions(): Promise<void> {
+    try {
+      this.options.set(await this.promptService.filterOptions());
+      this.loadError.set(null);
+    } catch (error) {
+      this.loadError.set(error instanceof Error ? error.message : String(error));
+    }
+  }
+}

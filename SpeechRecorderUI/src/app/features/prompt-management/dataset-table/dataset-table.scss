@@ -1,0 +1,35 @@
+:host {
+  display: block;
+  padding-top: 1.5rem;
+}
+
+.dataset-table__bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  padding: 0.5rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
+}
+
+.dataset-table__scroll {
+  overflow-x: auto;
+}
+
+.dataset-table__hint {
+  font-size: 0.8125rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.dataset-table__empty {
+  padding: 1.5rem;
+  text-align: center;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.dataset-table__error {
+  color: var(--mat-sys-error);
+}

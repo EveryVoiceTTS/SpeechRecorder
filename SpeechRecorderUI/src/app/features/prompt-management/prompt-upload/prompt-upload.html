@@ -1,0 +1,186 @@
+<form [formRoot]="uploadForm" class="prompt-upload__form">
+  <section aria-labelledby="choose-file-heading">
+    <h2 id="choose-file-heading">1. Choose a file</h2>
+    <p class="prompt-upload__hint">
+      A <code>.txt</code> file has one prompt per line. A <code>.tsv</code> (tab-separated) or
+      <code>.psv</code> (pipe-separated) file has one prompt per row, and a header row with a
+      <code>text</code> column. Optional <code>secondary_text</code> and
+      <code>external_id</code> columns are also read.
+    </p>
+    <div class="prompt-upload__file">
+      <input
+        #fileInput
+        type="file"
+        [accept]="acceptedFileTypes"
+        hidden
+        (change)="onFileSelected($event)"
+      />
+      <button type="button" matButton="outlined" (click)="fileInput.click()">
+        <mat-icon>upload_file</mat-icon>
+        Choose file
+      </button>
+      @if (fileName(); as name) {
+        <span>{{ name }}</span>
+      }
+    </div>
+
+    @if (parsedFile(); as parsed) {
+      @if (parsed.problems.length > 0) {
+        <div class="prompt-upload__error" role="alert">
+          <p>Fix these problems in the file, then choose it again:</p>
+          <ul>
+            @for (problem of parsed.problems; track problem) {
+              <li>{{ problem }}</li>
+            }
+          </ul>
+        </div>
+      } @else {
+        <p>
+          Found {{ promptCount() }} prompt{{ promptCount() === 1 ? '' : 's' }}.
+          @if (parsed.duplicatesRemoved > 0) {
+            {{ parsed.duplicatesRemoved }} repeated
+            {{ parsed.duplicatesRemoved === 1 ? 'line was' : 'lines were' }} left out.
+          }
+        </p>
+        <ol class="prompt-upload__preview" aria-label="First prompts in the file">
+          @for (prompt of previewPrompts(); track $index) {
+            <li>
+              {{ prompt.text }}
+              @if (prompt.secondaryText; as secondaryText) {
+                <span class="prompt-upload__hint">({{ secondaryText }})</span>
+              }
+            </li>
+          }
+        </ol>
+        @if (promptCount() > previewPrompts().length) {
+          <p class="prompt-upload__hint">
+            &hellip;and {{ promptCount() - previewPrompts().length }} more.
+          </p>
+        }
+      }
+    }
+  </section>
+
+  <section aria-labelledby="describe-heading">
+    <h2 id="describe-heading">2. Describe the prompts</h2>
+
+    <div class="prompt-upload__fields">
+      <mat-form-field appearance="outline">
+        <mat-label>Language</mat-label>
+        <mat-select [formField]="uploadForm.languageId">
+          @for (language of options().languages; track language.id) {
+            <mat-option [value]="language.id">{{ language.displayName }}</mat-option>
+          }
+          <mat-option [value]="createNew">Add a new language&hellip;</mat-option>
+        </mat-select>
+        @for (error of uploadForm.languageId().errors(); track error.kind) {
+          <mat-error>{{ error.message }}</mat-error>
+        }
+      </mat-form-field>
+
+      @if (uploadForm.languageId().value() === createNew) {
+        <mat-form-field appearance="outline">
+          <mat-label>Language code</mat-label>
+          <input matInput [formField]="uploadForm.newLanguageId" />
+          <mat-hint>For example, crk or fr-CA</mat-hint>
+          @for (error of uploadForm.newLanguageId().errors(); track error.kind) {
+            <mat-error>{{ error.message }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Language name</mat-label>
+          <input matInput [formField]="uploadForm.newLanguageName" />
+          @for (error of uploadForm.newLanguageName().errors(); track error.kind) {
+            <mat-error>{{ error.message }}</mat-error>
+          }
+        </mat-form-field>
+      }
+    </div>
+
+    <div class="prompt-upload__fields">
+      <mat-form-field appearance="outline">
+        <mat-label>Dataset</mat-label>
+        <mat-select [formField]="uploadForm.datasetId">
+          <mat-option [value]="createNew">Create a new dataset&hellip;</mat-option>
+          @for (dataset of activeDatasets(); track dataset.id) {
+            <mat-option [value]="dataset.id">{{ dataset.displayName }}</mat-option>
+          }
+        </mat-select>
+        <mat-hint>A dataset is a batch of prompts, such as one file.</mat-hint>
+        @for (error of uploadForm.datasetId().errors(); track error.kind) {
+          <mat-error>{{ error.message }}</mat-error>
+        }
+      </mat-form-field>
+
+      @if (uploadForm.datasetId().value() === createNew) {
+        <mat-form-field appearance="outline">
+          <mat-label>Dataset id</mat-label>
+          <input matInput [formField]="uploadForm.newDatasetId" />
+          @for (error of uploadForm.newDatasetId().errors(); track error.kind) {
+            <mat-error>{{ error.message }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Dataset name (optional)</mat-label>
+          <input matInput [formField]="uploadForm.newDatasetName" />
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Source (optional)</mat-label>
+          <input matInput [formField]="uploadForm.newDatasetSource" />
+          <mat-hint>Where the prompts came from</mat-hint>
+        </mat-form-field>
+      }
+    </div>
+
+    <div class="prompt-upload__fields">
+      <mat-form-field appearance="outline">
+        <mat-label>Category (optional)</mat-label>
+        <mat-select [formField]="uploadForm.categoryId">
+          <mat-option value="">No category</mat-option>
+          @for (category of options().categories; track category.id) {
+            <mat-option [value]="category.id">{{ category.displayName }}</mat-option>
+          }
+          <mat-option [value]="createNew">Add a new category&hellip;</mat-option>
+        </mat-select>
+        <mat-hint>A theme or kind of prompt, such as "numbers"</mat-hint>
+      </mat-form-field>
+
+      @if (uploadForm.categoryId().value() === createNew) {
+        <mat-form-field appearance="outline">
+          <mat-label>Category id</mat-label>
+          <input matInput [formField]="uploadForm.newCategoryId" />
+          @for (error of uploadForm.newCategoryId().errors(); track error.kind) {
+            <mat-error>{{ error.message }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>Category name</mat-label>
+          <input matInput [formField]="uploadForm.newCategoryName" />
+          @for (error of uploadForm.newCategoryName().errors(); track error.kind) {
+            <mat-error>{{ error.message }}</mat-error>
+          }
+        </mat-form-field>
+      }
+    </div>
+  </section>
+
+  @for (error of uploadForm().errors(); track error.kind) {
+    <p class="prompt-upload__error" role="alert">{{ error.message }}</p>
+  }
+
+  <div>
+    <button
+      type="submit"
+      matButton="filled"
+      [disabled]="!fileIsReady() || uploadForm().submitting()"
+    >
+      @if (uploadForm().submitting()) {
+        Uploading&hellip;
+      } @else if (fileIsReady()) {
+        Add {{ promptCount() }} prompt{{ promptCount() === 1 ? '' : 's' }}
+      } @else {
+        Add prompts
+      }
+    </button>
+  </div>
+</form>

@@ -1,145 +1,118 @@
 import { Service } from '@angular/core';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { Prompt, PromptFilter } from '../models/prompt';
+import { Prompt, PromptFilter, PromptFilterOptions } from '../models/prompt';
+import { injectSupabaseClientIfConfigured } from '../supabase/inject-supabase-client';
+import { MOCK_FILTER_OPTIONS, mockNextPrompts } from './mock-prompts';
+
+/** A row returned by the Supabase `next_prompts` function. */
+interface NextPromptRow {
+  id: number;
+  text: string;
+  secondary_text: string | null;
+  language_id: string;
+  dataset_id: string;
+  category_id: string | null;
+  external_id: string | null;
+  previously_recorded: boolean;
+}
+
+/** A row from the `language` or `category` tables. */
+interface NamedRow {
+  id: string;
+  display_name: string;
+}
+
+/** A row from the `dataset` table. */
+interface DatasetRow {
+  id: string;
+  name: string | null;
+  retired_at: string | null;
+}
 
 /**
- * Sample prompts, shaped like StorageAdaptor/mock/prompts.ts, so the
- * Record flow has something realistic to display.
- *
- * TODO: replace with a real data source. Note the ADR's own `listPrompts`
- * comment on the StorageAdaptor interface questions whether prompts even
- * belong behind the storage adaptor -- see
- * internal_documentation/implementation-plan.md open question 4.
+ * Provides prompts for the recording queue (PRD 5.1) from Supabase, or from
+ * mock data when this community doesn't use Supabase.
  */
-const MOCK_PROMPTS: Prompt[] = [
-  {
-    id: 'prompt-001',
-    text: 'The sun rises over the mountains in the morning.',
-    language: 'xyz',
-    dataset: 'dataset-alpha',
-    domain: 'nature',
-    source: 'nature.csv',
-  },
-  {
-    id: 'prompt-002',
-    text: 'We gather near the river every summer.',
-    language: 'xyz',
-    dataset: 'dataset-alpha',
-    domain: 'conversational',
-    source: 'conversation.psv',
-  },
-  {
-    id: 'prompt-003',
-    text: 'The children are learning the old songs.',
-    language: 'xyz',
-    dataset: 'dataset-alpha',
-    domain: 'conversational',
-    source: 'elders-archive.txt',
-  },
-  {
-    id: 'prompt-004',
-    text: 'Fresh berries grow along the northern path.',
-    language: 'xyz',
-    dataset: 'dataset-alpha',
-    domain: 'nature',
-    source: 'nature.csv',
-  },
-  {
-    id: 'prompt-005',
-    text: 'Our elders share stories by the fire.',
-    language: 'xyz',
-    dataset: 'dataset-alpha',
-    domain: 'conversational',
-    source: 'elders-archive2.txt',
-  },
-  {
-    id: 'prompt-006',
-    text: 'The wind carries the sound of the water.',
-    language: 'xyz',
-    dataset: 'dataset-alpha',
-    domain: 'nature',
-    source: 'nature.csv',
-  },
-  {
-    id: 'prompt-007',
-    text: 'Spring brings new life to the valley.',
-    language: 'xyz',
-    dataset: 'dataset-beta',
-    domain: 'nature',
-    source: 'nature.csv',
-  },
-  {
-    id: 'prompt-008',
-    text: 'She walks slowly through the tall grass.',
-    language: 'xyz',
-    dataset: 'dataset-beta',
-    domain: 'conversational',
-    source: 'conversation.psv',
-  },
-  {
-    id: 'prompt-009',
-    text: 'Count the stars visible on a clear night.',
-    language: 'xyz',
-    dataset: 'dataset-beta',
-    domain: 'numbers',
-    source: 'admin',
-  },
-  {
-    id: 'prompt-010',
-    text: 'The river runs deep beneath the old bridge.',
-    language: 'xyz',
-    dataset: 'dataset-beta',
-    domain: 'nature',
-    source: 'nature.csv',
-  },
-];
-
-/** Provides prompts for the recording queue. */
 @Service()
 export class PromptService {
-  private readonly prompts: Prompt[] = MOCK_PROMPTS;
+  private readonly supabase = injectSupabaseClientIfConfigured();
 
   /**
-   * Returns prompts matching the given filters.
-   *
-   * Async to mirror the shape a real backend call would have, even though
-   * the mock data resolves immediately.
+   * Up to `count` prompts for the signed-in speaker to record next.
+   * `excludeIds` are prompts already in the speaker's current batch: they
+   * aren't saved yet, so `next_prompts` would otherwise offer them again.
    */
-  async listPrompts(filters: PromptFilter = {}): Promise<Prompt[]> {
-    let results = this.prompts.filter((prompt) => {
-      if (filters.languageId && prompt.language !== filters.languageId) {
-        return false;
-      }
-      if (filters.datasetId && prompt.dataset !== filters.datasetId) {
-        return false;
-      }
-      if (filters.domain && prompt.domain !== filters.domain) {
-        return false;
-      }
-      if (filters.pattern && !prompt.text.includes(filters.pattern)) {
-        return false;
-      }
-      return true;
-    });
+  async nextPrompts(
+    filter: PromptFilter,
+    count: number,
+    excludeIds: number[] = [],
+  ): Promise<Prompt[]> {
+    const prompts = this.supabase
+      ? await fetchNextPrompts(this.supabase, filter, count + excludeIds.length)
+      : mockNextPrompts(filter);
+    return prompts.filter((prompt) => !excludeIds.includes(prompt.id)).slice(0, count);
+  }
 
-    if (filters.randomized) {
-      results = shuffled(results);
+  /** The languages, datasets, and categories a speaker can filter by. */
+  async filterOptions(): Promise<PromptFilterOptions> {
+    if (!this.supabase) {
+      return MOCK_FILTER_OPTIONS;
     }
 
-    if (filters.limit) {
-      results = results.slice(0, filters.limit);
+    const [languages, datasets, categories] = await Promise.all([
+      this.supabase.from('language').select('id, display_name').order('display_name'),
+      this.supabase.from('dataset').select('id, name, retired_at').order('id'),
+      this.supabase.from('category').select('id, display_name').order('display_name'),
+    ]);
+    const error = languages.error ?? datasets.error ?? categories.error;
+    if (error) {
+      throw new Error(`Couldn't load prompt filters: ${error.message}`);
     }
 
-    return results;
+    return {
+      languages: (languages.data as NamedRow[]).map(toOption),
+      datasets: (datasets.data as DatasetRow[]).map((row) => ({
+        id: row.id,
+        displayName: row.name ?? row.id,
+        retired: row.retired_at !== null,
+      })),
+      categories: (categories.data as NamedRow[]).map(toOption),
+    };
   }
 }
 
-/** Fisher-Yates shuffle. Returns a new array; leaves the input untouched. */
-function shuffled<T>(items: T[]): T[] {
-  const copy = [...items];
-  for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
+async function fetchNextPrompts(
+  supabase: SupabaseClient,
+  filter: PromptFilter,
+  limit: number,
+): Promise<Prompt[]> {
+  const { data, error } = await supabase.rpc('next_prompts', {
+    p_language_id: filter.languageId,
+    p_dataset_id: filter.datasetId,
+    p_category_id: filter.categoryId,
+    p_limit: limit,
+    p_randomize: filter.randomized,
+  });
+  if (error) {
+    throw new Error(`Couldn't load prompts: ${error.message}`);
   }
-  return copy;
+  return (data as NextPromptRow[]).map(toPrompt);
+}
+
+function toPrompt(row: NextPromptRow): Prompt {
+  return {
+    id: row.id,
+    text: row.text,
+    secondaryText: row.secondary_text,
+    languageId: row.language_id,
+    datasetId: row.dataset_id,
+    categoryId: row.category_id,
+    externalId: row.external_id,
+    previouslyRecorded: row.previously_recorded,
+  };
+}
+
+function toOption(row: NamedRow) {
+  return { id: row.id, displayName: row.display_name };
 }

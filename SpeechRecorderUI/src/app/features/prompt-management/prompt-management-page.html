@@ -1,0 +1,30 @@
+<mat-card appearance="outlined">
+  <mat-card-header>
+    <mat-card-title>Prompts</mat-card-title>
+    <mat-card-subtitle
+      >Edit the prompts speakers record, manage datasets, or upload new prompts.</mat-card-subtitle
+    >
+  </mat-card-header>
+
+  <mat-card-content>
+    @if (!available) {
+      <p>Managing prompts needs a Supabase project, and this community isn't set up with one.</p>
+    } @else if (loadError(); as error) {
+      <p class="prompt-management__error" role="alert">{{ error }}</p>
+    } @else if (options(); as options) {
+      <mat-tab-group mat-stretch-tabs="false" animationDuration="0ms">
+        <mat-tab label="Browse and edit">
+          <app-prompt-table [options]="options" />
+        </mat-tab>
+        <mat-tab label="Datasets">
+          <app-dataset-table [options]="options" (changed)="onDatasetsChanged()" />
+        </mat-tab>
+        <mat-tab label="Upload">
+          <app-prompt-upload [options]="options" (uploaded)="onUploaded()" />
+        </mat-tab>
+      </mat-tab-group>
+    } @else {
+      <p role="status">Loading&hellip;</p>
+    }
+  </mat-card-content>
+</mat-card>

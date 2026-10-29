@@ -1,0 +1,44 @@
+:host {
+  display: block;
+  padding-top: 1.5rem;
+}
+
+.prompt-upload__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+h2 {
+  font: var(--mat-sys-title-medium);
+  margin: 0 0 0.5rem;
+}
+
+.prompt-upload__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+}
+
+.prompt-upload__fields mat-form-field {
+  flex: 1 1 14rem;
+}
+
+.prompt-upload__file {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.prompt-upload__preview {
+  margin: 0.5rem 0;
+}
+
+.prompt-upload__hint {
+  font-size: 0.875rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.prompt-upload__error {
+  color: var(--mat-sys-error);
+}

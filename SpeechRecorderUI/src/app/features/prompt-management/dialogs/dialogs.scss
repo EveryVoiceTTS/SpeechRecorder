@@ -1,0 +1,54 @@
+// Shared layout for the Prompts page dialogs.
+
+.dialog__form {
+  display: flex;
+  flex-direction: column;
+  min-width: min(36rem, 80vw);
+}
+
+.dialog__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+}
+
+.dialog__row mat-form-field {
+  flex: 1 1 14rem;
+}
+
+.dialog__warning {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--mat-sys-tertiary-container);
+  color: var(--mat-sys-on-tertiary-container);
+}
+
+.dialog__error {
+  color: var(--mat-sys-error);
+}
+
+.dialog__hint {
+  font-size: 0.875rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.dialog__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dialog__list li {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+}
+
+.dialog__list li:last-child {
+  border-bottom: none;
+}
+
+h3 {
+  font: var(--mat-sys-title-small);
+  margin: 1rem 0 0.25rem;
+}

@@ -1,0 +1,118 @@
+<h2 mat-dialog-title>Edit dataset {{ dataset.id }}</h2>
+
+<mat-dialog-content>
+  <form id="edit-dataset-form" [formRoot]="editForm" class="dialog__form">
+    <div class="dialog__row">
+      <mat-form-field appearance="outline">
+        <mat-label>Name (optional)</mat-label>
+        <input matInput [formField]="editForm.name" />
+      </mat-form-field>
+      <mat-form-field appearance="outline">
+        <mat-label>Source (optional)</mat-label>
+        <input matInput [formField]="editForm.source" />
+        <mat-hint>Where the prompts came from</mat-hint>
+      </mat-form-field>
+    </div>
+
+    <h3>Languages</h3>
+    <p class="dialog__hint">
+      Move this dataset's prompts to another language, or to a new one just for this dataset. Other
+      datasets aren't changed.
+    </p>
+    @for (row of editForm.languages; track row) {
+      <div class="dialog__row">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ describe(options.languages, row.fromId().value()) }}</mat-label>
+          <mat-select [formField]="row.choice">
+            <mat-option [value]="keep">Keep</mat-option>
+            @for (language of options.languages; track language.id) {
+              @if (language.id !== row.fromId().value()) {
+                <mat-option [value]="language.id">
+                  Move to {{ language.displayName }} ({{ language.id }})
+                </mat-option>
+              }
+            }
+            <mat-option [value]="createNew">Move to a new language&hellip;</mat-option>
+          </mat-select>
+        </mat-form-field>
+        @if (row.choice().value() === createNew) {
+          <mat-form-field appearance="outline">
+            <mat-label>New language code</mat-label>
+            <input matInput [formField]="row.newId" />
+            @for (error of row.newId().errors(); track error.kind) {
+              <mat-error>{{ error.message }}</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>New language name</mat-label>
+            <input matInput [formField]="row.newName" />
+            @for (error of row.newName().errors(); track error.kind) {
+              <mat-error>{{ error.message }}</mat-error>
+            }
+          </mat-form-field>
+        }
+      </div>
+    }
+
+    <h3>Categories</h3>
+    <p class="dialog__hint">
+      Change or clear the category of this dataset's prompts, or move them to a new category just
+      for this dataset. Other datasets aren't changed.
+    </p>
+    @for (row of editForm.categories; track row) {
+      <div class="dialog__row">
+        <mat-form-field appearance="outline">
+          <mat-label>{{ describe(options.categories, row.fromId().value()) }}</mat-label>
+          <mat-select [formField]="row.choice">
+            <mat-option [value]="keep">Keep</mat-option>
+            @if (row.fromId().value() !== null) {
+              <mat-option [value]="noCategory">Remove the category</mat-option>
+            }
+            @for (category of options.categories; track category.id) {
+              @if (category.id !== row.fromId().value()) {
+                <mat-option [value]="category.id">
+                  Move to {{ category.displayName }} ({{ category.id }})
+                </mat-option>
+              }
+            }
+            <mat-option [value]="createNew">Move to a new category&hellip;</mat-option>
+          </mat-select>
+        </mat-form-field>
+        @if (row.choice().value() === createNew) {
+          <mat-form-field appearance="outline">
+            <mat-label>New category id</mat-label>
+            <input matInput [formField]="row.newId" />
+            @for (error of row.newId().errors(); track error.kind) {
+              <mat-error>{{ error.message }}</mat-error>
+            }
+          </mat-form-field>
+          <mat-form-field appearance="outline">
+            <mat-label>New category name</mat-label>
+            <input matInput [formField]="row.newName" />
+            @for (error of row.newName().errors(); track error.kind) {
+              <mat-error>{{ error.message }}</mat-error>
+            }
+          </mat-form-field>
+        }
+      </div>
+    } @empty {
+      <p class="dialog__hint">This dataset has no prompts yet.</p>
+    }
+
+    @for (error of editForm().errors(); track error.kind) {
+      <p class="dialog__error" role="alert">{{ error.message }}</p>
+    }
+  </form>
+</mat-dialog-content>
+
+<mat-dialog-actions align="end">
+  <button type="button" matButton mat-dialog-close>Cancel</button>
+  <button
+    type="submit"
+    form="edit-dataset-form"
+    matButton="filled"
+    [disabled]="editForm().submitting()"
+  >
+    Save
+  </button>
+</mat-dialog-actions>
