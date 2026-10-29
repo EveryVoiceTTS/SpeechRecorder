@@ -1,13 +1,13 @@
 # Status — SpeechRecorderUI and StorageAdaptor (basic first version)
 
-**Date:** 2026-10-28
+**Date:** 2026-10-29
 **Scope:** Angular front end (`SpeechRecorderUI/`), the `StorageAdaptor/` package it
 consumes (storage backends, config parsing, and the provider-agnostic browser
 authentication layer in `StorageAdaptor/src/auth/`), and the Supabase project in
 `supabase/`. Angular has provider composition, Supabase password sign-in, role-aware
 navigation, route-level RBAC re-verification, runtime-loaded community config, and clip
-saving through the configured storage adaptor. Prompts, recording history, and
-coordinator administration are not yet backed by Supabase.
+a Record page that serves prompts from Supabase (`next_prompts`) and saves clip and skip
+records there. Coordinator administration is not built yet.
 
 **MVP target (decided 2026-10-28):** everything running on Supabase (Auth + Postgres as
 the application DB), with the existing S3 storage adaptor holding the audio and plugged
@@ -18,15 +18,27 @@ the hosted project. `supabase start` (a local stack) needs Docker, which isn't
 installed. The CLI's direct Postgres connection (ports 5432/6543) is blocked on the
 VPN, but `supabase db query --linked` still works there because it goes over HTTPS.
 
+**Git hooks** (2026-10-29): a root `package.json` installs husky, lint-staged, and
+commitlint (`npm install` at the root). The pre-commit hook runs Prettier 3.9.5 on staged
+files, using each package's own config (`SpeechRecorderUI/.prettierrc`, otherwise
+Prettier's defaults). The commit-msg hook enforces Conventional Commits
+(`commitlint.config.mjs`). A few files aren't Prettier-formatted yet
+(`SpeechRecorderUI/src/main.ts`, `supabase/functions/accounts/index.ts`, and some Docusaurus
+files under `docs/`); the hook tidies them the next time they're committed.
+
 **Build health:** On 2026-10-28, after `npm ci` in both packages (a fresh checkout was
 missing `@supabase/supabase-js` in `node_modules`, even though it was declared in
 `package.json`/`package-lock.json`, so builds failed until it was installed):
 
-- `SpeechRecorderUI/`: `npm run build` passes, with the existing initial-bundle budget
-  warning (1.02 MB vs. 500 kB warning budget; the production error ceiling is 1.1 MB
-  to accommodate the Material menu). `ng test` passes: 18 files, 44 tests, 2 skipped
-  (`ClipService` dedupe tests in `clip.spec.ts`).
-- `StorageAdaptor/`: `npm test` passes (9 files, 85 tests); `npm run typecheck` and
+- `SpeechRecorderUI/` (2026-10-29): `npm run build` passes, with the existing
+  initial-bundle budget warning. The initial bundle is 1,097.6 kB (the warning budget is
+  500 kB). On 2026-10-29 the production error ceiling was raised from 1.1 MB to 1,500 kB
+  (`angular.json`) to make room for now.
+  - **TODO:** trim the initial bundle. It has grown as more lazy pages share Angular and
+    Material/CDK code (overlay, accessibility), which the build hoists into `main`. The
+    S3 SDK, Supabase, and YAML parser are a large share of it and could load later.
+  - `ng test` passes: 34 files, 113 tests, none skipped.
+- `StorageAdaptor/`: `npm test` passes (9 files, 89 tests); `npm run typecheck` and
   `npm run build` are green. **`npm run lint` fails with 1 error:** unused `credentials`
   parameter in `src/auth/no-op-authentication-provider.ts:27`.
 
@@ -50,17 +62,153 @@ override the config path via a `?communityConfig=` query parameter.
 (optionally teed with a local backup when `local_backup` is set), and `google_drive`,
 which currently falls back to the memory adaptor.
 
-**Domain models** (`src/app/core/models/`) — `Prompt`/`PromptFilter`, `ClipRecord`/`SkippedPrompt`, `ReviewDecision`/`ReviewStatus`, `RecordingSession`/`DEFAULT_BATCH_SIZE`, `Speaker`/`Role`, `ExportFormat`/`ExportOptions`/`ExportResult`, `CommunityConfig`.
+**Domain models** (`src/app/core/models/`) — `Prompt`/`PromptFilter`/`PromptFilterOptions` (shaped like `next_prompts` rows), `ClipRecord`/`RecordedTake`/`MAX_SKIP_REASON_LENGTH`, `ReviewDecision`/`ReviewStatus`, `RecordingSession`/`DEFAULT_BATCH_SIZE`, `Speaker`/`Role`, `ExportFormat`/`ExportOptions`/`ExportResult`, `CommunityConfig`.
 
 **Core services** (`src/app/core/services/`):
 
-- `PromptService` — 10 mock prompts; `listPrompts()` supports language/dataset/domain/pattern filters, randomize, limit.
-- `ClipService` — saves recordings through the configured `StorageAdaptor`. Skips are kept in memory only. `seenPromptIds()` currently has no data source (it logs a warning), so per-speaker dedupe doesn't work at the moment; its two tests are skipped.
-- `AudioRecorderService` — wraps `getUserMedia` + `MediaRecorder` + an `AnalyserNode`-based level meter behind signals.
+- `PromptService` — `nextPrompts(filter, count, excludeIds)` calls Supabase's `next_prompts` (so recorded, skipped, and retired prompts are left out server-side), and `filterOptions()` reads the `language`, `dataset`, and `category` tables. Without Supabase (`authentication: { type: none }`) it serves 10 mock prompts from `mock-prompts.ts`.
+- `ClipService` — `submitRecordings()` saves a batch's audio through the configured `StorageAdaptor`, then inserts one `clip_record` row per take. `skipPrompt()` inserts a `prompt_skip_record` row, trimming the reason to 150 characters. Without Supabase, only the audio is saved.
+- `AudioRecorderService` — records **lossless 16-bit mono WAV at the configured `recording.sampling_rate`** (decided 2026-10-29). It captures raw samples through an `AudioWorklet` at the device's own rate, then resamples with an `OfflineAudioContext` when recording stops, and encodes with `core/audio/wav.ts` (`encodeWav`). Converting afterwards avoids Firefox's refusal to connect a microphone to a context at a different rate. The browser's echo cancellation, noise suppression, and automatic gain are turned off, so the voice is recorded unprocessed for TTS data. It replaced `MediaRecorder`, which produced compressed WebM/Opus or MP4 audio at the device's rate, saved under a `.wav` name. There's also an `AnalyserNode`-based level meter, and the duration comes from the sample count.
+  - **Never upsamples** (decided 2026-10-29). The capture context runs at the microphone's own rate (`getSettings().sampleRate`), not the output device's, so the browser doesn't convert the input. That falls back to the default rate if the browser doesn't report it. Files are saved at the lower of that rate and the configured one, and each clip stores its true rate. The microphone and its rate are re-read for every recording, so a newly connected audio interface or a changed system rate is picked up on the next take. The browser uses the system's default input device; there's no microphone picker.
+  - **Microphone details** (Record page button, `microphone-details-dialog`): a sanity check showing the input device, its reported rate, the capture rate, the saved format and rate, the channel count, and whether echo cancellation, noise suppression, and auto gain are really off (as the browser applied them). It warns when files are saved below the configured rate. "Check microphone" reads the details without recording.
+  - **QUESTION:** a speaker whose microphone is below the configured rate produces lower-rate clips, so the dataset can have mixed rates. Block recording, flag those clips, or resample at export? (`audio-recorder.ts`)
+  - **TODO:** browser-level tests of capture and resampling (jsdom has no Web Audio). `encodeWav` is unit-tested, and its output was checked with Python's `wave` module and `afinfo`. The microphone details and the never-upsample rule are tested with a stubbed microphone and `AudioContext`.
+- `injectSupabaseClientIfConfigured()` (`src/app/core/supabase/`) — the Supabase client when the community uses Supabase, otherwise `null`.
 
-**Record feature** (`src/app/features/record/`) — the one fully-built flow (PRD 5.1): loads a batch of up to 5 prompts, record → stop → playback → submit/re-record, skip-with-reason, minimum-duration quality check, live level meter, `space`/`enter` keyboard shortcuts, batch-complete congratulations screen. Split into `record-page` (container) + `prompt-display`, `recording-controls`, `batch-progress` (presentational).
+**Record feature** (`src/app/features/record/`) — the full PRD 5.1 flow, modelled on CommonVoice:
 
-**Placeholder routes** — `PromptManagementPage`, `ReviewPage`, `ExportPage` (all "Coming soon" + a `TODO`/`QUESTION`), `AdminPage` (shows the community name/language from `ConfigService`, otherwise "Coming soon").
+- Filters for language (defaulting to the community's language), dataset, and category, plus a "Random order" toggle that's on by default (step 3). Filters lock while the batch has recordings.
+- A batch of up to 5 prompts, shown as CommonVoice-style rounded status boxes: outlined when not recorded, tonal when recorded but not accepted, and filled with a check once accepted. Clicking a box goes to that prompt.
+- Large prompt text, with secondary text if there is any, and a note when an earlier recording was rejected in review (`previouslyRecorded`).
+- Record → stop → listen back → **Accept** or **Re-record**, then the next unaccepted prompt appears automatically (steps 5-8). There's a live level meter, and recordings under the minimum duration are rejected.
+- Skip with an optional reason (up to 150 characters). The skipped prompt is replaced with a new one, so the batch stays full while prompts remain (step 4).
+- **Submit recordings** saves the whole batch, shows a snackbar confirming it, and then shows a congratulations screen with "Record another batch" and "I'm done for now". There's also a message when no prompts are left (steps 9-10).
+- Keyboard shortcuts: Space starts/stops recording, Enter accepts the current recording (or submits once all are accepted), S skips, and 1-5 go to that prompt. Shortcuts are ignored while typing, and Space/Enter on a focused button keep their normal behaviour.
+- Split into `record-page` (container) + `prompt-filters`, `batch-progress`, `prompt-display`, and `recording-controls` (presentational). Confirmations use Angular Material's snackbar rather than ngx-toastr, whose latest release (20.0.5) only supports Angular 21.
+
+Not yet checked end to end against Supabase in a browser: the scratch pad has no users or prompts yet.
+
+**Prompt Management** (`src/app/features/prompt-management/`, route `/prompts`) — for
+coordinators. Three tabs: **Browse and edit**, **Datasets**, and **Upload**.
+
+_Browse and edit_ (`prompt-table/`, `dialogs/`, `PromptAdminService`):
+
+- A paginated `mat-table` over the `prompt_overview` view, filtered by text search,
+  language, dataset, category, status (active / retired / all), and skips (any /
+  skipped at least once). It shows each
+  prompt's metadata, recording count (and how many were marked invalid), skip count, and
+  a badge for speakers' suggested corrections.
+- **Edit** (`edit-prompt-dialog`): text, secondary text, language, dataset, category, and
+  external id. If the prompt has been recorded or skipped, the dialog warns that saving
+  new text will retire it and create a linked new version ("Save as new version").
+  Existing recordings stay with the old version.
+- **Active toggle**: switching it off asks for a reason (`retire-prompt-dialog`), and
+  switching it on makes the prompt active again. A prompt replaced by an edited version
+  shows "Replaced by #N" instead of a toggle, because two versions can't both be active.
+- **Bulk retire / make active**: retire the selected prompts with one reason for all of
+  them, or make them active again. Prompts already in that state, and replaced versions,
+  are skipped, and the confirmation says how many.
+- **Bulk edit** (`bulk-edit-dialog`): set the language, dataset, or category of the
+  selected prompts.
+- **Skips and suggestions** (`prompt-skips-dialog`): every skip reason and suggestion.
+  "Use this suggestion" opens Edit with that text.
+- **Version history** (`prompt-history-dialog`): every version of a prompt, oldest first.
+
+_Datasets_ (`dataset-table/`, `dialogs/edit-dataset-dialog`):
+
+- Lists each dataset with its source, the languages and categories its prompts use,
+  active/total prompts, recordings, and an **Active** toggle.
+- **Retire / reactivate**, one at a time or for selected datasets. A retired dataset's
+  prompts aren't offered to speakers (`next_prompts` skips them), but each prompt keeps
+  its own status, so reactivating restores exactly what was there. Retired datasets are
+  hidden from the Record page's filter and the upload form, and marked "(retired)" in
+  the prompt table.
+- **Edit**: name and source, plus one row per language and category the dataset uses:
+  keep it, move those prompts to another existing one, remove the category, or create
+  a new one just for this dataset. Other datasets aren't changed (decided 2026-10-29:
+  renaming is per dataset, not global). Swaps (A→B and B→A) work.
+
+_Upload_ (`prompt-upload/`, PRD 5.2 Option A):
+
+- Choose a `.txt` file (one prompt per line), or a `.tsv` or `.psv` file (header row with
+  a `text` column, and optional `secondary_text` and `external_id` columns, with no
+  quoting). CSV was dropped on 2026-10-29. `parse-prompt-file.ts` reads the file in the
+  browser. It removes repeated prompts and reports problems that block the upload: rows
+  with no text, a missing `text` column, repeated external ids, an empty file, or an
+  unsupported file type.
+- Preview of the prompt count and the first five prompts.
+- Choose the language, dataset, and (optional) category from the existing ones, or
+  create new ones. A new dataset's id, name, and source are suggested from the file name.
+- A Signal Forms form (`form()`, `[formField]`, `[formRoot]`) with required, id-pattern,
+  and "already exists" validation shown through `mat-error`.
+- `PromptImportService` creates any new language, category, or dataset, then inserts all
+  the prompts in one insert, so they're all added or none are. A snackbar confirms the
+  count.
+- Without Supabase, the page explains that managing prompts needs it.
+
+**Review** (`src/app/features/review/`, route `/review`, reviewers only) — PRD 5.3, 6.4:
+
+- A paginated table of clips from the `clip_overview` view, oldest first. Filters: status
+  (not reviewed yet by default, valid, invalid, or all), language, speaker, text search,
+  and recorded date range (`mat-date-range-picker`).
+- Each row shows the prompt ID, the text the speaker was shown (plus the prompt's current
+  text if it was edited since), any correction, recorded date, duration, dataset, and the
+  review status and reason. It also shows who recorded the clip and, once reviewed, who
+  reviewed it and when, by display name only.
+- **Valid** (one click), **Invalid** (optional reason, `invalid-reason-dialog`), and
+  **Correct text** (`correct-text-dialog`; saves the clip as valid with what was actually
+  said). Decisions can be changed. `ReviewService` saves them as an upsert on
+  `review_decision`.
+- An invalid clip sends its prompt back to the speaker (`next_prompts`). A corrected clip
+  counts as valid and done. A notice says audio playback isn't available yet.
+
+**Accounts without email** (decided 2026-10-29). Supabase never sends email, there's no
+public sign-up, and coordinators never set passwords.
+
+- **Invites:** on the Admin page, a coordinator invites someone with a display name,
+  roles, and how long the link lasts (1-90 days, 7 by default). They get a one-time link
+  (`/join?code=…`), shown once, to share however suits the person.
+- **Joining** (`features/join/`): the person chooses a **username** and password. Their
+  account is then **pending**: banned at the Supabase auth level, so they can't sign in
+  until a coordinator selects **Approve**. This closes the forwarded-link risk.
+- **Password resets** (`features/reset-password/`): a coordinator creates a one-time reset
+  link (24 hours, `/reset?code=…`), and the person chooses a new password.
+- **People section of the Admin page** (`features/admin/people-admin/`, coordinators only;
+  operators see the rest of Admin):
+  - **People tab:** display name, username, roles, and status (active / waiting for
+    approval / disabled), with Approve, Edit name and roles, Create password reset link,
+    and Disable / Enable account.
+  - **Invites tab:** pending / used (by whom) / expired / cancelled, with Cancel invite.
+  - New links appear once in `share-link-dialog` with a Copy button.
+- **Sign-in:** the login page takes a username (or an email, for accounts made in the
+  Supabase dashboard). The StorageAdaptor maps usernames to placeholder addresses
+  (`<username>@users.speechrecorder.invalid`, `signInEmail()`), which never receive
+  mail. Pending or disabled accounts get a clear "waiting for approval, or disabled"
+  message (`account-not-active` error).
+- **Edge Function** `supabase/functions/accounts`: creates accounts from invite codes,
+  sets passwords from reset codes, and approves, disables, or re-enables accounts
+  (coordinators only, checked from the caller's JWT). It runs with the service-role key,
+  which never reaches the browser. Codes are 20 characters (about 100 bits), stored only
+  as a SHA-256 hash that coordinators can't read, single use, expiring, and rate-limited
+  to 10 failed attempts per IP address per 15 minutes. `PeopleService` calls it through
+  `supabase.functions.invoke`.
+- **Disabling signs the person out everywhere, straight away:**
+  - The Edge Function ends their sessions (`end_sessions()`), so they can't be renewed.
+  - The database stops honouring their still-valid access token: `has_role()` and their
+    own clip and skip inserts require an active account (`is_active()`).
+  - The app watches the signed-in person's own profile over Supabase Realtime
+    (`SupabaseAuthenticationProvider`). When the status stops being `active`, it signs
+    them out and reports `{ status: 'anonymous', reason: 'account-not-active' }`. The nav
+    then sends them to the login page, which explains why. Restoring a session for an
+    inactive account also signs it out.
+- Tested end to end on the scratch pad with real calls: invite, redeem, refused while
+  pending, approve, sign in by username, reset, old password refused, disable, refused,
+  reused codes refused, and rate limiting. A second live run disabled a signed-in user
+  through the real provider. Within seconds the app was told and the browser session
+  was gone, the old token's `is_active()` was false and its writes were refused, and
+  signing in again was refused. Both test accounts were deleted afterwards.
+
+**Placeholder routes** — `ExportPage` ("Coming soon" + a `QUESTION`). `AdminPage` shows the community name and the coordinators' people section; its usage dashboard is still "Coming soon".
 
 **Routing and RBAC** — `/login`, `/record`, `/prompts`, `/review`, `/export`, and
 `/admin` are lazy-loaded via `loadComponent`; `''` redirects to `/login`. Protected
@@ -70,8 +218,9 @@ return to `/login` with a safe return URL; authenticated but unauthorized users 
 permitted feature: speaker → Record; coordinator → Prompts; reviewer → Review;
 operator → Admin. A safe requested return URL is still honoured, and an authenticated
 user with no application role sees `/access-denied`. Current policy: speaker → Record;
-coordinator → Prompts/Export; reviewer or coordinator → Review; coordinator or
-operator → Admin.
+coordinator → Prompts and Export; reviewer → Review; coordinator or operator → Admin
+(simplified on 2026-10-29: Prompts no longer includes operators, and Review no longer
+includes coordinators). Only coordinators see Prompts in the header.
 
 **App shell / navigation** (`src/app/layout/nav.ts`) — a header showing the active
 community's name and only the links the current profile allows. Authenticated users get
@@ -116,6 +265,96 @@ The repo now defines the full schema:
   - `has_role(role)`: used by RLS policies; reads only the caller's own profile.
   - an index on `clip_record (speaker_id, prompt_id)`, which `next_prompts` checks for
     every candidate prompt.
+- `20261029120000_allow_prompt_management.sql` adds `can_manage_prompts()` (coordinator
+  or operator), lets those roles insert into `language`, `category`, `dataset`, and
+  `prompt`, and defaults `dataset.created_by` to the uploader. A dataset can't be
+  created in someone else's name. Tested in PGlite: coordinators and operators can add
+  prompts, speakers and reviewers can't, and nobody can update prompts yet. Applied to
+  the scratch pad on 2026-10-29 with `supabase db push`.
+- `20261030120000_prompt_editing.sql`:
+  - Limits `can_manage_prompts()` to coordinators, and review decisions to reviewers,
+    matching the route roles.
+  - Adds `prompt.created_at` and `prompt.replaces_prompt_id`, with at most one successor
+    per prompt. External ids are now unique only among active prompts, so a new version
+    keeps its id.
+  - Adds an index on `clip_record (prompt_id)`.
+  - Adds the `prompt_overview` view, with usage counts and `replaced_by_id`.
+  - `edit_prompt()` versions a prompt when its text changes after it was recorded or
+    skipped, and edits in place otherwise.
+  - `set_prompt_retired()` (since replaced by `set_prompts_retired()`, below) needs a reason to retire, and refuses to make a replaced
+    prompt active again.
+  - `prompt_history()` returns every version of a prompt.
+  - Coordinators can read every skip, and can directly update only metadata columns.
+    Text and retirement change only through the two functions, so versioning can't be
+    skipped. Those functions run as `security definer` and check the coordinator role
+    themselves; the Supabase advisor flags them as WARN, which is expected.
+  - Tested in PGlite, and on the scratch pad as a coordinator inside a rolled-back
+    transaction. Applied to the scratch pad on 2026-10-29 over HTTPS (`supabase db query
+--linked`, recording the version in `supabase_migrations.schema_migrations`), because
+    the VPN blocked `db push`.
+- `20261031120000_dataset_management.sql`:
+  - Adds `dataset.retired_at`, `retired_by`, and `retired_reason`, which must be set
+    together.
+  - Replaces `next_prompts` to skip prompts in retired datasets.
+  - Adds the `dataset_overview` view (prompt, active prompt, and recording counts, plus
+    the languages and categories used).
+  - Adds `set_datasets_retired(ids, retired, reason)`, which needs a reason to retire.
+  - Adds `update_dataset(id, name, source, language_map, category_map)`, which renames a
+    dataset and remaps its prompts in one statement.
+  - Coordinators can update dataset name, source, and retirement (not in someone else's
+    name). Both functions check for the coordinator role.
+  - Tested in PGlite, and on the scratch pad as a coordinator inside a rolled-back
+    transaction. Applied to the scratch pad on 2026-10-29 over HTTPS, the same way as
+    the previous migration.
+- `20261101120000_batch_prompt_retirement.sql` replaces `set_prompt_retired()` with
+  `set_prompts_retired(ids, retired, reason)`, which retires or reactivates several
+  prompts with one reason and returns how many changed. It skips prompts already in that
+  state, and never reactivates a replaced version. The single-prompt toggle passes one
+  id. It's `security definer` with a coordinator check, like `edit_prompt()`. Tested in
+  PGlite and on the scratch pad (rolled back), and applied over HTTPS on 2026-10-29.
+- `20261102120000_review.sql`:
+  - Adds `review_decision.corrected_text`, which is only allowed when the status is
+    `valid`.
+  - Adds the `clip_overview` view: each clip with its prompt, review, and `export_text =
+coalesce(corrected_text, text_recorded)`, and no speaker columns.
+  - Tested in PGlite, and on the scratch pad as a reviewer (rolled back). Applied with
+    `supabase db push` on 2026-10-29.
+- `20261105120000_sign_out_disabled_accounts.sql`:
+  - Adds `is_active()`. `has_role()` now requires an active account, and so do speakers'
+    own clip and skip inserts.
+  - Adds `end_sessions(user_id)`, which only the service role may run. It deletes the
+    user's auth sessions and refresh tokens, and the Edge Function calls it when
+    disabling.
+  - Adds `profile` to the `supabase_realtime` publication. RLS still applies, so people
+    only get their own row.
+  - Applied with `supabase db push` on 2026-10-29, and the function was redeployed.
+- `20261104120000_accounts.sql`:
+  - Adds `profile.status` (pending / active / disabled).
+  - Adds `invite`, `password_reset`, and `code_attempt` (for rate limiting).
+  - Adds `create_invite()` and `create_password_reset()`, which return a new code once
+    and store only its hash.
+  - Adds `can_manage_people()` (coordinators).
+  - Coordinators can read all profiles and edit display names and roles. Status only
+    changes through the Edge Function.
+  - Adds the `keep_a_coordinator` trigger: no removing your own coordinator role, and
+    there must always be an active coordinator.
+  - `has_role()` is now `security definer`, so policies on `profile` don't recurse.
+  - `create_profile_for_new_user()` uses the username and display name from user
+    metadata.
+  - Grants the service role what the Edge Function uses: this project doesn't expose new
+    tables to any role automatically, which first showed up as every code being
+    "invalid".
+  - Tested in PGlite 0.5.8 (with pgcrypto) and end to end on the scratch pad. Applied
+    with `supabase db push` on 2026-10-29, and the function was deployed with `supabase
+functions deploy accounts --use-api`.
+- `20261103120000_review_people.sql`:
+  - Adds `display_name_of(id)` and `clip_speakers()`. These are `security definer`
+    functions that return display names only (never usernames, which are email
+    addresses), and only to reviewers and coordinators.
+  - Adds `speaker_id`, `speaker_name`, and `reviewer_name` to `clip_overview`.
+  - Tested in PGlite (speakers get no names) and on the scratch pad (rolled back).
+    Applied with `supabase db push` on 2026-10-29. The advisor flags both functions as
+    WARN, which is expected.
 - RLS is enabled on every table. Authenticated users can read reference data and
   prompts. Speakers can read and add only their own clips and skips, and can read
   decisions on their own clips. Reviewers and coordinators (the Review route's roles)
@@ -146,7 +385,7 @@ non-Supabase deployment produces a clear error.
 `AUTHENTICATION_PROVIDER` supplies the Supabase or no-op provider based on config.
 Auth0 and Google configuration branches deliberately throw as unimplemented.
 
-**Login page** (`src/app/features/login/`) — Material email/password form backed by
+**Login page** (`src/app/features/login/`) — Material username/password form backed by
 `AUTHENTICATION_PROVIDER`. `AuthenticationStateService` restores the session,
 subscribes to auth changes, and exposes state to Angular.
 
@@ -160,6 +399,7 @@ docs served at the site root. Pages: an introduction, and "Setting up Supabase" 
 a project, `supabase db push`, turn off self sign-up, create the first coordinator,
 load prompts, connect the app). `npm run build` and `npm run typecheck` pass. The
 README links to it. Hosting isn't set up yet.
+
 - **TODO:** set `url` in `docs/docusaurus.config.ts` once the docs are hosted.
 
 **Data model notes** (`layout.md`, untracked at repo root) — design notes and
@@ -169,30 +409,40 @@ justifications for the tables now in the live database.
 
 ## 2. What was deliberately left basic
 
-- **Authentication has only password sign-in and a minimal account UI.** No password
-  reset, OAuth, or profile self-management. Self-registration is deliberately not
-  planned: coordinators will create users (see §3).
-- **No coordinator user-provisioning path yet.** It needs a server-side path (e.g. a
-  Supabase Edge Function using the service-role key); the browser must only ever hold
-  the anon/publishable key.
+- **No OAuth sign-in and no profile self-management.** Optional Google sign-in with an
+  email allowlist is a possible add-on, for operators who want verified emails. There
+  are no QR codes for invites yet.
+- **There's no self-service password reset** (there's no email to send one to). People
+  ask their coordinator for a reset link.
 - **Authorization is browser-side only.** Route guards protect navigation, not data;
   RLS policies for future tables are still to be written.
 - **Auth0 and Google are not supported by Angular provider composition.** The no-op
   provider grants every role; what a production deployment with auth disabled should do
   still needs a human decision.
-- **Prompts are mock data.** The `prompt`, `clip_record`, `prompt_skip_record`, and
-  `review_decision` tables and `next_prompts` exist in Supabase, but the app doesn't
-  use them yet, so per-speaker dedupe doesn't work
-  and skips don't survive a reload.
-- **Prompt Management / Review / Export / Admin have no real functionality** — placeholders only.
-- **Only a minimum-duration quality check** — no silence/clipping detection (PRD 6.1 asks for both), and no waveform view.
+- **Audio upload still uses the community config's S3 keys in the browser** (see §5). With
+  the memory backend, `clip_record` rows point at audio that isn't kept anywhere.
+- **Without Supabase, prompts are mock data with no history**, so recorded and skipped
+  prompts come back in later batches.
+- **Skips have no "suggested correction" field yet**, although `prompt_skip_record.suggestion` exists.
+- **Export / Admin have no real functionality** — placeholders only.
+- **Review has no audio playback or waveform yet** (PRD 6.4), so reviewers judge from the
+  text. Playback needs a StorageAdaptor method to read recordings back, from shared storage
+  such as S3. There are no keyboard shortcuts for review yet.
+- **Export rule, for when export is built:** only valid clips by default (PRD 6.5), using
+  `clip_overview.export_text`. Invalid and unreviewed clips are left out.
+- **No check for uploaded prompts that repeat ones already in the database**, and no way to
+  delete a prompt (prompts are retired instead).
+- **Only clip-length quality checks.** Recordings shorter than `min_clip_duration_ms` are rejected, and the Record page stops a recording automatically at `max_clip_duration_ms`. There's no silence or clipping detection (PRD 6.1), and no waveform view. Recording settings aren't shown to speakers (decided 2026-10-29).
 - **No i18n implementation** (explicitly out of scope for v1 per PRD).
-- **No CSV/text prompt upload, no GitHub-triggered upload, no dataset export generation, no usage dashboard.**
+- **No GitHub-triggered prompt upload (PRD 5.2 Option B was not chosen), no dataset export generation, no usage dashboard.**
 
 ---
 
 ## 3. Recently resolved
 
+- **Accounts without email** (decided 2026-10-29): invite links with coordinator
+  approval, usernames instead of emails, and coordinator-issued reset links, all through
+  the `accounts` Edge Function. This resolves the provisioning question. See §1.
 - **Users are created by a coordinator** (decided 2026-10-28). No self-registration.
   This resolves the provisioning half of open question 3. Remaining work: the secure
   server-side provisioning path and RLS enforcement.
@@ -231,7 +481,7 @@ justifications for the tables now in the live database.
   between speakers. `supabase db advisors` reports no issues.
 - **The DB developer handed the schema over** (2026-10-28); schema decisions now sit
   with the project lead. The `''` default on `category.id` and the leftover
-    `sentence_*` constraint names are gone.
+  `sentence_*` constraint names are gone.
 - **Profile-creation trigger fixed** (`20261028120000_…`): it inserted into
   `public.profiles`, which doesn't exist, so every new user insert failed (reproduced
   in PGlite). The same migration revokes public/anon/authenticated `EXECUTE` on the
@@ -252,6 +502,19 @@ justifications for the tables now in the live database.
 - **Authentication provider: Supabase**, behind the provider-neutral `AuthenticationProvider` interface. `AuthenticationService/` (an empty Cloudflare Worker scaffold) is unused.
 - **Anonymous contributors are not allowed** (2026-07-14). Every recording must be attributed to a registered speaker account.
 - **Styling approach resolved as SCSS + Angular Material.**
+- **Review decisions** (2026-10-29): reviewer corrections are stored on the review
+  (`review_decision.corrected_text`), not as a new prompt, since a misreading means the
+  reading was wrong, not the prompt. A corrected clip is valid and done. Reviewers may
+  review their own clips. They see who recorded and who reviewed each clip by display
+  name, and can filter by speaker and language. (An earlier same-day decision to hide
+  speakers was reversed.) Playback is deferred.
+- **Database roles now match the route roles** (2026-10-29): only coordinators manage
+  prompts, and only reviewers record review decisions (`20261030120000_prompt_editing.sql`).
+- **Editing a used prompt's text creates a new version** (decided 2026-10-29). Changing the
+  spoken text of a prompt that was recorded or skipped retires it and creates a linked
+  new version, so speakers record the corrected text and old clips keep the text they
+  were read from. Metadata is edited in place. Retiring is a toggle, except for
+  replaced versions.
 - **"Sentence" renamed to "prompt" throughout** (2026-10-28, branch `dev.dl/refactor`),
   to match the database. This covers the Angular app (models, services, components,
   the `/sentences` route, now `/prompts`, and user-facing text), StorageAdaptor (types,
@@ -276,7 +539,7 @@ justifications for the tables now in the live database.
 
 ### `src/app/core/models/clip.ts`
 
-- **TODO:** enforce the 150-char limit on skip reasons (PRD 5.1 step 4) once the skip UI is built.
+- ~~**TODO:** enforce the 150-char limit on skip reasons.~~ **Resolved:** `MAX_SKIP_REASON_LENGTH` limits the input field, and `ClipService.skipPrompt()` trims to it.
 
 ### `src/app/core/models/export.ts`
 
@@ -284,7 +547,7 @@ justifications for the tables now in the live database.
 
 ### `src/app/core/models/prompt.ts`
 
-- **QUESTION:** duplicates the `Prompt` shape from `StorageAdaptor/src/types.ts`. The original reason (no package dependency) no longer applies now that the dependency is wired in. This model should follow the Supabase `prompt` table (`text`, `secondary_text`, `language_id`, `dataset_id`, `category_id`, `external_id`, and int4 IDs), ideally using generated Supabase types. It currently has string IDs and a camelCase `secondaryText`, plus `domain`/`source` fields that don't match the table yet.
+- ~~**QUESTION:** the `Prompt` model doesn't match the Supabase table.~~ **Resolved:** it now mirrors a `next_prompts` row (int4 `id`, `secondaryText`, `languageId`, `datasetId`, `categoryId`, `externalId`, `previouslyRecorded`). Generated Supabase types could replace the hand-written row interfaces in `prompt.ts` later.
 
 ### `src/app/core/models/speaker.ts`
 
@@ -300,12 +563,25 @@ justifications for the tables now in the live database.
 
 ### `src/app/core/services/clip.ts`
 
-- **TODO:** skipped prompts are stored in memory only. They need a persistent home, which for the MVP means a Supabase table.
-- **QUESTION:** `seenPromptIds()` has no data source (the StorageAdaptor has no "recorded prompts" query), so dedupe is currently non-functional. Now answered by `next_prompts` in Supabase, which should replace both this method and the client-side filtering.
+- ~~**TODO:** skipped prompts are stored in memory only.~~ **Resolved:** skips are inserted into `prompt_skip_record`.
+- ~~**QUESTION:** `seenPromptIds()` has no data source.~~ **Resolved:** removed; `next_prompts` leaves out recorded and skipped prompts.
+- **TODO:** without Supabase, skips aren't saved anywhere.
+- **QUESTION:** `storagePath()` duplicates the adaptors' `recordings/{promptId}/{clipId}.wav` layout. Should `saveRecording` return the path it wrote instead?
+- **TODO:** expand tests to cover the Supabase inserts with a mocked client (`clip.spec.ts`).
 
 ### `src/app/core/services/prompt.ts`
 
-- **TODO:** replace the 10 hardcoded mock prompts with queries against the Supabase `prompt` table (open question 4 resolved).
+- ~~**TODO:** replace the mock prompts with Supabase queries.~~ **Resolved:** `nextPrompts()` calls `next_prompts`; the mock data moved to `mock-prompts.ts` for deployments without Supabase.
+- **TODO:** expand tests to cover the Supabase path with a mocked client (`prompt.spec.ts`).
+
+### `src/app/core/services/mock-prompts.ts`
+
+- **TODO:** the mock has no recording history, so recorded and skipped prompts are offered again in later batches.
+
+### `supabase/functions/accounts/index.ts`
+
+- **TODO:** optional Google sign-in with an email allowlist, for operators who want verified emails.
+- **TODO:** QR codes for invite links, for in-person sign-up sessions.
 
 ### `src/app/features/admin/admin-page.ts`
 
@@ -317,15 +593,39 @@ justifications for the tables now in the live database.
 
 ### `src/app/features/record/record-page/record-page.ts`
 
-- **TODO:** filtering already-seen prompts client-side only works with in-memory storage. A Supabase query should exclude them server-side instead.
+- ~~**TODO:** filtering already-seen prompts client-side.~~ **Resolved:** `next_prompts` does it server-side. The page only excludes prompts already in the current, unsubmitted batch.
+- **TODO:** warn before leaving a batch with recordings that weren't submitted.
+
+### `src/app/features/record/recording-controls/recording-controls.ts`
+
+- **QUESTION:** PRD 5.1 step 7 calls the per-prompt button "Submit", but step 9 also submits the whole batch. The per-prompt button is "Accept" and the batch button is "Submit recordings".
 
 ### `src/app/features/review/review-page.ts`
 
-- **TODO:** audio playback + waveform, single-click valid/invalid, filters by prompt/contributor/status/date (PRD 5.3, 6.4).
+- ~~**TODO:** single-click valid/invalid, filters by prompt/status/date.~~ **Resolved:** built (see §1).
+- **TODO:** audio playback and a waveform (PRD 6.4). These need a way to read recordings back through the StorageAdaptor, from shared storage such as S3.
+- **TODO:** keyboard shortcuts for faster review.
+- ~~**QUESTION:** where does PRD 6.4's "filter by contributor" go?~~ **Resolved (2026-10-29):** on the Review page. Reviewers now see who recorded each clip and can filter by speaker.
+
+### `supabase/migrations/20261103120000_review_people.sql`
+
+- ~~**QUESTION:** new accounts get their email address as their display name.~~ **Resolved:** invited people get the display name the coordinator chose (taken from the user metadata in `create_profile_for_new_user()`, `20261104120000_accounts.sql`), and coordinators can change it on the Admin page. Only dashboard-created accounts still default to their email.
 
 ### `src/app/features/prompt-management/prompt-management-page.ts`
 
-- **TODO:** CSV/text upload with language/dataset/domain metadata (PRD 5.2, 6.2).
+- ~~**TODO:** CSV/text upload with language/dataset/domain metadata.~~ **Resolved:** built as PRD 5.2 Option A (see §1).
+
+### `supabase/migrations/20261031120000_dataset_management.sql`
+
+- **QUESTION:** moving a dataset's prompts to a new language or category leaves the old one in place, even if nothing uses it any more. Should unused languages and categories be cleaned up, or hidden from the dropdowns?
+
+### `src/app/core/services/prompt-import.ts`
+
+- **TODO:** expand tests to cover the Supabase inserts with a mocked client (the page spec uses a fake service).
+
+### `supabase/migrations/20261029120000_allow_prompt_management.sql`
+
+- ~~**TODO:** editing and retiring prompts.~~ **Resolved** in `20261030120000_prompt_editing.sql`.
 
 ### `src/app/layout/nav.html`
 
@@ -345,7 +645,7 @@ These items appeared in the previous version of this list, but their comments ar
 
 - Data APIs and Supabase RLS must enforce the same authorization as the route guards (was `authentication-state.service.ts`).
 - Should coordinators, reviewers, or operators also be allowed to record? The PRD doesn't define a route-to-role matrix (was `route-permissions.ts`; the roles now live in `authorization-policy.ts`).
-- Password reset and OAuth on the login page (was `login-page.ts`). Registration was dropped from this item: coordinators create users.
+- ~~Password reset and OAuth on the login page.~~ **Resolved:** coordinator reset links replace email resets. OAuth remains a possible add-on (see §2).
 - Browser clients must only use a Supabase anon/publishable key, and coordinator user administration needs a server-side/Edge Function path with the service-role key (was `StorageAdaptor/src/auth/types.ts`).
 - `ConfigService` config was hardcoded (was `config.ts`). **Resolved:** config is now fetched at runtime.
 
@@ -354,11 +654,11 @@ These items appeared in the previous version of this list, but their comments ar
 - ~~**TODO:** add a `review_decision` table.~~ **Resolved:** added, one decision per clip.
 - **QUESTION:** is `prompt.external_id` unique within a dataset? Assumed yes.
 - ~~**QUESTION:** what was the hosted draft's `prompt.text_id` for?~~ **Resolved:** dropped. `external_id` covers linking prompts to other systems, and nothing else needed grouping.
-- **TODO:** index `clip_record (prompt_id)` once Review filters clips by prompt or Admin counts clips per prompt. The Supabase performance advisor lists it, along with other unindexed foreign keys, as INFO. Those others are on columns that are rarely deleted or joined on (prompts are retired, not deleted), so they're deliberately left unindexed.
+- ~~**TODO:** index `clip_record (prompt_id)`.~~ **Resolved:** added in `20261030120000_prompt_editing.sql` for the Prompts page's usage counts. The Supabase performance advisor lists it, along with other unindexed foreign keys, as INFO. Those others are on columns that are rarely deleted or joined on (prompts are retired, not deleted), so they're deliberately left unindexed.
 - ~~**QUESTION:** when are `speaker_prompt` rows written, and how does an invalid clip return its prompt to the pool?~~ **Resolved:** `speaker_prompt` was replaced by `prompt_skip_record`, and availability is derived in `next_prompts` (see §3). Its `previously_recorded` flag supports the "you've recorded this before, re-recording is fine" note.
-- **QUESTION:** should reviewers be prevented from reviewing their own clips? Currently allowed.
+- ~~**QUESTION:** should reviewers be prevented from reviewing their own clips?~~ **Resolved (2026-10-29):** no. Reviewers may review their own clips, to suit small communities.
 - **TODO:** allowed skip reasons should come from the community configuration (the Record page collects one free-text reason today).
-- **TODO:** coordinator write access to reference data and prompts (uploading and retiring), once Prompt Management is built. Reviewer access to clips and decisions is done.
+- ~~**TODO:** coordinator write access to reference data and prompts.~~ **Resolved:** uploading, editing, and retiring prompts and datasets are done, along with renaming datasets and moving a dataset's prompts to a new language or category. Renaming a language or category for every dataset at once, or deleting one, isn't built.
 
 ---
 
@@ -373,8 +673,5 @@ Ranked by how much they block the Supabase + S3 MVP:
    authenticated with the user's session (needs verifying against the current Supabase
    docs), presigned upload URLs from an Edge Function, or short-lived scoped credentials.
    This choice also determines how RLS ties clip objects to `auth.users.id`.
-2. **Coordinator provisioning path.** Decided that coordinators create users. Still to
-   design: the Edge Function (service-role) flow, what a coordinator enters, and how
-   initial passwords or invites reach the speaker.
-3. **Role matrix for recording.** Can non-speaker roles record?
-4. **Export flow: in-app vs. external (Q6).** Shapes whether `ExportPage` gets built at all.
+2. **Role matrix for recording.** Can non-speaker roles record?
+3. **Export flow: in-app vs. external (Q6).** Shapes whether `ExportPage` gets built at all.

@@ -60,7 +60,21 @@ a throwaway project, never on one with real recordings or users.
 
 :::
 
-## 3. Turn off self sign-up
+## 3. Deploy the accounts function
+
+People get accounts through invite links instead of signing up themselves, and
+Supabase never sends them an email. A small server-side function in this repository
+(`supabase/functions/accounts`) creates and manages those accounts. Deploy it once:
+
+```bash
+supabase functions deploy accounts
+```
+
+If Docker isn't installed, add `--use-api`. Supabase supplies the keys the function
+needs; there's nothing to configure. Edge Functions are included in every Supabase
+plan, and this one runs once per sign-up, approval, or password reset.
+
+## 4. Turn off self sign-up
 
 Users are created by a coordinator; people can't register themselves. Hosted
 Supabase projects allow sign-up by default, and the app's publishable key is
@@ -74,10 +88,10 @@ In the dashboard, go to **Authentication → Sign In / Providers** and turn off
 configures a local Supabase stack unless it's pushed with
 `supabase config push`.
 
-## 4. Create the first coordinator
+## 5. Create the first coordinator
 
-There's no user-management screen yet, so the first account is set up by
-hand:
+The first coordinator is set up by hand. Everyone else is invited from the app (see
+step 9).
 
 1. In the dashboard, go to **Authentication → Users → Add user** and create
    the account with an email and password. A database trigger automatically
@@ -90,36 +104,7 @@ hand:
    where username = 'coordinator@example.org';
    ```
 
-The available roles are `speaker`, `reviewer`, `coordinator`, and `operator`.
-Create other users the same way until coordinator user management is built.
-
-## 5. Load prompts
-
-There's no prompt upload page yet. Add rows with the dashboard's **Table
-Editor** (which can import CSV files) or the **SQL Editor**, in this order,
-since each table refers to the ones before it:
-
-1. `language`: e.g. `id = 'en'`, `display_name = 'English'`.
-2. `category` (optional): themes or kinds of prompt, e.g. `nature`.
-3. `dataset`: one row per batch of prompts. `created_by` must be an existing
-   user's ID, so do this after step 4.
-4. `prompt`: the text speakers read, each with a `language_id` and
-   `dataset_id`. Use `external_id` for an identifier from another system, if
-   you need to link recordings back to it.
-
-For example:
-
-```sql
-insert into public.language (id, display_name) values ('en', 'English');
-
-insert into public.dataset (id, name, created_by)
-select 'starter', 'Starter prompts', id
-from public.profile where username = 'coordinator@example.org';
-
-insert into public.prompt (text, language_id, dataset_id) values
-  ('The quick brown fox jumps over the lazy dog.', 'en', 'starter'),
-  ('How are you today?', 'en', 'starter');
-```
+Sign in with that email address. (Invited people sign in with a username instead.)
 
 ## 6. Connect the app
 
@@ -144,8 +129,92 @@ database.
 
 Then start the app and sign in as the coordinator.
 
+## 7. Load prompts
+
+Sign in to the app as the coordinator and open **Prompts** in the header. It's
+only shown to coordinators. Open the **Upload** tab, then:
+
+1. **Choose a file.** A `.txt` file has one prompt per line. A `.tsv`
+   (tab-separated) or `.psv` (pipe-separated) file has one prompt per row and a
+   header row with a `text` column, plus optional `secondary_text` and
+   `external_id` columns. There's no quoting, so prompts can contain commas and
+   quotes freely (but not the separator). CSV isn't supported; save as TSV
+   instead. Use `external_id` for an
+   identifier from another system, if you need to link recordings back to it.
+   The page shows how many prompts it found and previews the first few.
+2. **Describe the prompts.** Choose their language and dataset (a batch of
+   prompts, such as one file), and optionally a category (a theme or kind of
+   prompt, such as "numbers"). Each dropdown lets you create a new entry.
+3. Select **Add prompts**. Speakers can record them straight away.
+
+The **Browse and edit** tab lists existing prompts, and can show only prompts speakers have skipped. Coordinators can edit a prompt's text
+and metadata, retire prompts with a reason or make them active again (one at a time, or
+several at once with one reason for all), change the language,
+dataset, or category of several prompts at once, and read speakers' skip reasons and
+suggested corrections. Editing the text of a prompt that has already been recorded or
+skipped retires it and creates a new, linked version, so speakers record the corrected
+text and existing recordings keep the text they were read from.
+
+The **Datasets** tab lists datasets. Coordinators can retire a dataset (or several at once)
+so none of its prompts are offered to speakers, and make it active again later; each
+prompt keeps its own status. Editing a dataset changes its name and source, and moves its
+prompts to a different language or category, or to a new one created just for that
+dataset. Other datasets aren't affected.
+
+You can also add rows with the dashboard's **Table Editor** or **SQL Editor**.
+Add them in this order, since each table refers to the ones before it:
+`language`, `category` (optional), `dataset`, then `prompt`. For example:
+
+```sql
+insert into public.language (id, display_name) values ('en', 'English');
+
+insert into public.dataset (id, name, created_by)
+select 'starter', 'Starter prompts', id
+from public.profile where username = 'coordinator@example.org';
+
+insert into public.prompt (text, language_id, dataset_id) values
+  ('The quick brown fox jumps over the lazy dog.', 'en', 'starter'),
+  ('How are you today?', 'en', 'starter');
+```
+
+## 8. Reviewers
+
+Give anyone who reviews recordings the `reviewer` role (see step 9). The **Review** page
+lists clips that haven't been reviewed yet. A reviewer marks each one **Valid** or
+**Invalid** (with an optional reason), or corrects its text to match what the speaker
+actually said, which marks it valid. Invalid clips are offered back to the speaker to
+record again and aren't exported. Reviewers can filter by language and speaker, and see
+who recorded and who reviewed each clip by **display name**, which coordinators choose
+when inviting someone (see step 9). Audio playback on the Review page isn't available
+yet.
+
+## 9. Adding people
+
+Coordinators manage people on the **Admin** page. No email is sent at any point.
+
+1. **Invite someone.** Enter their display name (shown to reviewers) and roles, and
+   choose how many days the link stays valid (7 by default). Copy the link that appears
+   and share it with that person, for example by text message or in person. It's shown
+   only once, because only a scrambled form of it is stored.
+2. **They create their account.** The link lets them choose a username and password.
+   Each link works once.
+3. **Approve them.** Their account waits as "Waiting for approval" until a coordinator
+   selects **Approve**, so a link that ends up with the wrong person can't be used to get
+   in. They can then sign in with their username.
+
+On the same page, coordinators can change someone's display name or roles, disable or
+re-enable an account (disabling signs the person out straight away, even if they're in
+the middle of using the app; their recordings are kept),
+cancel unused invites, and **create a password reset link** for someone who has forgotten
+their password. Reset links also work once, and expire after 24 hours.
+
+The available roles are `speaker`, `reviewer`, `coordinator`, and `operator`. There must
+always be at least one active coordinator, and coordinators can't remove their own
+coordinator role.
+
 ## Later
 
-Once password reset or email invites are built, add the deployed site's
+If email-based features are ever added (for example, Supabase's own password reset
+emails), add the deployed site's
 address under **Authentication → URL Configuration** (Site URL and Redirect
 URLs) so emailed links point to the right place.
