@@ -1,1 +1,12 @@
 cspell.json
+
+# Lockfiles and build output
+package-lock.json
+**/dist/
+**/build/
+**/coverage/
+docs/.docusaurus/
+supabase/.temp/
+
+# The old React app, kept for reference only
+SpeechRecorderUIArchive/

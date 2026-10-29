@@ -1,0 +1,2 @@
+# Format staged files with Prettier (configured in package.json "lint-staged").
+npx --no -- lint-staged
