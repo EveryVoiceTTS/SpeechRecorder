@@ -1,32 +1,56 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatSnackBar } from '@angular/material/snack-bar';
 
-import { Prompt } from '../../../core/models/prompt';
+import { AuthenticationStateService } from '../../../core/auth/authentication-state.service';
+import { RecordedTake } from '../../../core/models/clip';
+import { Prompt, PromptFilter, PromptFilterOptions } from '../../../core/models/prompt';
 import { DEFAULT_BATCH_SIZE } from '../../../core/models/session';
 import { AudioRecorderService } from '../../../core/services/audio-recorder';
 import { ClipService } from '../../../core/services/clip';
 import { ConfigService } from '../../../core/services/config';
 import { PromptService } from '../../../core/services/prompt';
-import { AuthenticationStateService } from '../../../core/auth/authentication-state.service';
 
-import { BatchProgress } from '../batch-progress/batch-progress';
-import { RecordingControls } from '../recording-controls/recording-controls';
+import { BatchProgress, SlotStatus } from '../batch-progress/batch-progress';
 import { PromptDisplay } from '../prompt-display/prompt-display';
+import { PromptFilters } from '../prompt-filters/prompt-filters';
+import { RecordingControls } from '../recording-controls/recording-controls';
 
-interface PendingClip {
-  blob: Blob;
-  durationMs: number;
+/** A recording of one prompt, kept in the browser until the batch is submitted. */
+interface Take extends Omit<RecordedTake, 'prompt'> {
+  /** Object URL for listening back. */
   url: string;
+  accepted: boolean;
+}
+
+/** One prompt in the current batch, and the speaker's recording of it (if any). */
+interface BatchSlot {
+  prompt: Prompt;
+  take: Take | null;
 }
 
 /**
- * The core recording flow (PRD 5.1): pick a batch of prompts, record ->
- * play back -> submit or re-record, repeat, then celebrate at the end of
- * the batch.
+ * - loading: fetching filter options or a batch of prompts
+ * - active: the speaker is working through the batch
+ * - submitting: saving the batch
+ * - complete: the batch was saved; show the congratulations screen
+ * - ended: the speaker chose to stop for now
+ * - error: prompts couldn't be loaded
+ */
+type PageStatus = 'loading' | 'active' | 'submitting' | 'complete' | 'ended' | 'error';
+
+/**
+ * The core recording flow (PRD 5.1), modelled on CommonVoice (PRD 7): the
+ * speaker gets a batch of up to 5 prompts, records and accepts each one
+ * (listening back first), then submits the whole batch.
+ *
+ * Keyboard shortcuts: Space starts/stops recording, Enter accepts the current
+ * recording (or submits once all are accepted), S skips the current prompt,
+ * and 1-5 go to that prompt in the batch.
  */
 @Component({
   selector: 'app-record-page',
-  imports: [BatchProgress, PromptDisplay, RecordingControls, MatButtonModule],
+  imports: [BatchProgress, PromptDisplay, PromptFilters, RecordingControls, MatButtonModule],
   templateUrl: './record-page.html',
   styleUrl: './record-page.scss',
   host: {
@@ -38,168 +62,325 @@ export class RecordPage {
   private readonly clipService = inject(ClipService);
   private readonly configService = inject(ConfigService);
   private readonly authentication = inject(AuthenticationStateService);
+  private readonly snackBar = inject(MatSnackBar);
   protected readonly recorder = inject(AudioRecorderService);
 
-  protected readonly loading = signal(true);
-  protected readonly batch = signal<Prompt[]>([]);
+  protected readonly status = signal<PageStatus>('loading');
+  protected readonly errorMessage = signal('');
+  protected readonly filterOptions = signal<PromptFilterOptions | null>(null);
+  protected readonly filter = signal<PromptFilter>({
+    languageId: null,
+    datasetId: null,
+    categoryId: null,
+    randomized: true,
+  });
+  protected readonly slots = signal<BatchSlot[]>([]);
   protected readonly currentIndex = signal(0);
-  protected readonly completedInBatch = signal(0);
-  protected readonly batchComplete = signal(false);
-  protected readonly pendingClip = signal<PendingClip | null>(null);
   protected readonly tooShort = signal(false);
+  protected readonly submittedCount = signal(0);
+  private skipInProgress = false;
 
-  protected readonly currentPrompt = computed<Prompt | null>(
-    () => this.batch()[this.currentIndex()] ?? null,
+  protected readonly currentSlot = computed(() => this.slots()[this.currentIndex()] ?? null);
+  protected readonly isRecording = computed(() => this.recorder.state() === 'recording');
+  protected readonly slotStatuses = computed(() => this.slots().map(slotStatus));
+  protected readonly hasTakes = computed(() => this.slots().some((slot) => slot.take !== null));
+  protected readonly submittedLabel = computed(() => recordingCount(this.submittedCount()));
+  protected readonly allAccepted = computed(
+    () => this.slots().length > 0 && this.slots().every((slot) => slot.take?.accepted),
   );
 
   constructor() {
-    void this.loadBatch();
+    // Stop the microphone and free audio memory if the speaker navigates away.
+    // TODO: warn before leaving a batch with recordings that weren't submitted.
+    inject(DestroyRef).onDestroy(() => this.clearSlots());
+    void this.initialize();
+  }
+
+  protected async onFilterChange(filter: PromptFilter): Promise<void> {
+    this.filter.set(filter);
+    await this.loadBatch();
   }
 
   protected async startNextBatch(): Promise<void> {
     await this.loadBatch();
   }
 
-  protected async onRecordStart(): Promise<void> {
-    await this.recorder.start();
+  protected stopForNow(): void {
+    this.status.set('ended');
   }
 
-  protected async onRecordStop(): Promise<void> {
-    const result = await this.recorder.stop();
-    const minDurationMs = this.configService.getConfig().recording.minClipDurationMs;
+  protected retry(): void {
+    void (this.filterOptions() ? this.loadBatch() : this.initialize());
+  }
 
-    if (result.durationMs < minDurationMs) {
-      this.tooShort.set(true);
-      this.pendingClip.set(null);
+  protected async toggleRecording(): Promise<void> {
+    if (this.isRecording()) {
+      await this.stopRecording();
+    } else {
+      await this.startRecording();
+    }
+  }
+
+  /** Accepts the current recording and moves on to the next prompt (PRD 5.1 steps 7-8). */
+  protected acceptTake(): void {
+    const take = this.currentSlot()?.take;
+    if (!take || take.accepted) {
       return;
     }
+    this.replaceTake(this.currentIndex(), { ...take, accepted: true });
 
+    const slots = this.slots();
+    const nextAfterCurrent = slots.findIndex(
+      (slot, i) => i > this.currentIndex() && !slot.take?.accepted,
+    );
+    const next =
+      nextAfterCurrent >= 0 ? nextAfterCurrent : slots.findIndex((slot) => !slot.take?.accepted);
+    if (next >= 0) {
+      this.selectSlot(next);
+    }
+  }
+
+  protected async reRecord(): Promise<void> {
+    this.replaceTake(this.currentIndex(), null);
+    await this.startRecording();
+  }
+
+  protected selectSlot(index: number): void {
+    if (this.isRecording() || index < 0 || index >= this.slots().length) {
+      return;
+    }
+    this.recorder.reset();
     this.tooShort.set(false);
-    this.pendingClip.set({
-      blob: result.blob,
-      durationMs: result.durationMs,
-      url: URL.createObjectURL(result.blob),
-    });
+    this.currentIndex.set(index);
   }
 
-  protected onReRecord(): void {
-    this.discardPendingClip();
-    this.tooShort.set(false);
-    this.recorder.reset();
-  }
-
-  protected async onSubmit(): Promise<void> {
-    const clip = this.pendingClip();
-    const prompt = this.currentPrompt();
-    if (!clip || !prompt) {
+  /**
+   * Skips the current prompt (PRD 5.1 step 4) and puts a new prompt in its
+   * place, so the batch stays full while prompts remain.
+   */
+  protected async skip(reason: string): Promise<void> {
+    const slot = this.currentSlot();
+    if (!slot || this.isRecording() || this.skipInProgress) {
       return;
     }
+    this.skipInProgress = true;
+    const index = this.currentIndex();
+
+    try {
+      await this.clipService.skipPrompt(slot.prompt.id, reason);
+      const batchIds = this.slots().map((s) => s.prompt.id);
+      const [replacement] = await this.promptService.nextPrompts(this.filter(), 1, batchIds);
+
+      this.replaceTake(index, null);
+      this.slots.update((slots) =>
+        replacement
+          ? slots.map((s, i) => (i === index ? { prompt: replacement, take: null } : s))
+          : slots.filter((_, i) => i !== index),
+      );
+      this.currentIndex.set(Math.min(index, Math.max(this.slots().length - 1, 0)));
+      this.tooShort.set(false);
+      this.snackBar.open('Prompt skipped', undefined, { duration: 2500 });
+    } catch (error) {
+      this.snackBar.open(messageOf(error), 'Dismiss');
+    } finally {
+      this.skipInProgress = false;
+    }
+  }
+
+  /** Saves every recording in the batch (PRD 5.1 step 9). */
+  protected async submitBatch(): Promise<void> {
     const speakerId = this.currentSpeakerId();
-    if (!speakerId) {
+    if (!this.allAccepted() || this.status() !== 'active' || !speakerId) {
+      return;
+    }
+    const takes: RecordedTake[] = this.slots().flatMap(({ prompt, take }) =>
+      take
+        ? [
+            {
+              prompt,
+              clipId: take.clipId,
+              audio: take.audio,
+              durationMs: take.durationMs,
+              sampleRate: take.sampleRate,
+              recordedAt: take.recordedAt,
+            },
+          ]
+        : [],
+    );
+
+    this.status.set('submitting');
+    try {
+      await this.clipService.submitRecordings(speakerId, takes);
+    } catch (error) {
+      this.status.set('active');
+      this.snackBar.open(`Couldn't save your recordings: ${messageOf(error)}`, 'Dismiss');
       return;
     }
 
-    await this.clipService.saveRecording({
-      clipId: crypto.randomUUID(),
-      promptId: prompt.id,
-      speakerId,
-      audioData: clip.blob,
-      durationMs: clip.durationMs,
-      sampleRate: this.configService.getConfig().recording.samplingRate,
-      recordedAt: new Date(),
+    this.submittedCount.set(takes.length);
+    this.clearSlots();
+    this.status.set('complete');
+    this.snackBar.open(`${recordingCount(takes.length)} submitted`, undefined, {
+      duration: 4000,
     });
-
-    this.discardPendingClip();
-    this.recorder.reset();
-    this.advance();
-  }
-
-  protected async onSkip(reason: string): Promise<void> {
-    const prompt = this.currentPrompt();
-    if (!prompt) {
-      return;
-    }
-    const speakerId = this.currentSpeakerId();
-    if (!speakerId) {
-      return;
-    }
-
-    await this.clipService.skipPrompt({
-      promptId: prompt.id,
-      speakerId,
-      reason,
-      skippedAt: new Date(),
-    });
-
-    this.recorder.reset();
-    this.advance();
   }
 
   protected onKeydown(event: KeyboardEvent): void {
-    const target = event.target as HTMLElement | null;
-    if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) {
       return;
     }
-    if (this.batchComplete() || this.loading()) {
+    if (this.status() !== 'active' || !this.currentSlot()) {
+      return;
+    }
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    if (target && isTextEntry(target)) {
       return;
     }
 
-    if (event.code === 'Space') {
-      event.preventDefault();
-      if (this.recorder.state() === 'idle') {
-        void this.onRecordStart();
-      } else if (this.recorder.state() === 'recording') {
-        void this.onRecordStop();
+    if (/^[1-9]$/.test(event.key)) {
+      this.selectSlot(Number(event.key) - 1);
+    } else if (event.key === 's' || event.key === 'S') {
+      void this.skip('');
+    } else if (event.key === ' ' || event.key === 'Enter') {
+      // A focused button already responds to Space and Enter; let it.
+      if (target && isActivatable(target)) {
+        return;
       }
-    } else if (event.code === 'Enter' && this.pendingClip() && !this.tooShort()) {
       event.preventDefault();
-      void this.onSubmit();
+      if (event.key === ' ') {
+        void this.toggleRecording();
+      } else if (this.allAccepted()) {
+        void this.submitBatch();
+      } else {
+        this.acceptTake();
+      }
     }
+  }
+
+  private async initialize(): Promise<void> {
+    this.status.set('loading');
+    try {
+      const options = await this.promptService.filterOptions();
+      const communityLanguage = this.configService.getConfig().community.languageCode;
+      // Retired datasets have nothing to record.
+      this.filterOptions.set({
+        ...options,
+        datasets: options.datasets.filter((dataset) => !dataset.retired),
+      });
+      this.filter.update((filter) => ({
+        ...filter,
+        languageId: options.languages.some((l) => l.id === communityLanguage)
+          ? communityLanguage
+          : null,
+      }));
+    } catch (error) {
+      this.showError(error);
+      return;
+    }
+    await this.loadBatch();
   }
 
   private async loadBatch(): Promise<void> {
-    this.loading.set(true);
-    const speakerId = this.currentSpeakerId();
-    if (!speakerId) {
-      this.batch.set([]);
-      this.loading.set(false);
+    this.status.set('loading');
+    this.clearSlots();
+    try {
+      const prompts = await this.promptService.nextPrompts(this.filter(), DEFAULT_BATCH_SIZE);
+      this.slots.set(prompts.map((prompt) => ({ prompt, take: null })));
+      this.currentIndex.set(0);
+      this.status.set('active');
+    } catch (error) {
+      this.showError(error);
+    }
+  }
+
+  private async startRecording(): Promise<void> {
+    this.tooShort.set(false);
+    try {
+      await this.recorder.start();
+    } catch {
+      this.snackBar.open(
+        "Couldn't use your microphone. Check that this site is allowed to use it.",
+        'Dismiss',
+      );
+    }
+  }
+
+  private async stopRecording(): Promise<void> {
+    const result = await this.recorder.stop();
+    if (result.durationMs < this.configService.getConfig().recording.minClipDurationMs) {
+      this.tooShort.set(true);
       return;
     }
-
-    // TODO: filtering out already-seen prompts client-side only works
-    // because storage is in-memory for now. A real backend should accept an
-    // excludePromptIds-style filter instead. See
-    // internal_documentation/implementation-plan.md open questions 1 and 8.
-    const seen = this.clipService.seenPromptIds(speakerId);
-    const prompts = await this.promptService.listPrompts({ randomized: true });
-    const nextBatch = prompts.filter((prompt) => !seen.has(prompt.id)).slice(0, DEFAULT_BATCH_SIZE);
-
-    this.batch.set(nextBatch);
-    this.currentIndex.set(0);
-    this.completedInBatch.set(0);
-    this.batchComplete.set(false);
-    this.loading.set(false);
+    this.replaceTake(this.currentIndex(), {
+      clipId: crypto.randomUUID(),
+      audio: result.blob,
+      durationMs: result.durationMs,
+      sampleRate: result.sampleRate,
+      recordedAt: new Date(),
+      url: URL.createObjectURL(result.blob),
+      accepted: false,
+    });
   }
 
-  private advance(): void {
-    this.completedInBatch.update((n) => n + 1);
-    if (this.currentIndex() + 1 < this.batch().length) {
-      this.currentIndex.update((i) => i + 1);
-    } else {
-      this.batchComplete.set(true);
+  /** Sets a slot's take, freeing the previous recording's audio if it's being replaced. */
+  private replaceTake(index: number, take: Take | null): void {
+    const previous = this.slots()[index]?.take;
+    if (previous && previous.url !== take?.url) {
+      URL.revokeObjectURL(previous.url);
     }
+    this.slots.update((slots) => slots.map((slot, i) => (i === index ? { ...slot, take } : slot)));
   }
 
-  private discardPendingClip(): void {
-    const clip = this.pendingClip();
-    if (clip) {
-      URL.revokeObjectURL(clip.url);
+  private clearSlots(): void {
+    for (const slot of this.slots()) {
+      if (slot.take) {
+        URL.revokeObjectURL(slot.take.url);
+      }
     }
-    this.pendingClip.set(null);
+    this.slots.set([]);
+    this.recorder.reset();
+    this.tooShort.set(false);
+  }
+
+  private showError(error: unknown): void {
+    this.errorMessage.set(messageOf(error));
+    this.status.set('error');
   }
 
   private currentSpeakerId(): string | null {
     const state = this.authentication.authenticationState();
     return state.status === 'authenticated' ? state.session.user.id : null;
   }
+}
+
+function slotStatus(slot: BatchSlot): SlotStatus {
+  if (!slot.take) {
+    return 'empty';
+  }
+  return slot.take.accepted ? 'accepted' : 'pending';
+}
+
+/** "1 recording", "5 recordings". */
+function recordingCount(count: number): string {
+  return `${count} recording${count === 1 ? '' : 's'}`;
+}
+
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
+/** Elements where typing should never trigger a shortcut. */
+function isTextEntry(element: HTMLElement): boolean {
+  return (
+    element.isContentEditable ||
+    ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName) ||
+    element.getAttribute('role') === 'combobox'
+  );
+}
+
+/** Elements that already do something when Space or Enter is pressed on them. */
+function isActivatable(element: HTMLElement): boolean {
+  return (
+    ['BUTTON', 'A', 'AUDIO'].includes(element.tagName) || element.getAttribute('role') === 'button'
+  );
 }

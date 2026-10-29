@@ -9,11 +9,16 @@
   margin: 1rem 0;
 }
 
-.prompt-display__meta {
+.prompt-display__secondary {
+  font-size: 1.125rem;
   text-align: center;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  font-size: 0.75rem;
+  color: var(--mat-sys-on-surface-variant);
+  margin: 0 0 1rem;
+}
+
+.prompt-display__note {
+  text-align: center;
+  font-size: 0.875rem;
   color: var(--mat-sys-on-surface-variant);
   margin: 0;
 }

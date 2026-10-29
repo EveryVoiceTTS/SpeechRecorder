@@ -1,2 +1,21 @@
-<mat-progress-bar mode="determinate" [value]="percent()" />
-<p class="progress__label">{{ completed() }} of {{ total() }} in this batch</p>
+<ol class="batch-progress" aria-label="Prompts in this batch">
+  @for (status of statuses(); track $index) {
+    <li>
+      <button
+        type="button"
+        class="batch-progress__pill"
+        [class.batch-progress__pill--current]="$index === currentIndex()"
+        [matButton]="appearance[status]"
+        [attr.aria-current]="$index === currentIndex() ? 'step' : null"
+        [attr.aria-label]="pillLabel(status, $index)"
+        (click)="selectSlot.emit($index)"
+      >
+        @if (status === 'accepted') {
+          <mat-icon aria-hidden="true">check</mat-icon>
+        }
+        {{ $index + 1 }}
+      </button>
+    </li>
+  }
+</ol>
+<p class="batch-progress__label">{{ acceptedCount() }} of {{ statuses().length }} recorded</p>

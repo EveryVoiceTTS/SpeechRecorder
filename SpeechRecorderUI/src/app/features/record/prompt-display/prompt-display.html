@@ -1,6 +1,13 @@
 <mat-card appearance="outlined" class="prompt-display">
   <mat-card-content>
-    <p class="prompt-display__meta">{{ prompt().dataset }} &middot; {{ prompt().domain }}</p>
+    @if (prompt().previouslyRecorded) {
+      <p class="prompt-display__note">
+        Your earlier recording of this prompt couldn't be used. Please record it again.
+      </p>
+    }
     <p class="prompt-display__text">{{ prompt().text }}</p>
+    @if (prompt().secondaryText; as secondaryText) {
+      <p class="prompt-display__secondary">{{ secondaryText }}</p>
+    }
   </mat-card-content>
 </mat-card>

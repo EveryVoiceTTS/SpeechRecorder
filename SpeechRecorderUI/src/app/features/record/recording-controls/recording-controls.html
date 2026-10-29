@@ -1,23 +1,11 @@
 <div class="recording-controls">
-  @if (recorderState() === 'idle') {
-    <button
-      type="button"
-      mat-fab
-      class="record-button"
-      aria-label="Start recording"
-      (click)="record.emit()"
-    >
-      <mat-icon>mic</mat-icon>
-    </button>
-  }
-
-  @if (recorderState() === 'recording') {
+  @if (recording()) {
     <button
       type="button"
       mat-fab
       class="record-button record-button--active"
       aria-label="Stop recording"
-      (click)="stop.emit()"
+      (click)="toggleRecording.emit()"
     >
       <mat-icon>stop</mat-icon>
     </button>
@@ -27,36 +15,55 @@
       [value]="level() * 100"
       aria-label="Microphone input level"
     />
-  }
-
-  @if (recorderState() === 'stopped') {
+  } @else {
     @if (tooShort()) {
-      <p class="recording-controls__error">Recording was too short -- try again.</p>
-      <button type="button" mat-stroked-button (click)="reRecord.emit()">Re-record</button>
-    } @else {
-      @if (pendingClipUrl(); as url) {
-        <audio [src]="url" controls></audio>
-      }
-      <div class="recording-controls__actions">
-        <button type="button" mat-flat-button (click)="submit.emit()">Submit</button>
-        <button type="button" mat-stroked-button (click)="reRecord.emit()">Re-record</button>
-      </div>
+      <p class="recording-controls__error" role="alert">
+        That recording was too short. Please try again.
+      </p>
     }
-  }
 
-  @if (recorderState() !== 'recording') {
+    @if (takeUrl(); as url) {
+      <audio [src]="url" controls aria-label="Your recording"></audio>
+      <div class="recording-controls__actions">
+        @if (takeAccepted()) {
+          <p class="recording-controls__accepted">
+            <mat-icon aria-hidden="true">check_circle</mat-icon> Accepted
+          </p>
+        } @else {
+          <button type="button" matButton="filled" (click)="accept.emit()">Accept</button>
+        }
+        <button type="button" matButton="outlined" (click)="reRecord.emit()">Re-record</button>
+      </div>
+    } @else {
+      <button
+        type="button"
+        mat-fab
+        class="record-button"
+        aria-label="Start recording"
+        (click)="toggleRecording.emit()"
+      >
+        <mat-icon>mic</mat-icon>
+      </button>
+    }
+
     <div class="recording-controls__skip">
       @if (showSkipReason()) {
         <mat-form-field appearance="outline" class="recording-controls__skip-reason">
           <mat-label>Reason (optional)</mat-label>
-          <input matInput #reasonInput type="text" maxlength="150" />
+          <input
+            matInput
+            #reasonInput
+            type="text"
+            [attr.maxlength]="maxSkipReasonLength"
+            (keydown.enter)="confirmSkip(reasonInput.value)"
+          />
         </mat-form-field>
-        <button type="button" mat-button (click)="confirmSkip(reasonInput.value)">
+        <button type="button" matButton (click)="confirmSkip(reasonInput.value)">
           Confirm skip
         </button>
-        <button type="button" mat-button (click)="toggleSkipReason()">Cancel</button>
+        <button type="button" matButton (click)="toggleSkipReason()">Cancel</button>
       } @else {
-        <button type="button" mat-button (click)="toggleSkipReason()">Skip this prompt</button>
+        <button type="button" matButton (click)="toggleSkipReason()">Skip this prompt</button>
       }
     </div>
   }

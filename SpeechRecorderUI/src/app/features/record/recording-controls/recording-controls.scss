@@ -35,3 +35,11 @@
 .recording-controls__skip-reason {
   width: 16rem;
 }
+
+.recording-controls__accepted {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin: 0;
+  color: var(--mat-sys-primary);
+}

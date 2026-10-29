@@ -5,16 +5,17 @@ import { Prompt } from '../../../core/models/prompt';
 import { PromptDisplay } from './prompt-display';
 
 const PROMPT: Prompt = {
-  id: 'prompt-001',
+  id: 1,
   text: 'The sun rises over the mountains.',
-  language: 'xyz',
-  dataset: 'dataset-alpha',
-  domain: 'nature',
-  source: 'nature.csv',
+  secondaryText: 'A translation of the prompt.',
+  languageId: 'xyz',
+  datasetId: 'dataset-alpha',
+  categoryId: 'nature',
+  externalId: null,
+  previouslyRecorded: false,
 };
 
 describe('PromptDisplay', () => {
-  let component: PromptDisplay;
   let fixture: ComponentFixture<PromptDisplay>;
 
   beforeEach(async () => {
@@ -24,16 +25,20 @@ describe('PromptDisplay', () => {
 
     fixture = TestBed.createComponent(PromptDisplay);
     fixture.componentRef.setInput('prompt', PROMPT);
-    component = fixture.componentInstance;
     await fixture.whenStable();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
-  it('renders the prompt text', () => {
+  it('renders the prompt and its secondary text', () => {
     const compiled = fixture.nativeElement as HTMLElement;
     expect(compiled.textContent).toContain(PROMPT.text);
+    expect(compiled.textContent).toContain(PROMPT.secondaryText);
+  });
+
+  it('explains when a prompt needs recording again', async () => {
+    fixture.componentRef.setInput('prompt', { ...PROMPT, previouslyRecorded: true });
+    await fixture.whenStable();
+
+    const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('Please record it again');
   });
 });

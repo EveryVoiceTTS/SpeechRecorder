@@ -12,18 +12,35 @@ describe('BatchProgress', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(BatchProgress);
-    fixture.componentRef.setInput('completed', 2);
-    fixture.componentRef.setInput('total', 5);
+    fixture.componentRef.setInput('statuses', [
+      'accepted',
+      'accepted',
+      'pending',
+      'empty',
+      'empty',
+    ]);
+    fixture.componentRef.setInput('currentIndex', 2);
     component = fixture.componentInstance;
     await fixture.whenStable();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('shows one box per prompt, marking the current one', () => {
+    const pills = fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>;
+    expect(pills.length).toBe(5);
+    expect(pills[2].getAttribute('aria-current')).toBe('step');
+    expect(pills[0].getAttribute('aria-label')).toBe('Prompt 1: accepted');
   });
 
-  it('renders progress out of the total', () => {
-    const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('2 of 5');
+  it('counts accepted prompts', () => {
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('2 of 5 recorded');
+  });
+
+  it('emits the index of a clicked box', () => {
+    let selected: number | undefined;
+    component.selectSlot.subscribe((index) => (selected = index));
+
+    (fixture.nativeElement.querySelectorAll('button')[3] as HTMLButtonElement).click();
+
+    expect(selected).toBe(3);
   });
 });

@@ -1,0 +1,56 @@
+<div class="prompt-filters">
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Language</mat-label>
+    <mat-select
+      [value]="filter().languageId"
+      [disabled]="disabled()"
+      (selectionChange)="update({ languageId: $event.value })"
+    >
+      <mat-option [value]="null">Any language</mat-option>
+      @for (language of options().languages; track language.id) {
+        <mat-option [value]="language.id">{{ language.displayName }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
+    <mat-label>Dataset</mat-label>
+    <mat-select
+      [value]="filter().datasetId"
+      [disabled]="disabled()"
+      (selectionChange)="update({ datasetId: $event.value })"
+    >
+      <mat-option [value]="null">Any dataset</mat-option>
+      @for (dataset of options().datasets; track dataset.id) {
+        <mat-option [value]="dataset.id">{{ dataset.displayName }}</mat-option>
+      }
+    </mat-select>
+  </mat-form-field>
+
+  @if (options().categories.length > 0) {
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Category</mat-label>
+      <mat-select
+        [value]="filter().categoryId"
+        [disabled]="disabled()"
+        (selectionChange)="update({ categoryId: $event.value })"
+      >
+        <mat-option [value]="null">Any category</mat-option>
+        @for (category of options().categories; track category.id) {
+          <mat-option [value]="category.id">{{ category.displayName }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
+
+  <mat-slide-toggle
+    [checked]="filter().randomized"
+    [disabled]="disabled()"
+    (change)="update({ randomized: $event.checked })"
+  >
+    Random order
+  </mat-slide-toggle>
+</div>
+@if (disabled()) {
+  <p class="prompt-filters__hint">Submit this batch to change these filters.</p>
+}

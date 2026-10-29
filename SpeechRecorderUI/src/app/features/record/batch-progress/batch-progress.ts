@@ -1,18 +1,45 @@
-import { Component, computed, input } from '@angular/core';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
+import { Component, computed, input, output } from '@angular/core';
+import { type MatButtonAppearance, MatButtonModule } from '@angular/material/button';
+import { MatIconModule } from '@angular/material/icon';
 
-/** Shows how far a speaker is through the current batch of prompts (PRD 6.1). */
+/**
+ * Where a prompt in the batch is up to: not recorded yet, recorded but not
+ * yet accepted, or accepted and ready to submit.
+ */
+export type SlotStatus = 'empty' | 'pending' | 'accepted';
+
+/**
+ * One rounded status box per prompt in the batch, CommonVoice-style (PRD 6.1
+ * progress indicator). Clicking a box goes to that prompt.
+ */
 @Component({
   selector: 'app-batch-progress',
-  imports: [MatProgressBarModule],
+  imports: [MatButtonModule, MatIconModule],
   templateUrl: './batch-progress.html',
   styleUrl: './batch-progress.scss',
 })
 export class BatchProgress {
-  readonly completed = input.required<number>();
-  readonly total = input.required<number>();
+  readonly statuses = input.required<readonly SlotStatus[]>();
+  readonly currentIndex = input.required<number>();
+  readonly selectSlot = output<number>();
 
-  protected readonly percent = computed(() =>
-    this.total() === 0 ? 0 : Math.min(100, (this.completed() / this.total()) * 100),
+  /** Filled once accepted, lightly filled while waiting to be accepted. */
+  protected readonly appearance: Record<SlotStatus, MatButtonAppearance> = {
+    empty: 'outlined',
+    pending: 'tonal',
+    accepted: 'filled',
+  };
+
+  protected readonly acceptedCount = computed(
+    () => this.statuses().filter((status) => status === 'accepted').length,
   );
+
+  protected pillLabel(status: SlotStatus, index: number): string {
+    const description = {
+      empty: 'not recorded',
+      pending: 'recorded, not accepted yet',
+      accepted: 'accepted',
+    }[status];
+    return `Prompt ${index + 1}: ${description}`;
+  }
 }

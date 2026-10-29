@@ -12,26 +12,32 @@ describe('RecordingControls', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(RecordingControls);
-    fixture.componentRef.setInput('recorderState', 'idle');
     component = fixture.componentInstance;
     await fixture.whenStable();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
-  it('shows a labeled record button when idle', () => {
+  it('shows a labeled record button when there is no recording yet', () => {
     const button = fixture.nativeElement.querySelector('.record-button') as HTMLButtonElement;
     expect(button.getAttribute('aria-label')).toBe('Start recording');
   });
 
-  it('emits record on click', () => {
+  it('emits toggleRecording on click', () => {
     let emitted = false;
-    component.record.subscribe(() => (emitted = true));
+    component.toggleRecording.subscribe(() => (emitted = true));
 
     (fixture.nativeElement.querySelector('.record-button') as HTMLButtonElement).click();
 
     expect(emitted).toBe(true);
+  });
+
+  it('offers Accept and Re-record for a recording that is not accepted yet', async () => {
+    fixture.componentRef.setInput('takeUrl', 'blob:take');
+    await fixture.whenStable();
+
+    const labels = Array.from(fixture.nativeElement.querySelectorAll('button')).map((b) =>
+      (b as HTMLButtonElement).textContent?.trim(),
+    );
+    expect(labels).toContain('Accept');
+    expect(labels).toContain('Re-record');
   });
 });
