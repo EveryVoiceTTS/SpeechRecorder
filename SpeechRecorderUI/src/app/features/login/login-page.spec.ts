@@ -2,20 +2,27 @@
 // (model: Azure GPT 5.6 Terra) on 2026-08-19.
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { describe, expect, it, vi } from 'vitest';
-import type { AuthenticationProvider } from '@speech-recorder/storage-adaptor/auth';
+import {
+  AuthenticationError,
+  type AuthenticationProvider,
+} from '@speech-recorder/storage-adaptor/auth';
 
 import { AUTHENTICATION_PROVIDER } from '../../core/auth/authentication-provider.token';
 import { LoginPage } from './login-page';
 
 describe('LoginPage', () => {
   let fixture: ComponentFixture<LoginPage>;
+  let signInWithPassword: ReturnType<typeof vi.fn<AuthenticationProvider['signInWithPassword']>>;
 
   beforeEach(async () => {
+    signInWithPassword = vi.fn<AuthenticationProvider['signInWithPassword']>(async () => {
+      throw new AuthenticationError('account-not-active', 'User is banned');
+    });
     const authenticationProvider: AuthenticationProvider = {
       restoreSession: vi.fn(async () => null),
-      signInWithPassword: vi.fn(),
+      signInWithPassword,
       signOut: vi.fn(async () => undefined),
       subscribe: vi.fn(() => () => undefined),
     };
@@ -35,5 +42,43 @@ describe('LoginPage', () => {
 
   it('creates', () => {
     expect(fixture.componentInstance).toBeTruthy();
+  });
+
+  it('explains when an account is waiting for approval or disabled', async () => {
+    fixture.componentInstance['form'].setValue({ username: 'mary', password: 'long-enough' });
+    await fixture.componentInstance.signIn();
+    fixture.detectChanges();
+
+    expect(signInWithPassword).toHaveBeenCalledWith({ username: 'mary', password: 'long-enough' });
+    expect(fixture.nativeElement.textContent).toContain('waiting for approval');
+  });
+
+  it('explains why someone was signed out', async () => {
+    TestBed.resetTestingModule();
+    await TestBed.configureTestingModule({
+      imports: [LoginPage],
+      providers: [
+        provideRouter([]),
+        {
+          provide: AUTHENTICATION_PROVIDER,
+          useValue: {
+            restoreSession: vi.fn(async () => null),
+            signInWithPassword: vi.fn(),
+            signOut: vi.fn(async () => undefined),
+            subscribe: vi.fn(() => () => undefined),
+          } satisfies AuthenticationProvider,
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { queryParamMap: convertToParamMap({ reason: 'account-not-active' }) },
+          },
+        },
+      ],
+    }).compileComponents();
+    const page = TestBed.createComponent(LoginPage);
+    await page.whenStable();
+
+    expect(page.nativeElement.textContent).toContain('has been disabled');
   });
 });

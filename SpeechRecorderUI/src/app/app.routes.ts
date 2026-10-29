@@ -9,6 +9,16 @@ export const routes: Routes = [
     loadComponent: () => import('./features/login/login-page').then((m) => m.LoginPage),
     canActivate: [anonymousOnly],
   },
+  // Public: reached from links a coordinator shares (invites and password resets).
+  {
+    path: 'join',
+    loadComponent: () => import('./features/join/join-page').then((m) => m.JoinPage),
+  },
+  {
+    path: 'reset',
+    loadComponent: () =>
+      import('./features/reset-password/reset-password-page').then((m) => m.ResetPasswordPage),
+  },
   {
     path: 'access-denied',
     loadComponent: () =>

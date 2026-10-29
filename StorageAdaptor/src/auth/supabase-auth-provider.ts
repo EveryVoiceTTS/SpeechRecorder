@@ -1,7 +1,11 @@
 // AI-assisted: Generated with help from GitHub Copilot
 // (model: Azure GPT 5.6 Terra) on 2026-08-19.
 
-import type { Session, SupabaseClient } from "@supabase/supabase-js";
+import type {
+  RealtimeChannel,
+  Session,
+  SupabaseClient,
+} from "@supabase/supabase-js";
 import { AuthenticationError } from "./auth-errors";
 import type { AuthenticationProvider } from "./authentication-provider";
 import type {
@@ -12,15 +16,38 @@ import type {
 } from "./types";
 import { isUserRole } from "./types";
 
+/**
+ * Usernames sign in through an email-shaped placeholder address that never
+ * receives mail, because Supabase password sign-in needs an email. Must match
+ * USERNAME_EMAIL_DOMAIN in supabase/functions/accounts/index.ts, which creates
+ * these accounts.
+ */
+export const USERNAME_EMAIL_DOMAIN = "users.speechrecorder.invalid";
+
+/**
+ * The email Supabase signs a user in with: an address as typed (anything with
+ * an @, e.g. the first coordinator's), or a username's placeholder address.
+ */
+export function signInEmail(usernameOrEmail: string): string {
+  const value = usernameOrEmail.trim();
+  return value.includes("@")
+    ? value
+    : `${value.toLowerCase()}@${USERNAME_EMAIL_DOMAIN}`;
+}
+
 type Profile = {
   username: unknown;
   display_name: unknown;
   roles: unknown;
+  status: unknown;
 };
 
 /** Adapts a supplied Supabase client to the application authentication API. */
 export class SupabaseAuthenticationProvider implements AuthenticationProvider {
   private readonly client: SupabaseClient;
+  /** Watches the signed-in user's profile, to sign them out if it's disabled. */
+  private profileChannel: RealtimeChannel | null = null;
+  private watchedUserId: string | null = null;
 
   /**
    * Creates an authentication provider backed by the supplied Supabase client.
@@ -46,7 +73,11 @@ export class SupabaseAuthenticationProvider implements AuthenticationProvider {
 
       return data.session ? await this.toAuthSession(data.session) : null;
     } catch (error) {
-      throw toAuthenticationError(error);
+      const authError = toAuthenticationError(error);
+      if (authError.code === "account-not-active") {
+        await this.signOutLocally();
+      }
+      throw authError;
     }
   }
 
@@ -62,7 +93,7 @@ export class SupabaseAuthenticationProvider implements AuthenticationProvider {
   ): Promise<AuthSession> {
     try {
       const { data, error } = await this.client.auth.signInWithPassword({
-        email: credentials.username,
+        email: signInEmail(credentials.username),
         password: credentials.password,
       });
       if (error) {
@@ -105,10 +136,80 @@ export class SupabaseAuthenticationProvider implements AuthenticationProvider {
    */
   public subscribe(listener: (state: AuthenticationState) => void): () => void {
     const { data } = this.client.auth.onAuthStateChange((_event, session) => {
+      this.watchProfile(session, listener);
       void this.notifyListener(listener, session);
     });
 
-    return () => data.subscription.unsubscribe();
+    return () => {
+      data.subscription.unsubscribe();
+      this.stopWatchingProfile();
+    };
+  }
+
+  /**
+   * Signs the user out as soon as a coordinator disables their account, by
+   * listening for changes to their own profile over Supabase Realtime.
+   */
+  private watchProfile(
+    session: Session | null,
+    listener: (state: AuthenticationState) => void,
+  ): void {
+    const userId = session?.user.id ?? null;
+    if (userId === this.watchedUserId) {
+      return;
+    }
+    this.stopWatchingProfile();
+    if (!userId) {
+      return;
+    }
+
+    this.watchedUserId = userId;
+    this.profileChannel = this.client
+      .channel(`profile-${userId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "profile",
+          filter: `id=eq.${userId}`,
+        },
+        (payload) => {
+          if ((payload.new as { status?: unknown }).status !== "active") {
+            void this.signOutInactiveUser(listener);
+          }
+        },
+      )
+      .subscribe();
+  }
+
+  private stopWatchingProfile(): void {
+    if (this.profileChannel) {
+      void this.client.removeChannel(this.profileChannel);
+    }
+    this.profileChannel = null;
+    this.watchedUserId = null;
+  }
+
+  /** Signs out a user whose account was disabled, and says why. */
+  private async signOutInactiveUser(
+    listener: (state: AuthenticationState) => void,
+  ): Promise<void> {
+    this.stopWatchingProfile();
+    await this.signOutLocally();
+    listener({ status: "anonymous", reason: "account-not-active" });
+  }
+
+  /**
+   * Forgets the session in this browser. "local" because a disabled account's
+   * sessions may already be gone on the server.
+   */
+  private async signOutLocally(): Promise<void> {
+    try {
+      await this.client.auth.signOut({ scope: "local" });
+    } catch {
+      // Nothing more to do: the session is being discarded either way.
+    }
   }
 
   /** Notifies a listener after mapping a Supabase session to application state. */
@@ -126,8 +227,13 @@ export class SupabaseAuthenticationProvider implements AuthenticationProvider {
         status: "authenticated",
         session: await this.toAuthSession(session),
       });
-    } catch {
-      // The public subscription state has no error variant; do not expose SDK errors.
+    } catch (error) {
+      // The public subscription state has no error variant; do not expose SDK
+      // errors, beyond saying when the account is no longer active.
+      if (toAuthenticationError(error).code === "account-not-active") {
+        await this.signOutInactiveUser(listener);
+        return;
+      }
       listener({ status: "anonymous" });
     }
   }
@@ -142,7 +248,7 @@ export class SupabaseAuthenticationProvider implements AuthenticationProvider {
   private async toAuthSession(session: Session): Promise<AuthSession> {
     const { data, error } = await this.client
       .from("profile")
-      .select("username, display_name, roles")
+      .select("username, display_name, roles, status")
       .eq("id", session.user.id)
       .maybeSingle();
 
@@ -157,6 +263,12 @@ export class SupabaseAuthenticationProvider implements AuthenticationProvider {
     }
 
     const profile = data as Profile;
+    if (profile.status !== "active") {
+      throw new AuthenticationError(
+        "account-not-active",
+        "This account is waiting for approval, or has been disabled.",
+      );
+    }
     return {
       user: {
         id: session.user.id,
@@ -207,8 +319,15 @@ function toAuthenticationError(
   const message =
     error instanceof Error ? error.message : "Authentication failed.";
   const normalizedMessage = message.toLowerCase();
-  const code =
-    normalizedMessage.includes("network") || normalizedMessage.includes("fetch")
+  // Pending and disabled accounts are banned in Supabase (see
+  // supabase/functions/accounts/index.ts).
+  const banned =
+    (error as { code?: unknown } | null)?.code === "user_banned" ||
+    normalizedMessage.includes("banned");
+  const code = banned
+    ? "account-not-active"
+    : normalizedMessage.includes("network") ||
+        normalizedMessage.includes("fetch")
       ? "network"
       : normalizedMessage.includes("expired")
         ? "session-expired"

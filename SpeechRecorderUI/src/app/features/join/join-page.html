@@ -1,0 +1,70 @@
+<main class="login-page">
+  <mat-card appearance="outlined" class="login-page__card">
+    <mat-card-header>
+      <mat-card-title>Create your account</mat-card-title>
+      <mat-card-subtitle>You've been invited to record for this community.</mat-card-subtitle>
+    </mat-card-header>
+
+    <mat-card-content>
+      @if (!available) {
+        <p>This community isn't set up for accounts.</p>
+      } @else if (!code) {
+        <p>
+          This page needs the invite link your coordinator gave you. Open that link, or ask them for
+          a new one.
+        </p>
+      } @else if (joined()) {
+        <p role="status">
+          Thank you! Your account is waiting for your coordinator to approve it. Once they do, you
+          can <a routerLink="/login">sign in</a> with your username and password.
+        </p>
+      } @else {
+        <form [formRoot]="joinForm" class="login-page__form">
+          <mat-form-field>
+            <mat-label>Username</mat-label>
+            <input matInput [formField]="joinForm.username" autocomplete="username" />
+            <mat-hint>You'll use this to sign in.</mat-hint>
+            @for (error of joinForm.username().errors(); track error.kind) {
+              <mat-error>{{ error.message }}</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field>
+            <mat-label>Password</mat-label>
+            <input
+              matInput
+              type="password"
+              [formField]="joinForm.password"
+              autocomplete="new-password"
+            />
+            <mat-hint>At least {{ minPasswordLength }} characters</mat-hint>
+            @for (error of joinForm.password().errors(); track error.kind) {
+              <mat-error>{{ error.message }}</mat-error>
+            }
+          </mat-form-field>
+
+          <mat-form-field>
+            <mat-label>Password again</mat-label>
+            <input
+              matInput
+              type="password"
+              [formField]="joinForm.confirmPassword"
+              autocomplete="new-password"
+            />
+            @for (error of joinForm.confirmPassword().errors(); track error.kind) {
+              <mat-error>{{ error.message }}</mat-error>
+            }
+          </mat-form-field>
+
+          @for (error of joinForm().errors(); track error.kind) {
+            <p class="login-page__error" role="alert">{{ error.message }}</p>
+          }
+
+          <button matButton="filled" type="submit" [disabled]="joinForm().submitting()">
+            Create account
+          </button>
+        </form>
+      }
+    </mat-card-content>
+  </mat-card>
+</main>

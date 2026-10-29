@@ -32,6 +32,12 @@ function createClient(options?: {
   signOut: ReturnType<typeof vi.fn>;
   unsubscribe: ReturnType<typeof vi.fn>;
   emitAuthState: (session: Session | null) => void;
+  channel: {
+    on: ReturnType<typeof vi.fn>;
+    subscribe: ReturnType<typeof vi.fn>;
+  };
+  removeChannel: ReturnType<typeof vi.fn>;
+  emitProfileChange: (row: Record<string, unknown>) => void;
 } {
   const getSession = vi.fn().mockResolvedValue({
     data: { session: options?.session ?? null },
@@ -46,20 +52,33 @@ function createClient(options?: {
   const signOut = vi.fn().mockResolvedValue({ error: null });
   const unsubscribe = vi.fn();
   let authStateListener:
-    | ((event: unknown, session: Session | null) => void)
-    | undefined;
+    ((event: unknown, session: Session | null) => void) | undefined;
   const maybeSingle = vi.fn().mockResolvedValue(
     options?.profile ?? {
       data: {
         username: "river-speaker",
         display_name: "River Speaker",
         roles: ["speaker"],
+        status: "active",
       },
       error: null,
     },
   );
 
+  let profileChangeHandler:
+    ((payload: { new: Record<string, unknown> }) => void) | undefined;
+  const channel = {
+    on: vi.fn((_type, _filter, handler) => {
+      profileChangeHandler = handler;
+      return channel;
+    }),
+    subscribe: vi.fn(() => channel),
+  };
+  const removeChannel = vi.fn();
+
   const client = {
+    channel: vi.fn(() => channel),
+    removeChannel,
     auth: {
       getSession,
       signInWithPassword,
@@ -83,6 +102,9 @@ function createClient(options?: {
     signOut,
     unsubscribe,
     emitAuthState: (session) => authStateListener?.("TOKEN_CHANGED", session),
+    channel,
+    removeChannel,
+    emitProfileChange: (row) => profileChangeHandler?.({ new: row }),
   };
 }
 
@@ -104,6 +126,7 @@ describe("SupabaseAuthenticationProvider", () => {
           username: "anika",
           display_name: "Anika Wilson",
           roles: ["speaker", "reviewer"],
+          status: "active",
         },
         error: null,
       },
@@ -136,6 +159,37 @@ describe("SupabaseAuthenticationProvider", () => {
       email: "speaker@example.org",
       password: "safe-password",
     });
+  });
+
+  it("maps a username to its placeholder sign-in address", async () => {
+    const { client, signInWithPassword } = createClient();
+    const provider = new SupabaseAuthenticationProvider(client);
+
+    await provider.signInWithPassword({
+      username: " Mary_S ",
+      password: "safe-password",
+    });
+
+    expect(signInWithPassword).toHaveBeenCalledWith({
+      email: "mary_s@users.speechrecorder.invalid",
+      password: "safe-password",
+    });
+  });
+
+  it("reports a banned (pending or disabled) account as account-not-active", async () => {
+    const { client } = createClient({
+      signInResult: {
+        data: { session: null },
+        error: { message: "User is banned", code: "user_banned" },
+      },
+    });
+
+    await expect(
+      new SupabaseAuthenticationProvider(client).signInWithPassword({
+        username: "mary_s",
+        password: "safe-password",
+      }),
+    ).rejects.toMatchObject({ code: "account-not-active" });
   });
 
   it("maps invalid Supabase sign-in errors to invalid-credentials", async () => {
@@ -206,6 +260,7 @@ describe("SupabaseAuthenticationProvider", () => {
           username: "river-speaker",
           display_name: "River Speaker",
           roles: ["administrator"],
+          status: "active",
         },
         error: null,
       },
@@ -214,5 +269,51 @@ describe("SupabaseAuthenticationProvider", () => {
     await expect(
       new SupabaseAuthenticationProvider(client).restoreSession(),
     ).rejects.toMatchObject({ code: "unknown" });
+  });
+
+  it("refuses a restored session whose account isn't active, and forgets it", async () => {
+    const { client, signOut } = createClient({
+      session: createSession(),
+      profile: {
+        data: {
+          username: "river-speaker",
+          display_name: "River Speaker",
+          roles: ["speaker"],
+          status: "disabled",
+        },
+        error: null,
+      },
+    });
+
+    await expect(
+      new SupabaseAuthenticationProvider(client).restoreSession(),
+    ).rejects.toMatchObject({ code: "account-not-active" });
+    expect(signOut).toHaveBeenCalledWith({ scope: "local" });
+  });
+
+  it("signs the user out when their account is disabled while signed in", async () => {
+    const { client, emitAuthState, emitProfileChange, channel, signOut } =
+      createClient();
+    const listener = vi.fn();
+    new SupabaseAuthenticationProvider(client).subscribe(listener);
+
+    emitAuthState(createSession());
+    expect(channel.on).toHaveBeenCalledWith(
+      "postgres_changes",
+      expect.objectContaining({
+        table: "profile",
+        filter: "id=eq.89d0eb7a-63e5-4e9a-b507-09f04e92ce45",
+      }),
+      expect.any(Function),
+    );
+
+    emitProfileChange({ status: "disabled" });
+    await vi.waitFor(() =>
+      expect(listener).toHaveBeenCalledWith({
+        status: "anonymous",
+        reason: "account-not-active",
+      }),
+    );
+    expect(signOut).toHaveBeenCalledWith({ scope: "local" });
   });
 });

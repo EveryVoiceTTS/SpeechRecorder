@@ -14,7 +14,11 @@ import { AuthenticationError, type UserRole } from '@speech-recorder/storage-ada
 import { AuthenticationStateService } from '../../core/auth/authentication-state.service';
 import { defaultRouteForRoles } from '../../core/auth/authorization-policy';
 
-/** A temporary password sign-in screen for validating the Supabase setup. */
+/**
+ * Signs people in with their username (or, for accounts made in the Supabase
+ * dashboard, their email address) and password. New people get an invite link
+ * from a coordinator instead of signing up here.
+ */
 @Component({
   selector: 'app-login-page',
   imports: [
@@ -35,9 +39,14 @@ export class LoginPage {
   private readonly route = inject(ActivatedRoute);
 
   protected readonly isSubmitting = signal(false);
-  protected readonly errorMessage = signal<string | null>(null);
+  /** Why the person was signed out, if it wasn't their choice. */
+  protected readonly errorMessage = signal<string | null>(
+    this.route.snapshot.queryParamMap.get('reason') === 'account-not-active'
+      ? loginErrorMessage(new AuthenticationError('account-not-active', ''))
+      : null,
+  );
   protected readonly form = this.formBuilder.nonNullable.group({
-    email: ['', [Validators.required, Validators.email]],
+    username: ['', Validators.required],
     password: ['', Validators.required],
   });
 
@@ -51,7 +60,7 @@ export class LoginPage {
     this.errorMessage.set(null);
     try {
       const session = await this.authentication.signInWithPassword({
-        username: this.form.controls.email.value,
+        username: this.form.controls.username.value,
         password: this.form.controls.password.value,
       });
       await this.router.navigateByUrl(this.returnUrl(session.user.roles));
@@ -79,7 +88,9 @@ function loginErrorMessage(error: unknown): string {
 
   switch (error.code) {
     case 'invalid-credentials':
-      return 'The email address or password is incorrect.';
+      return 'The username or password is incorrect.';
+    case 'account-not-active':
+      return 'Your account is waiting for approval, or has been disabled. Contact your coordinator.';
     case 'profile-not-found':
       return 'Sign-in succeeded, but this account does not have a recording-app profile.';
     case 'network':

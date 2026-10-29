@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, computed, effect, inject } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDividerModule } from '@angular/material/divider';
 import { MatIconModule } from '@angular/material/icon';
@@ -54,6 +54,18 @@ export class Nav {
         )
       : [];
   });
+
+  constructor() {
+    // A disabled account is signed out by the auth provider (see
+    // SupabaseAuthenticationProvider); take the person to the sign-in page,
+    // which explains why.
+    effect(() => {
+      const state = this.authenticationState();
+      if (state.status === 'anonymous' && state.reason) {
+        void this.router.navigate(['/login'], { queryParams: { reason: state.reason } });
+      }
+    });
+  }
 
   async signOut(): Promise<void> {
     await this.authentication.signOut();

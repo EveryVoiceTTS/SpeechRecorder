@@ -2,10 +2,11 @@
 // (model: Azure GPT 5.6 Terra) on 2026-08-19.
 
 import { Service, inject, signal } from '@angular/core';
-import type {
-  AuthSession,
-  AuthenticationState,
-  PasswordCredentials,
+import {
+  AuthenticationError,
+  type AuthSession,
+  type AuthenticationState,
+  type PasswordCredentials,
 } from '@speech-recorder/storage-adaptor/auth';
 
 import { AUTHENTICATION_PROVIDER } from './authentication-provider.token';
@@ -48,8 +49,11 @@ export class AuthenticationStateService {
       const session = await this.provider.restoreSession();
       this.state.set(session ? { status: 'authenticated', session } : { status: 'anonymous' });
       return session;
-    } catch {
-      this.state.set({ status: 'anonymous' });
+    } catch (error) {
+      const notActive = error instanceof AuthenticationError && error.code === 'account-not-active';
+      this.state.set(
+        notActive ? { status: 'anonymous', reason: 'account-not-active' } : { status: 'anonymous' },
+      );
       return null;
     }
   }

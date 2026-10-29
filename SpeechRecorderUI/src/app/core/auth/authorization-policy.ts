@@ -7,7 +7,7 @@ import type { UserRole } from '@speech-recorder/storage-adaptor/auth';
 export const ROUTE_ROLES = {
   record: ['speaker'] as const,
   prompts: ['coordinator'] as const,
-  review: ['reviewer', 'coordinator'] as const,
+  review: ['reviewer'] as const,
   export: ['coordinator'] as const,
   admin: ['coordinator', 'operator'] as const,
 };

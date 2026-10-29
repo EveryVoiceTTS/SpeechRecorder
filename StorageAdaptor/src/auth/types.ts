@@ -24,7 +24,11 @@ export interface AuthSession {
 /** The authentication states an application can observe. */
 export type AuthenticationState =
   | { status: "loading" }
-  | { status: "anonymous" }
+  | {
+      status: "anonymous";
+      /** Why the user was signed out, when it wasn't their choice. */
+      reason?: "account-not-active";
+    }
   | { status: "authenticated"; session: AuthSession };
 
 /** Credentials used by an authentication provider. */

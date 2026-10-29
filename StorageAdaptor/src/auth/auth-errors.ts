@@ -8,6 +8,8 @@ export type AuthenticationErrorCode =
   | "session-expired"
   | "configuration"
   | "profile-not-found"
+  /** The account is waiting for a coordinator's approval, or was disabled. */
+  | "account-not-active"
   | "unknown";
 
 /** A provider-neutral authentication error that never exposes SDK errors. */

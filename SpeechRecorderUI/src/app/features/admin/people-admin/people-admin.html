@@ -1,0 +1,184 @@
+<section aria-labelledby="people-heading" class="people-admin">
+  <div class="people-admin__header">
+    <h2 id="people-heading">People</h2>
+    @if (available) {
+      <button type="button" matButton="filled" (click)="invite()">
+        <mat-icon>person_add</mat-icon>
+        Invite someone
+      </button>
+    }
+  </div>
+
+  @if (!available) {
+    <p>Managing people needs a Supabase project, and this community isn't set up with one.</p>
+  } @else {
+    <mat-tab-group mat-stretch-tabs="false" animationDuration="0ms">
+      <mat-tab [label]="pendingCount() > 0 ? 'People (' + pendingCount() + ' waiting)' : 'People'">
+        @if (people.isLoading()) {
+          <mat-progress-bar mode="indeterminate" aria-label="Loading people" />
+        }
+        @if (people.error(); as error) {
+          <p class="people-admin__error" role="alert">{{ errorMessage(error) }}</p>
+        }
+        <div class="people-admin__scroll">
+          <table mat-table [dataSource]="people.value()">
+            <ng-container matColumnDef="name">
+              <th mat-header-cell *matHeaderCellDef>Name</th>
+              <td mat-cell *matCellDef="let person">
+                <div>
+                  {{ person.displayName }}
+                  @if (person.id === myId()) {
+                    <span class="people-admin__hint">(you)</span>
+                  }
+                </div>
+                <div class="people-admin__hint">{{ person.username }}</div>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="roles">
+              <th mat-header-cell *matHeaderCellDef>Roles</th>
+              <td mat-cell *matCellDef="let person">{{ roleLabels(person.roles) }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="status">
+              <th mat-header-cell *matHeaderCellDef>Status</th>
+              <td mat-cell *matCellDef="let person">
+                <span [class]="'people-admin__status people-admin__status--' + person.status">
+                  @switch (person.status) {
+                    @case ('pending') {
+                      Waiting for approval
+                    }
+                    @case ('disabled') {
+                      Disabled
+                    }
+                    @default {
+                      Active
+                    }
+                  }
+                </span>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="actions">
+              <th mat-header-cell *matHeaderCellDef>
+                <span class="cdk-visually-hidden">Actions</span>
+              </th>
+              <td mat-cell *matCellDef="let person">
+                <div class="people-admin__actions">
+                  @if (person.status === 'pending') {
+                    <button type="button" matButton="filled" (click)="approve(person)">
+                      Approve
+                    </button>
+                  }
+                  <button
+                    type="button"
+                    mat-icon-button
+                    [matMenuTriggerFor]="actions"
+                    [aria-label]="'Actions for ' + person.displayName"
+                  >
+                    <mat-icon>more_vert</mat-icon>
+                  </button>
+                  <mat-menu #actions="matMenu">
+                    <button type="button" mat-menu-item (click)="edit(person)">
+                      <mat-icon>edit</mat-icon>
+                      Edit name and roles
+                    </button>
+                    <button type="button" mat-menu-item (click)="createResetLink(person)">
+                      <mat-icon>key</mat-icon>
+                      Create password reset link
+                    </button>
+                    @if (person.status === 'disabled') {
+                      <button type="button" mat-menu-item (click)="enable(person)">
+                        <mat-icon>check_circle</mat-icon>
+                        Enable account
+                      </button>
+                    } @else if (person.id !== myId()) {
+                      <button type="button" mat-menu-item (click)="disable(person)">
+                        <mat-icon>block</mat-icon>
+                        Disable account
+                      </button>
+                    }
+                  </mat-menu>
+                </div>
+              </td>
+            </ng-container>
+
+            <tr mat-header-row *matHeaderRowDef="peopleColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: peopleColumns"></tr>
+          </table>
+        </div>
+      </mat-tab>
+
+      <mat-tab label="Invites">
+        @if (invites.isLoading()) {
+          <mat-progress-bar mode="indeterminate" aria-label="Loading invites" />
+        }
+        @if (invites.error(); as error) {
+          <p class="people-admin__error" role="alert">{{ errorMessage(error) }}</p>
+        }
+        <div class="people-admin__scroll">
+          <table mat-table [dataSource]="invites.value()">
+            <ng-container matColumnDef="name">
+              <th mat-header-cell *matHeaderCellDef>For</th>
+              <td mat-cell *matCellDef="let invite">{{ invite.displayName }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="roles">
+              <th mat-header-cell *matHeaderCellDef>Roles</th>
+              <td mat-cell *matCellDef="let invite">{{ roleLabels(invite.roles) }}</td>
+            </ng-container>
+
+            <ng-container matColumnDef="dates">
+              <th mat-header-cell *matHeaderCellDef>Created</th>
+              <td mat-cell *matCellDef="let invite">
+                {{ invite.createdAt | date: 'mediumDate' }}
+                <div class="people-admin__hint">
+                  expires {{ invite.expiresAt | date: 'mediumDate' }}
+                </div>
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="state">
+              <th mat-header-cell *matHeaderCellDef>Status</th>
+              <td mat-cell *matCellDef="let invite">
+                @switch (invite.state) {
+                  @case ('used') {
+                    Used by {{ invite.usedBy ?? 'someone' }}
+                  }
+                  @case ('expired') {
+                    Expired
+                  }
+                  @case ('revoked') {
+                    Cancelled
+                  }
+                  @default {
+                    Not used yet
+                  }
+                }
+              </td>
+            </ng-container>
+
+            <ng-container matColumnDef="actions">
+              <th mat-header-cell *matHeaderCellDef>
+                <span class="cdk-visually-hidden">Actions</span>
+              </th>
+              <td mat-cell *matCellDef="let invite">
+                @if (invite.state === 'pending') {
+                  <button type="button" matButton (click)="revoke(invite)">Cancel invite</button>
+                }
+              </td>
+            </ng-container>
+
+            <tr mat-header-row *matHeaderRowDef="inviteColumns"></tr>
+            <tr mat-row *matRowDef="let row; columns: inviteColumns"></tr>
+            <tr class="mat-mdc-row" *matNoDataRow>
+              <td class="mat-mdc-cell people-admin__empty" [attr.colspan]="inviteColumns.length">
+                No invites yet.
+              </td>
+            </tr>
+          </table>
+        </div>
+      </mat-tab>
+    </mat-tab-group>
+  }
+</section>
