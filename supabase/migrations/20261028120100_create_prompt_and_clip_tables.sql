@@ -248,7 +248,7 @@ on public.prompt for select to authenticated using (true);
 
 -- Reviewers and coordinators can review (matches the Review route's roles in
 -- SpeechRecorderUI/src/app/core/auth/authorization-policy.ts).
--- QUESTION: should reviewers be prevented from reviewing their own clips?
+-- Reviewers may review their own clips (decided 2026-10-29; see 20261102120000_review.sql).
 
 create policy "Speakers can read their own clips, reviewers can read all clips"
 on public.clip_record for select to authenticated

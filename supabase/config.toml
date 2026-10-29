@@ -413,3 +413,9 @@ enabled = true
 # declarative_schema_path = "./schemas"
 # JSON string passed through to pg-delta SQL formatting.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":80,\"commaStyle\":\"trailing\"}"
+
+# Creates and manages accounts without email (supabase/functions/accounts).
+# Its `redeem` and `reset` actions are public (they need an invite or reset
+# code instead of a session), so the function checks callers itself.
+[functions.accounts]
+verify_jwt = false
