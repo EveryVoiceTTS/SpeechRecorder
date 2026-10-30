@@ -4,7 +4,7 @@
   <form id="edit-prompt-form" [formRoot]="editForm" class="dialog__form">
     <mat-form-field appearance="outline">
       <mat-label>Text</mat-label>
-      <textarea matInput rows="3" [formField]="editForm.text"></textarea>
+      <textarea matInput class="prompt-text" rows="3" [formField]="editForm.text"></textarea>
       @for (error of editForm.text().errors(); track error.kind) {
         <mat-error>{{ error.message }}</mat-error>
       }
@@ -19,7 +19,7 @@
 
     <mat-form-field appearance="outline">
       <mat-label>Secondary text (optional)</mat-label>
-      <input matInput [formField]="editForm.secondaryText" />
+      <input matInput class="prompt-text" [formField]="editForm.secondaryText" />
     </mat-form-field>
 
     <div class="dialog__row">

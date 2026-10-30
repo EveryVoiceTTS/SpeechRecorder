@@ -27,13 +27,20 @@ import { ReviewableClip } from '../../../core/models/review';
     <mat-dialog-content>
       <form id="correct-text-form" [formRoot]="correctionForm" class="review-dialog__form">
         <p>
-          The speaker was shown prompt #{{ clip.promptId }}: "{{ clip.textRecorded }}". Change the
-          text below to match what they actually said. The clip will be marked valid and exported
-          with this text. The prompt itself won't change.
+          The speaker was shown prompt #{{ clip.promptId }}: "<span class="prompt-text">{{
+            clip.textRecorded
+          }}</span
+          >". Change the text below to match what they actually said. The clip will be marked valid
+          and exported with this text. The prompt itself won't change.
         </p>
         <mat-form-field appearance="outline">
           <mat-label>What was said</mat-label>
-          <textarea matInput rows="3" [formField]="correctionForm.text"></textarea>
+          <textarea
+            matInput
+            class="prompt-text"
+            rows="3"
+            [formField]="correctionForm.text"
+          ></textarea>
           @for (error of correctionForm.text().errors(); track error.kind) {
             <mat-error>{{ error.message }}</mat-error>
           }

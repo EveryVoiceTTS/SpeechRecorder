@@ -92,12 +92,18 @@
             <th mat-header-cell *matHeaderCellDef>Prompt</th>
             <td mat-cell *matCellDef="let clip">
               <div class="review-page__hint">#{{ clip.promptId }}</div>
-              <div>{{ clip.textRecorded }}</div>
+              <div class="prompt-text">{{ clip.textRecorded }}</div>
               @if (clip.promptText !== clip.textRecorded) {
-                <div class="review-page__hint">The prompt now reads: "{{ clip.promptText }}"</div>
+                <div class="review-page__hint">
+                  The prompt now reads: "<span class="prompt-text">{{ clip.promptText }}</span
+                  >"
+                </div>
               }
               @if (clip.correctedText) {
-                <div class="review-page__correction">Said: "{{ clip.correctedText }}"</div>
+                <div class="review-page__correction">
+                  Said: "<span class="prompt-text">{{ clip.correctedText }}</span
+                  >"
+                </div>
               }
             </td>
           </ng-container>

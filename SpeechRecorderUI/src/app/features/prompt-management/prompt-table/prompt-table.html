@@ -116,9 +116,9 @@
     <ng-container matColumnDef="text">
       <th mat-header-cell *matHeaderCellDef>Prompt</th>
       <td mat-cell *matCellDef="let prompt">
-        <div>{{ prompt.text }}</div>
+        <div class="prompt-text">{{ prompt.text }}</div>
         @if (prompt.secondaryText) {
-          <div class="prompt-table__hint">{{ prompt.secondaryText }}</div>
+          <div class="prompt-table__hint prompt-text">{{ prompt.secondaryText }}</div>
         }
         <div class="prompt-table__hint">
           #{{ prompt.id }}

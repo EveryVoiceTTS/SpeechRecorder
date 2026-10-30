@@ -5,6 +5,7 @@
     "ng": "ng",
     "start": "npm run build --prefix ../StorageAdaptor && concurrently -n storage-adaptor,ng -k \"npm run build:watch --prefix ../StorageAdaptor\" \"ng serve\"",
     "build": "ng build",
+    "postbuild": "node scripts/write-third-party-notices.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
     "postinstall": "npm run build --prefix ../StorageAdaptor"
@@ -20,6 +21,7 @@
     "@angular/material": "^22.0.4",
     "@angular/platform-browser": "^22.0.0",
     "@angular/router": "^22.0.0",
+    "@bcgov/bc-sans": "2.1.2",
     "@speech-recorder/storage-adaptor": "file:../StorageAdaptor",
     "@supabase/supabase-js": "^2.112.3",
     "rxjs": "~7.8.0",

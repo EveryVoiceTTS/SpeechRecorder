@@ -31,8 +31,8 @@ export interface InvalidReasonResult {
     <mat-dialog-content>
       <form id="invalid-reason-form" [formRoot]="reasonForm" class="review-dialog__form">
         <p>
-          Prompt #{{ clip.promptId }}: "{{ clip.textRecorded }}". The speaker will be asked to
-          record it again, and this clip won't be exported.
+          Prompt #{{ clip.promptId }}: "<span class="prompt-text">{{ clip.textRecorded }}</span
+          >". The speaker will be asked to record it again, and this clip won't be exported.
         </p>
         <mat-form-field appearance="outline">
           <mat-label>Reason (optional)</mat-label>
