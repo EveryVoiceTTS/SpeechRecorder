@@ -10,6 +10,8 @@ export const ROUTE_ROLES = {
   review: ['reviewer'] as const,
   export: ['coordinator'] as const,
   admin: ['coordinator', 'operator'] as const,
+  /** Everyone's own My activity page. */
+  me: ['speaker', 'reviewer', 'coordinator', 'operator'] as const,
 };
 
 /**

@@ -22,6 +22,10 @@
             <span class="nav__account-username">{{ state.session.user.username }}</span>
           </div>
           <mat-divider />
+          <a mat-menu-item routerLink="/me">
+            <mat-icon aria-hidden="true">insights</mat-icon>
+            <span>My activity</span>
+          </a>
           <!-- TODO: add profile self-management actions here when their requirements are defined. -->
           <button mat-menu-item type="button" (click)="signOut()">
             <mat-icon aria-hidden="true">logout</mat-icon>

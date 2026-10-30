@@ -25,6 +25,17 @@ const EXTRA_LICENSES = [
     file: 'LICENSE_OFL.txt',
     covers: 'The BC Sans font files (used for prompt text)',
   },
+  {
+    packageName: 'echarts',
+    file: 'NOTICE',
+    covers:
+      'Apache ECharts (charts on the usage pages); its Apache License 2.0 asks for this NOTICE',
+  },
+  {
+    packageName: 'echarts',
+    file: 'licenses/LICENSE-d3',
+    covers: 'Code in Apache ECharts adapted from d3',
+  },
 ];
 
 if (!existsSync(generatedNotices)) {

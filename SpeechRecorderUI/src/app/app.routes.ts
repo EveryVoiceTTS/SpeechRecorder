@@ -53,5 +53,10 @@ export const routes: Routes = [
     loadComponent: () => import('./features/admin/admin-page').then((m) => m.AdminPage),
     canActivate: [requireRoles(...ROUTE_ROLES.admin)],
   },
+  {
+    path: 'me',
+    loadComponent: () => import('./features/stats/my-activity-page').then((m) => m.MyActivityPage),
+    canActivate: [requireRoles(...ROUTE_ROLES.me)],
+  },
   { path: '', redirectTo: 'login', pathMatch: 'full' },
 ];

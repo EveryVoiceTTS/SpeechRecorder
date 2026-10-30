@@ -37,7 +37,11 @@ missing `@supabase/supabase-js` in `node_modules`, even though it was declared i
   - **TODO:** trim the initial bundle. It has grown as more lazy pages share Angular and
     Material/CDK code (overlay, accessibility), which the build hoists into `main`. The
     S3 SDK, Supabase, and YAML parser are a large share of it and could load later.
-  - `ng test` passes: 34 files, 113 tests, none skipped.
+  - On 2026-10-30, after replacing the Admin usage section with the analytics tabs,
+    `npm run build` still passes with the same warning. The initial bundle is unchanged
+    (1.10 MB): ECharts loads in its own lazy chunk (561 kB raw, about 161 kB transferred),
+    only when a chart is shown.
+  - `ng test` passes: 43 files, 151 tests, none skipped.
 - `StorageAdaptor/`: `npm test` passes (9 files, 89 tests); `npm run typecheck` and
   `npm run build` are green. **`npm run lint` fails with 1 error:** unused `credentials`
   parameter in `src/auth/no-op-authentication-provider.ts:27`.
@@ -209,7 +213,76 @@ public sign-up, and coordinators never set passwords.
   was gone, the old token's `is_active()` was false and its writes were refused, and
   signing in again was refused. Both test accounts were deleted afterwards.
 
-**Placeholder routes** — `ExportPage` ("Coming soon" + a `QUESTION`). `AdminPage` shows the community name and the coordinators' people section; its usage dashboard is still "Coming soon".
+**Usage statistics** (PRD 6.6; built 2026-10-30, `features/stats/`, `UsageStatsService`,
+`supabase/migrations/20261106120000_usage_stats.sql`). Decisions from 2026-10-30:
+
+- **Definitions:**
+  - An _available_ prompt isn't retired, and neither is its dataset.
+  - A prompt is _recorded_ once it has a clip that isn't marked invalid.
+  - It's _reviewed and validated_ once it has a clip reviewed as valid. A prompt whose
+    clips were all marked invalid counts as still to record.
+  - So available ≥ recorded ≥ validated.
+  - Recorded audio counts every clip. Validated audio counts valid clips only.
+- **Admin page, Analytics** (`admin-analytics`):
+  - Summary tiles for all languages: available prompts, recorded and reviewed-and-validated
+    prompts as a count with a percentage (e.g. "21 (7%)"), and validated audio ("Xh Ym").
+  - Below them, a Material tab group shows one view at a time. Tab content is created
+    when it's first opened.
+    - **Languages:** a horizontal bar per language, on one absolute scale.
+    - **Datasets:** the same chart (`segmented-bar-chart`) normalized to 100% per dataset.
+    - These two charts are split into Reviewed and validated / Recorded, not yet reviewed /
+      Still to record, with a text key above each.
+    - With more than one row, both have a sort menu: name, least validated, or largest
+      review backlog.
+    - **Speakers** (coordinators only): `ranked-bar-chart` of recorded audio, top 10 plus a
+      muted "+ M others" bar. Tooltips show the share of all recorded audio.
+    - **Reviewers** (coordinators only): the same chart, of reviews submitted. Clips aren't
+      assigned to reviewers, so there's no "assigned" denominator. The shared backlog
+      appears once, as "N clips waiting for review".
+  - Every view has loading, error and empty states. A Chart / Table switch shows the same
+    numbers as a `mat-table`; the people tables list everyone, not just the top 10.
+  - One blue hue (the theme's primary at full, 50% and 14% strength); text uses the theme's
+    text colours.
+  - ECharts `aria` descriptions are generated from the data. Long names are truncated, with
+    the full name in the tooltip and the table.
+  - Option building is in pure, unit-tested functions (`analytics/*-options.ts`).
+  - Removed from the first version: the 30-day community chart, the clips-today,
+    active-speakers and skipped tiles, the skip and % invalid columns, and the
+    `community_usage` / `community_daily_activity` SQL functions.
+  - Operators see the tiles, languages and datasets. Coordinators also see speakers and
+    reviewers, and the database returns nothing to anyone else.
+- **My activity** (`/me`, from the account menu; any role): unchanged. Your own numbers only,
+  with no comparisons (PRD 9 rules out leaderboards). The ranked speaker chart is for
+  coordinators only.
+  - Speakers see clips today, in the last 7 days and in total, time recorded, and a
+    30-day chart. Review outcomes and skips are deliberately not shown to them.
+  - Reviewers see their reviews today and in total, how many they marked valid or invalid,
+    how many texts they corrected, and a 30-day chart.
+- **How it works:**
+  - Security-definer SQL functions (`language_progress`, `dataset_progress`,
+    `review_backlog`, `speaker_stats`, `reviewer_stats`, `my_*`) check the caller's role.
+    A shared `prompt_progress()` helper can't be called directly. Everything is aggregated
+    on the server.
+  - Charts use Apache ECharts through `ngx-echarts`, registering only the modules they use.
+  - Without Supabase, the pages say statistics need a Supabase project.
+- **Tests:**
+  - PGlite checks:
+    - role checks
+    - available ≥ recorded ≥ validated
+    - invalid-only prompts counted as still to record
+    - retired prompts and datasets left out
+    - a language with no prompts
+    - `prompt_progress` not callable
+    - the `my_*` day boundaries
+  - Unit specs cover the mapping, the option builders (zero reviewed, zero recorded, zero
+    available, a single speaker, fewer people than N, the fold), the tabs, operator vs.
+    coordinator views, the table switch, and the error state.
+  - **Applied to the scratch pad on 2026-10-30.** Checked as a coordinator inside a
+    rolled-back transaction. Gitxsan: 312 available, 21 recorded, 21 validated, 0 clips
+    waiting. Speakers total 22 clips, matching 22 reviews. Not yet looked at in a browser.
+
+**Placeholder routes** — `ExportPage` ("Coming soon" + a `QUESTION`). `AdminPage` shows the
+community name, the coordinators' people section, and the usage dashboard.
 
 **Routing and RBAC** — `/login`, `/record`, `/prompts`, `/review`, `/export`, and
 `/admin` are lazy-loaded via `loadComponent`; `''` redirects to `/login`. Protected
@@ -425,7 +498,10 @@ justifications for the tables now in the live database.
 - **Without Supabase, prompts are mock data with no history**, so recorded and skipped
   prompts come back in later batches.
 - **Skips have no "suggested correction" field yet**, although `prompt_skip_record.suggestion` exists.
-- **Export / Admin have no real functionality** — placeholders only.
+- **Export has no real functionality** — a placeholder only.
+- **Usage statistics are basic.** They have no date-range picker or export, and refresh
+  when the page is opened, not live. The app is light-only, so the charts' re-theming on a
+  system dark-mode switch is unused for now.
 - **Review has no audio playback or waveform yet** (PRD 6.4), so reviewers judge from the
   text. Playback needs a StorageAdaptor method to read recordings back, from shared storage
   such as S3. There are no keyboard shortcuts for review yet.
@@ -435,7 +511,7 @@ justifications for the tables now in the live database.
   delete a prompt (prompts are retired instead).
 - **Only clip-length quality checks.** Recordings shorter than `min_clip_duration_ms` are rejected, and the Record page stops a recording automatically at `max_clip_duration_ms`. There's no silence or clipping detection (PRD 6.1), and no waveform view. Recording settings aren't shown to speakers (decided 2026-10-29).
 - **No i18n implementation** (explicitly out of scope for v1 per PRD).
-- **No GitHub-triggered prompt upload (PRD 5.2 Option B was not chosen), no dataset export generation, no usage dashboard.**
+- **No GitHub-triggered prompt upload (PRD 5.2 Option B was not chosen), no dataset export generation.**
 
 ---
 
@@ -586,7 +662,23 @@ justifications for the tables now in the live database.
 
 ### `src/app/features/admin/admin-page.ts`
 
-- **TODO:** usage stats (clips recorded today, total clips, prompts complete) — PRD 6.6.
+- ~~**TODO:** usage stats (clips recorded today, total clips, prompts complete) — PRD 6.6.~~ **Resolved (2026-10-30):** the Analytics section (`features/stats/admin-analytics.ts`), plus a personal My activity page. A prompt counts as reviewed once it has a valid clip.
+
+### `src/app/features/stats/admin-analytics.ts`
+
+- **QUESTION:** the analytics spec asked for "reviewed / assigned" per reviewer, but clips aren't assigned; everyone reviews from one shared queue. Decided (2026-10-30) to rank reviewers by reviews submitted and show the shared backlog once. Revisit if review assignments are added.
+
+### `src/app/features/stats/analytics/chart-theme.ts`
+
+- **TODO:** the app is light-only (`color-scheme: light`); charts already re-read the theme on a `prefers-color-scheme` change, which matters once dark mode is allowed.
+
+### `supabase/migrations/20261106120000_usage_stats.sql`
+
+- **FIXME:** changing a review decision moves its `reviewed_at`, so My activity's daily "reviews" counts show the day of the latest change, not of the first review. (The community daily chart this first applied to was removed.)
+
+### `src/app/features/stats/format-duration.ts`
+
+- **QUESTION:** is one decimal place of hours precise enough for planning a TTS dataset? (Used by My activity only; the Admin analytics show "Xh Ym" via `analytics/format.ts`.)
 
 ### `src/app/features/export/export-page.ts`
 

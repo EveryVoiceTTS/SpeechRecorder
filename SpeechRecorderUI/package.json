@@ -24,6 +24,8 @@
     "@bcgov/bc-sans": "2.1.2",
     "@speech-recorder/storage-adaptor": "file:../StorageAdaptor",
     "@supabase/supabase-js": "^2.112.3",
+    "echarts": "6.1.0",
+    "ngx-echarts": "22.0.0",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },
