@@ -6,10 +6,8 @@ import { CHART_COLOR_TOKENS, ChartColors, chartColors, ChartColorToken } from '.
 /**
  * The chart colours for the component calling this, read from the theme once
  * it's on the page, and read again when the system switches between light and
- * dark mode, so charts follow the theme.
- *
- * TODO: the app is light-only for now (`color-scheme: light` in styles.scss);
- * this starts to matter once it allows `light dark` or adds a theme switch.
+ * dark mode, so charts follow the theme (styles.scss sets
+ * `color-scheme: light dark`).
  */
 export function injectChartColors(): Signal<ChartColors> {
   const host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;

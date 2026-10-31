@@ -14,7 +14,7 @@ h3 {
 }
 
 .stats__hint {
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: var(--mat-sys-on-surface-variant);
 }
 
@@ -35,8 +35,11 @@ h3 {
 
 // Admin analytics -----------------------------------------------------------
 
+// At least a window tall, so switching to a shorter tab doesn't shrink the page
+// and pull the scroll position up; the tabs stay where they were.
 .analytics__tabs {
   margin-top: 1.5rem;
+  min-height: 100dvh;
 }
 
 .analytics-section {
@@ -90,7 +93,7 @@ h3 {
 .analytics__swatch {
   width: 0.875rem;
   height: 0.875rem;
-  border-radius: 4px;
+  border-radius: var(--mat-sys-corner-extra-small);
 }
 
 .analytics__swatch--0 {

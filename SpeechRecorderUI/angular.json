@@ -31,7 +31,11 @@
                 "input": "public"
               }
             ],
-            "styles": ["node_modules/@bcgov/bc-sans/css/BC_Sans.css", "src/styles.scss"]
+            "styles": [
+              "node_modules/@bcgov/bc-sans/css/BC_Sans.css",
+              "node_modules/@fontsource-variable/atkinson-hyperlegible-next/index.css",
+              "src/styles.scss"
+            ]
           },
           "configurations": {
             "qat": {

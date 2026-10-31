@@ -5,7 +5,7 @@
 // `extractLicenses`), but next to the served `browser/` folder rather than in
 // it, and only with each package's main license file. This copies it into
 // `browser/` and adds the license files it misses, such as the SIL Open Font
-// License that covers the BC Sans font files.
+// License that covers the BC Sans and Atkinson Hyperlegible Next font files.
 //
 // Runs automatically after `npm run build` (the "postbuild" script).
 
@@ -24,6 +24,11 @@ const EXTRA_LICENSES = [
     packageName: '@bcgov/bc-sans',
     file: 'LICENSE_OFL.txt',
     covers: 'The BC Sans font files (used for prompt text)',
+  },
+  {
+    packageName: '@fontsource-variable/atkinson-hyperlegible-next',
+    file: 'LICENSE',
+    covers: 'The Atkinson Hyperlegible Next font files (used for all other text)',
   },
   {
     packageName: 'echarts',

@@ -21,8 +21,10 @@
     </ng-template>
 
     <!-- One view at a time. Tab content is created when the tab is first shown, so each chart is
-         drawn at its real width. -->
-    <mat-tab-group class="analytics__tabs" mat-stretch-tabs="false" dynamicHeight>
+         drawn at its real width. No `dynamicHeight` and no slide animation (as on the other
+         tab groups): dynamicHeight measured the new tab before its charts had rendered, then
+         clipped it to that partial height. Without it, the tab is as tall as its content. -->
+    <mat-tab-group class="analytics__tabs" mat-stretch-tabs="false" animationDuration="0ms">
       <mat-tab label="Languages">
         <ng-template matTabContent>
           <app-analytics-section
