@@ -27,7 +27,7 @@
     "@eslint/js": "^9.39.1",
     "@types/node": "^25.9.1",
     "@types/wicg-file-system-access": "^2023.10.7",
-    "@vitest/coverage-v8": "^4.1.7",
+    "@vitest/coverage-v8": "^4.1.12",
     "aws-sdk-client-mock": "^4.1.0",
     "eslint": "^9.39.1",
     "fsa-mock": "^1.0.0",
@@ -35,7 +35,7 @@
     "msw": "^2.15.0",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.48.0",
-    "vitest": "^4.1.7"
+    "vitest": "^4.1.12"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1050.0",
@@ -43,5 +43,10 @@
     "neverthrow": "^8.2.0",
     "valibot": "^1.4.1",
     "yaml": "^2.9.0"
+  },
+  "overrides": {
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "^11.0.8"
+    }
   }
 }

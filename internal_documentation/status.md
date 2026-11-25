@@ -49,6 +49,18 @@ missing `@supabase/supabase-js` in `node_modules`, even though it was declared i
 - `StorageAdaptor/`: `npm test` passes (9 files, 89 tests); `npm run typecheck` and
   `npm run build` are green. **`npm run lint` fails with 1 error:** unused `credentials`
   parameter in `src/auth/no-op-authentication-provider.ts:27`.
+- **Dependency security update (2026-11-13):** `npm audit` reported 57 vulnerabilities
+  (5 critical, 15 high) after `npm ci`; it now reports **0 in both packages**. npm is
+  12.2.2 (`packageManager` updated). Changes: `npm audit fix` in both packages; Angular
+  22.0.6 → 22.2.6 (CDK/Material/CLI/build 22.2.7) via `ng update`; Vitest and
+  `@vitest/coverage-v8` → 4.1.12. Afterwards `ng build` passes with the same budget
+  warning (initial bundle 1.12 MB), `ng test` passes (43 files, 152 tests), StorageAdaptor
+  `build` and tests (89) pass, and lint shows only the existing error above.
+  - **FIXME:** both `package.json` files carry an npm `overrides` entry forcing
+    `minimatch@^11.0.8` under `@typescript-eslint/typescript-estree`. The fix for
+    GHSA-g3hv-75wg-m249 is only in minimatch 11.0.1+, and typescript-eslint (8.72.2,
+    the latest) still asks for `^10`. Remove the override once typescript-eslint
+    allows minimatch 11.
 
 ## 1. What's implemented
 
