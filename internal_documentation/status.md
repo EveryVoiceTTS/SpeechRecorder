@@ -25,12 +25,14 @@ into its own lazy chunk but still adds ~20 KB to the initial bundle (likely `@de
 runtime). The growth since 2026-10-28 most likely comes from the StorageAdaptor package
 (WebDAV/S3 clients) being bundled eagerly via `provideStorageAdaptor()`. Needs a decision:
 raise the budget, or lazy-load the adaptor backends. `ng test` passes: 19 files,
-48 tests, 2 skipped. `StorageAdaptor/`: `npm test` passes (10 files, 93 tests).
+48 tests, 2 skipped. `StorageAdaptor/`: `npm test` passes (10 files, 94 tests); `npm run typecheck` and `npm run build` pass.
 
-**CI:** `.github/workflows/test.yml` runs both packages' tests (`StorageAdaptor`:
-`npm test`; `SpeechRecorderUI`: `ng test`) on every push and pull request, on Node LTS
-to match the Dockerfile. It does not run lint or the production build (the build
-currently fails the budget, above).
+**CI:** `.github/workflows/test.yml` runs on every push and pull request, on Node LTS
+to match the Dockerfile. `StorageAdaptor`: `npm run typecheck` then `npm test` (Vitest
+doesn't type-check, so type errors would otherwise only surface when the UI job's
+`postinstall` builds the adaptor). `SpeechRecorderUI`: `npm ci` (which builds the adaptor)
+then `ng test`. It does not run lint or the UI production build (the build currently
+fails the budget, above).
 
 **Previous build health:** On 2026-10-28, after `npm ci` in both packages (a fresh checkout was
 missing `@supabase/supabase-js` in `node_modules`, even though it was declared in
@@ -377,7 +379,7 @@ justifications for the tables now in the live database.
 
 ### `StorageAdaptor/src/webdav-storage-adaptor.ts`
 
-- **TODO:** should the constructor's initial root-folder validation error be thrown or handled by the caller? It's currently swallowed (`.catch(() => null)`) so it isn't an unhandled rejection; the failure stays visible through the adaptor's status, `healthCheck()`, and the UI's storage status indicator.
+- **TODO:** should constructor errors be thrown or handled by the caller? Currently neither is thrown. If `createClient()` fails, the constructor returns early with status `authentication_failed`, and every public method rejects. A failed initial root-folder validation is swallowed (`.catch(() => null)`) so it isn't an unhandled rejection. Either way the failure stays visible through the adaptor's status, `healthCheck()`, and the UI's storage status indicator.
 
 ### Previously listed, no longer tagged in code
 

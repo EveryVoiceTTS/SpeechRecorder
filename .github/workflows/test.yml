@@ -24,6 +24,8 @@ jobs:
           cache-dependency-path: StorageAdaptor/package-lock.json
 
       - run: npm ci
+      # Vitest doesn't type-check, so run tsc separately to catch type errors here.
+      - run: npm run typecheck
       - run: npm test
 
   speech-recorder-ui:

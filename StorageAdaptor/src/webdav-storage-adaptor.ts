@@ -30,7 +30,9 @@ import {
  * Access-Control-Allow-Headers "Authorization, Content-Type, OCS-APIRequest, X-Requested-With, If-Match, If-None-Match, Depth"
  */
 export class WebDAVStorageAdaptor implements StorageAdaptor {
-  private client: WebDAVClient;
+  // Assigned in the constructor unless createClient() fails; in that case the status is
+  // "authentication_failed" and public methods bail out before touching the client.
+  private client!: WebDAVClient;
   private clientConfig: WebDAVConfig;
   private clientAuthType: AuthType = AuthType.Auto;
   private lock!: LockResponse | null;
@@ -81,6 +83,8 @@ export class WebDAVStorageAdaptor implements StorageAdaptor {
       this.status = "authentication_failed";
       this.debugLog("Failed to connect", err);
       //TODO: should this error be thrown or handled by the caller? throw err;
+      // Stop here so the failure status isn't overwritten below.
+      return;
     }
     this.status = "authenticated";
     this.validateRootFolder().catch(() => null); //TODO: should this error be thrown or handled by the caller?
@@ -184,6 +188,9 @@ export class WebDAVStorageAdaptor implements StorageAdaptor {
    */
 
   async getSpeakerMetaData(path: string): Promise<AudioMetadata[]> {
+    if (this.hasErrorState()) {
+      throw new Error(this.status.replace("_", " "));
+    }
     try {
       await this.createFolder(MAIN_FOLDERS.METADATA_FOLDER);
       const filePath = this.buildUrl(

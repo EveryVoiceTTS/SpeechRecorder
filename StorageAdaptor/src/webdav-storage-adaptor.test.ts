@@ -168,6 +168,25 @@ describe("WebDAVStorageAdaptor  error handling", () => {
     password: "p",
   };
 
+  it("should report authentication_failed and reject saves when createClient throws", async () => {
+    (createClient as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      () => {
+        throw new Error("bad client options");
+      },
+    );
+
+    const adaptor = new WebDAVStorageAdaptor(config);
+
+    const status = await adaptor.healthCheck();
+    expect(status.ok).toBe(false);
+    expect(status.message).toBe("authentication failed");
+    await expect(adaptor.saveRecording(makeClip())).rejects.toThrow(
+      "authentication failed",
+    );
+
+    (createClient as unknown as ReturnType<typeof vi.fn>).mockReset();
+  });
+
   it("should report authentication_failed when server response is 401 during initialization", async () => {
     const failingClient = mockClient();
     failingClient.getDirectoryContents = vi.fn(async () => {
