@@ -18,7 +18,16 @@ the hosted project. `supabase start` (a local stack) needs Docker, which isn't
 installed. The CLI's direct Postgres connection (ports 5432/6543) is blocked on the
 VPN, but `supabase db query --linked` still works there because it goes over HTTPS.
 
-**Build health:** On 2026-10-28, after `npm ci` in both packages (a fresh checkout was
+**Build health (2026-11-27, `SpeechRecorderUI/`):** **`ng build` fails the production
+budget:** the initial bundle is 1.18 MB against the 1.1 MB error ceiling. It was already
+over at 1.16 MB before the storage status indicator was added; the indicator is deferred
+into its own lazy chunk but still adds ~20 KB to the initial bundle (likely `@defer`
+runtime). The growth since 2026-10-28 most likely comes from the StorageAdaptor package
+(WebDAV/S3 clients) being bundled eagerly via `provideStorageAdaptor()`. Needs a decision:
+raise the budget, or lazy-load the adaptor backends. `ng test` passes: 19 files,
+48 tests, 2 skipped.
+
+**Previous build health:** On 2026-10-28, after `npm ci` in both packages (a fresh checkout was
 missing `@supabase/supabase-js` in `node_modules`, even though it was declared in
 `package.json`/`package-lock.json`, so builds failed until it was installed):
 
@@ -82,6 +91,14 @@ operator → Admin.
 community's name and only the links the current profile allows. Authenticated users get
 an account menu (display name, username, Logout); anonymous users see Login only.
 Hiding links is UX only; data APIs must enforce equivalent authorization and RLS.
+
+**Storage status indicator** (`src/app/layout/storage-status.ts`) — a toolbar icon for
+signed-in users, shown next to the account menu, that reports the storage backend's
+`healthCheck()` result (ADR-001). It shows `cloud_done` when ok, `cloud_off` when not ok
+or when the check throws, and a spinner while checking. The tooltip/accessible name
+carries the adaptor's message (e.g. "authentication failed"). It checks once on load and
+again on click; there is no polling. It is loaded with `@defer (on idle)` to keep it out
+of the initial bundle.
 
 **Authentication foundation** (`StorageAdaptor/src/auth/`) — provider-neutral public
 types, an `AuthenticationProvider` interface, typed authentication errors,
@@ -335,6 +352,15 @@ justifications for the tables now in the live database.
 ### `src/app/layout/nav.html`
 
 - **TODO:** add profile self-management actions to the account menu once their requirements are defined.
+
+### `src/app/layout/storage-status.ts`
+
+- **QUESTION:** the PRD doesn't specify a storage status display. Assumed a toolbar icon for every signed-in user, checked on load and on click (no polling, since WebDAV's health check lists the root folder on each call). Should speakers see it, or only coordinators/admins?
+- **FIXME:** Material has no "success" color role, so the "ok" icon uses `--mat-sys-primary`.
+
+### `src/app/layout/storage-status.spec.ts`
+
+- **TODO:** expand tests (tooltip display, loading spinner).
 
 ### `StorageAdaptor/src/types.ts`
 

@@ -8,6 +8,10 @@
             item.label
           }}</a>
         }
+        <!-- Deferred so the indicator's Material modules stay out of the initial bundle. -->
+        @defer (on idle) {
+          <app-storage-status />
+        }
         <button
           mat-icon-button
           type="button"
