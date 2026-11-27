@@ -24,14 +24,18 @@
             "browser": "src/main.ts",
             "tsConfig": "tsconfig.app.json",
             "inlineStyleLanguage": "scss",
-            "allowedCommonJsDependencies": ["bowser"],
+            "allowedCommonJsDependencies": [
+              "bowser"
+            ],
             "assets": [
               {
                 "glob": "**/*",
                 "input": "public"
               }
             ],
-            "styles": ["src/styles.scss"]
+            "styles": [
+              "src/styles.scss"
+            ]
           },
           "configurations": {
             "qat": {
@@ -74,6 +78,9 @@
         },
         "serve": {
           "builder": "@angular/build:dev-server",
+          "options": {
+            "prebundle": false
+          },
           "configurations": {
             "production": {
               "buildTarget": "speech-recorder-ui:build:production"
@@ -86,7 +93,13 @@
         },
         "test": {
           "builder": "@angular/build:unit-test",
-          "options": { "watch": false, "coverage": true, "coverageReporters": ["html"] }
+          "options": {
+            "watch": false,
+            "coverage": true,
+            "coverageReporters": [
+              "html"
+            ]
+          }
         }
       }
     }

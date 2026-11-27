@@ -37,7 +37,12 @@ missing `@supabase/supabase-js` in `node_modules`, even though it was declared i
 **StorageAdaptor dependency wiring** — `SpeechRecorderUI/package.json` depends on
 `@speech-recorder/storage-adaptor` via `file:../StorageAdaptor`; `npm start` builds the
 adaptor and runs its watcher alongside `ng serve`. (Resolves implementation-plan open
-question 16.)
+question 16.) The dev server has `"prebundle": false` in `angular.json` (`serve.options`).
+Without it, Vite caches a pre-bundled copy of the adaptor and never refreshes it when
+`StorageAdaptor/dist` changes, so adaptor edits don't appear in the running UI. Excluding
+only the adaptor from prebundling does not work: Vite then fails to resolve the adaptor's
+own dependencies (`webdav`, `valibot`, …), which live only in `StorageAdaptor/node_modules`.
+The cost is slower dev rebuilds, since Angular and Material are rebundled too.
 
 **Community config** (`src/app/core/services/config.ts`) — `ConfigService.load()`
 fetches `community-config.yaml` at startup and validates it with
