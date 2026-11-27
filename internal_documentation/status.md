@@ -25,7 +25,12 @@ into its own lazy chunk but still adds ~20 KB to the initial bundle (likely `@de
 runtime). The growth since 2026-10-28 most likely comes from the StorageAdaptor package
 (WebDAV/S3 clients) being bundled eagerly via `provideStorageAdaptor()`. Needs a decision:
 raise the budget, or lazy-load the adaptor backends. `ng test` passes: 19 files,
-48 tests, 2 skipped.
+48 tests, 2 skipped. `StorageAdaptor/`: `npm test` passes (10 files, 93 tests).
+
+**CI:** `.github/workflows/test.yml` runs both packages' tests (`StorageAdaptor`:
+`npm test`; `SpeechRecorderUI`: `ng test`) on every push and pull request, on Node LTS
+to match the Dockerfile. It does not run lint or the production build (the build
+currently fails the budget, above).
 
 **Previous build health:** On 2026-10-28, after `npm ci` in both packages (a fresh checkout was
 missing `@supabase/supabase-js` in `node_modules`, even though it was declared in
@@ -369,6 +374,10 @@ justifications for the tables now in the live database.
 ### `StorageAdaptor/src/google-drive-storage-adaptor.ts`
 
 - **TODO:** save state before re-load. Parked with the Drive adaptor.
+
+### `StorageAdaptor/src/webdav-storage-adaptor.ts`
+
+- **TODO:** should the constructor's initial root-folder validation error be thrown or handled by the caller? It's currently swallowed (`.catch(() => null)`) so it isn't an unhandled rejection; the failure stays visible through the adaptor's status, `healthCheck()`, and the UI's storage status indicator.
 
 ### Previously listed, no longer tagged in code
 
