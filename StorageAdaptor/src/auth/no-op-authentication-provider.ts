@@ -26,6 +26,7 @@ export class NoOpAuthenticationProvider implements AuthenticationProvider {
   public async signInWithPassword(
     credentials: PasswordCredentials,
   ): Promise<AuthSession> {
+    void credentials; // Unused parameter, but required by interface
     return defaultUser;
   }
 

@@ -18,7 +18,7 @@ vi.mock("webdav", () => {
   };
 });
 
-import { createClient, type WebDAVClient } from "webdav";
+import { createClient, type WebDAVClient, type FileStat } from "webdav";
 import { WebDAVStorageAdaptor } from "./webdav-storage-adaptor";
 import type { WebDAVConfig } from "./config";
 import { ClipRecord } from "./types";
@@ -69,7 +69,9 @@ describe("WebDAVStorageAdaptor basics", () => {
   });
 
   it("healthCheck returns ok=true when root validation succeeds", async () => {
-    mock.getDirectoryContents = vi.fn(async () => [{ name: "x" }] as any);
+    vi.mocked(mock.getDirectoryContents).mockResolvedValue([
+      { name: "x" },
+    ] as unknown as FileStat[]);
     const adaptor = new WebDAVStorageAdaptor(config);
     const status = await adaptor.healthCheck();
     expect(status.ok).toBe(true);
@@ -95,7 +97,7 @@ describe("WebDAVStorageAdaptor basics", () => {
     const adaptor = new WebDAVStorageAdaptor(config);
     await adaptor.saveRecording(makeClip());
 
-    const putCalls = (mock.putFileContents as any).mock.calls as any[][];
+    const putCalls = vi.mocked(mock.putFileContents).mock.calls;
     const targets = putCalls.map((c) => c[0] as string);
 
     // At least one audio write + one metadata write should happen.
@@ -137,7 +139,7 @@ describe("WebDAVStorageAdaptor basics", () => {
     const clip2 = makeClip({ clipId: "clip-def" });
     await adaptor.batchSaveRecordings([clip1, clip2]);
 
-    const putCalls = (mock.putFileContents as any).mock.calls as any[][];
+    const putCalls = vi.mocked(mock.putFileContents).mock.calls;
     const targets = putCalls.map((c) => c[0] as string);
 
     // At least one audio write + one metadata write should happen.
@@ -238,9 +240,9 @@ describe("WebDAVStorageAdaptor  error handling", () => {
 
   it("should report insufficient_permission when server response is 403 during root folder creation", async () => {
     const failingClient = mockClient();
-    failingClient.getDirectoryContents = vi.fn(
-      async () => [{ name: "x" }] as any,
-    );
+    vi.mocked(failingClient.getDirectoryContents).mockResolvedValue([
+      { name: "x" },
+    ] as unknown as FileStat[]);
     failingClient.createDirectory = vi.fn(async () => {
       const err = new Error("403 Forbidden");
       throw err;

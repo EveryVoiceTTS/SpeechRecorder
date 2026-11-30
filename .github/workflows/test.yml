@@ -26,6 +26,7 @@ jobs:
       - run: npm ci
       # Vitest doesn't type-check, so run tsc separately to catch type errors here.
       - run: npm run typecheck
+      - run: npm run lint
       - run: npm test
 
   speech-recorder-ui:
