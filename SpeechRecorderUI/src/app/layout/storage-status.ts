@@ -53,7 +53,9 @@ export class StorageStatus {
     loader: () => this.clipService.healthCheck(),
   });
 
-  protected readonly isOk = computed(() => !this.health.error() && this.health.value()?.ok === true);
+  protected readonly isOk = computed(
+    () => !this.health.error() && this.health.value()?.ok === true,
+  );
 
   /** Used as both the tooltip and the button's accessible name. */
   protected readonly label = computed(() => {
