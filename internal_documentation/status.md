@@ -18,21 +18,24 @@ the hosted project. `supabase start` (a local stack) needs Docker, which isn't
 installed. The CLI's direct Postgres connection (ports 5432/6543) is blocked on the
 VPN, but `supabase db query --linked` still works there because it goes over HTTPS.
 
-**Build health (2026-11-27, `SpeechRecorderUI/`):** **`ng build` fails the production
-budget:** the initial bundle is 1.18 MB against the 1.1 MB error ceiling. It was already
-over at 1.16 MB before the storage status indicator was added; the indicator is deferred
-into its own lazy chunk but still adds ~20 KB to the initial bundle (likely `@defer`
-runtime). The growth since 2026-10-28 most likely comes from the StorageAdaptor package
-(WebDAV/S3 clients) being bundled eagerly via `provideStorageAdaptor()`. Needs a decision:
-raise the budget, or lazy-load the adaptor backends. `ng test` passes: 19 files,
-48 tests, 2 skipped. `StorageAdaptor/`: `npm test` passes (10 files, 94 tests); `npm run typecheck` and `npm run build` pass.
+**Build health (2026-12-01, `SpeechRecorderUI/`):** `ng build` passes. The initial bundle
+is 1.18 MB, so the 500 kB warning budget still fires; the error ceiling was raised from
+1.1 MB to 1500 kB (matching `dev.ap/ui-style`). Most of the growth since 2026-10-28 comes
+from the StorageAdaptor package (WebDAV/S3 clients) being bundled eagerly via
+`provideStorageAdaptor()`. **TODO:** lazy-load the adaptor backends so only the configured
+one is downloaded. `ng test` passes: 19 files, 48 tests, 2 skipped. `StorageAdaptor/`:
+`npm test` passes (10 files, 104 tests); `npm run typecheck`, `npm run lint` and
+`npm run build` pass.
 
 **CI:** `.github/workflows/test.yml` runs on every push and pull request, on Node LTS
 to match the Dockerfile. `StorageAdaptor`: `npm run typecheck` then `npm test` (Vitest
 doesn't type-check, so type errors would otherwise only surface when the UI job's
 `postinstall` builds the adaptor). `SpeechRecorderUI`: `npm ci` (which builds the adaptor)
-then `ng test`. It does not run lint or the UI production build (the build currently
-fails the budget, above).
+then `ng test`. The StorageAdaptor job also runs `npm run lint`. It does not run the UI
+production build.
+**QUESTION:** CLAUDE.md says not to add CI unless the PRD/ADR calls for it, and neither
+does. The workflow was added with the WebDAV work (PR #22); keep it, and update
+CLAUDE.md/ADR to say so, or drop it?
 
 **Previous build health:** On 2026-10-28, after `npm ci` in both packages (a fresh checkout was
 missing `@supabase/supabase-js` in `node_modules`, even though it was declared in
@@ -68,8 +71,20 @@ override the config path via a `?communityConfig=` query parameter.
 
 **Storage adaptor composition** (`src/app/core/storage/provide-storage-adaptor.ts`) —
 `STORAGE_ADAPTOR` is selected from the config's `backend.type`: `memory`, `local`, `s3`
-(optionally teed with a local backup when `local_backup` is set), and `google_drive`,
-which currently falls back to the memory adaptor.
+or `webdav` (each optionally teed with a local backup when `local_backup` is set), and
+`google_drive`, which currently falls back to the memory adaptor.
+
+**WebDAV backend** (`StorageAdaptor/src/webdav-storage-adaptor.ts`) — saves audio to
+`{root_folder}/recordings/{prompt_id}/{clip_id}.wav` and appends metadata to
+`{root_folder}/metadata/clips-{speaker_id}.json`, like the other adaptors. Connects with
+an optional username/password (e.g. a Nextcloud public or private folder); the server
+must send CORS headers (listed in the class comment). A failed connection check sets an
+error status (`authentication_failed`, `insufficient_permission`,
+`incorrect_configuration` or `connection_failed`) that saves report, and `healthCheck()`
+re-checks so the adaptor recovers once the server is fixed. Metadata updates are queued
+within the tab and, on servers that support it, done under a WebDAV lock; entries are
+replaced by `clipId`, so retrying a failed batch doesn't duplicate them. A batch with
+failed uploads writes metadata only for the clips that uploaded, then throws.
 
 **Domain models** (`src/app/core/models/`) — `Prompt`/`PromptFilter`, `ClipRecord`/`SkippedPrompt`, `ReviewDecision`/`ReviewStatus`, `RecordingSession`/`DEFAULT_BATCH_SIZE`, `Speaker`/`Role`, `ExportFormat`/`ExportOptions`/`ExportResult`, `CommunityConfig`.
 
@@ -379,7 +394,13 @@ justifications for the tables now in the live database.
 
 ### `StorageAdaptor/src/webdav-storage-adaptor.ts`
 
-- **TODO:** should constructor errors be thrown or handled by the caller? Currently neither is thrown. If `createClient()` fails, the constructor returns early with status `authentication_failed`, and every public method rejects. A failed initial root-folder validation is swallowed (`.catch(() => null)`) so it isn't an unhandled rejection. Either way the failure stays visible through the adaptor's status, `healthCheck()`, and the UI's storage status indicator.
+- ~~**TODO:** should constructor errors be thrown or handled by the caller?~~ **Resolved:** neither. Failures become an error status that saves and `healthCheck()` report (shown by the storage status indicator), and `healthCheck()` re-checks so the adaptor can recover. Unknown failures (network/CORS, 5xx) now map to `connection_failed` instead of leaving saves waiting forever.
+- ~~**TODO:** get the token (token auth).~~ **Removed for now:** the stub sent an empty bearer token. Replaced by a TODO in the constructor to add token auth, so passwords needn't sit in the public config.
+- **FIXME:** servers without LOCK support get no protection against a metadata write from another tab or device. An ETag `If-Match` write with a retry would cover them.
+
+### `StorageAdaptor/src/config.ts`
+
+- **QUESTION:** the WebDAV username/password are read from the public community config, so every visitor can read them (same problem as S3, §5 question 1). Assumed acceptable for a dedicated account limited to one folder; needs token auth or a server-side proxy before real communities use private folders.
 
 ### Previously listed, no longer tagged in code
 
@@ -408,7 +429,7 @@ These items appeared in the previous version of this list, but their comments ar
 
 Ranked by how much they block the Supabase + S3 MVP:
 
-1. **S3 credentials are exposed to the browser.** The S3 adaptor runs client-side with
+1. **S3 (and WebDAV) credentials are exposed to the browser.** The S3 adaptor runs client-side with
    `access_key_id`/`secret_access_key` read from `community-config.yaml`, which the app
    fetches publicly. Any visitor could read the bucket keys. Before the MVP ships, audio
    uploads need per-user credentials. Options: Supabase Storage's S3-compatible endpoint
