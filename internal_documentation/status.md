@@ -18,6 +18,24 @@ the hosted project. `supabase start` (a local stack) needs Docker, which isn't
 installed. The CLI's direct Postgres connection (ports 5432/6543) is blocked on the
 VPN, but `supabase db query --linked` still works there because it goes over HTTPS.
 
+**Build health (2026-12-01, `SpeechRecorderUI/`):** `ng build` passes. The initial bundle
+is 1.29 MB, so the 500 kB warning budget still fires; the error ceiling is 1500 kB. Most of the growth since 2026-10-28 comes
+from the StorageAdaptor package (WebDAV/S3 clients) being bundled eagerly via
+`provideStorageAdaptor()`. **TODO:** lazy-load the adaptor backends so only the configured
+one is downloaded. `ng test` passes: 44 files, 156 tests. `StorageAdaptor/`:
+`npm test` passes (10 files, 108 tests); `npm run typecheck`, `npm run lint` and
+`npm run build` pass.
+
+**CI:** `.github/workflows/test.yml` runs on every push and pull request, on Node LTS
+to match the Dockerfile. `StorageAdaptor`: `npm run typecheck` then `npm test` (Vitest
+doesn't type-check, so type errors would otherwise only surface when the UI job's
+`postinstall` builds the adaptor). `SpeechRecorderUI`: `npm ci` (which builds the adaptor)
+then `ng test`. The StorageAdaptor job also runs `npm run lint`. It does not run the UI
+production build.
+**QUESTION:** CLAUDE.md says not to add CI unless the PRD/ADR calls for it, and neither
+does. The workflow was added with the WebDAV work (PR #22); keep it, and update
+CLAUDE.md/ADR to say so, or drop it?
+
 **Git hooks** (2026-10-29): a root `package.json` installs husky, lint-staged, and
 commitlint (`npm install` at the root). The pre-commit hook runs Prettier 3.9.5 on staged
 files, using each package's own config (`SpeechRecorderUI/.prettierrc`, otherwise
@@ -26,7 +44,7 @@ Prettier's defaults). The commit-msg hook enforces Conventional Commits
 (`SpeechRecorderUI/src/main.ts`, `supabase/functions/accounts/index.ts`, and some Docusaurus
 files under `docs/`); the hook tidies them the next time they're committed.
 
-**Build health:** On 2026-10-28, after `npm ci` in both packages (a fresh checkout was
+**Previous build health:** On 2026-10-28, after `npm ci` in both packages (a fresh checkout was
 missing `@supabase/supabase-js` in `node_modules`, even though it was declared in
 `package.json`/`package-lock.json`, so builds failed until it was installed):
 
@@ -110,7 +128,12 @@ open-source language project, done entirely through Material's theming API and
 **StorageAdaptor dependency wiring** — `SpeechRecorderUI/package.json` depends on
 `@speech-recorder/storage-adaptor` via `file:../StorageAdaptor`; `npm start` builds the
 adaptor and runs its watcher alongside `ng serve`. (Resolves implementation-plan open
-question 16.)
+question 16.) The dev server has `"prebundle": false` in `angular.json` (`serve.options`).
+Without it, Vite caches a pre-bundled copy of the adaptor and never refreshes it when
+`StorageAdaptor/dist` changes, so adaptor edits don't appear in the running UI. Excluding
+only the adaptor from prebundling does not work: Vite then fails to resolve the adaptor's
+own dependencies (`webdav`, `valibot`, …), which live only in `StorageAdaptor/node_modules`.
+The cost is slower dev rebuilds, since Angular and Material are rebundled too.
 
 **Community config** (`src/app/core/services/config.ts`) — `ConfigService.load()`
 fetches `community-config.yaml` at startup and validates it with
@@ -120,8 +143,20 @@ override the config path via a `?communityConfig=` query parameter.
 
 **Storage adaptor composition** (`src/app/core/storage/provide-storage-adaptor.ts`) —
 `STORAGE_ADAPTOR` is selected from the config's `backend.type`: `memory`, `local`, `s3`
-(optionally teed with a local backup when `local_backup` is set), and `google_drive`,
-which currently falls back to the memory adaptor.
+or `webdav` (each optionally teed with a local backup when `local_backup` is set), and
+`google_drive`, which currently falls back to the memory adaptor.
+
+**WebDAV backend** (`StorageAdaptor/src/webdav-storage-adaptor.ts`) — saves audio to
+`{root_folder}/recordings/{prompt_id}/{clip_id}.wav` and appends metadata to
+`{root_folder}/metadata/clips-{speaker_id}.json`, like the other adaptors. Connects with
+an optional username/password (e.g. a Nextcloud public or private folder); the server
+must send CORS headers (listed in the class comment). A failed connection check sets an
+error status (`authentication_failed`, `insufficient_permission`,
+`incorrect_configuration` or `connection_failed`) that saves report, and `healthCheck()`
+re-checks so the adaptor recovers once the server is fixed. Metadata updates are queued
+within the tab and, on servers that support it, done under a WebDAV lock; entries are
+replaced by `clipId`, so retrying a failed batch doesn't duplicate them. A batch with
+failed uploads writes metadata only for the clips that uploaded, then throws.
 
 **Domain models** (`src/app/core/models/`) — `Prompt`/`PromptFilter`/`PromptFilterOptions` (shaped like `next_prompts` rows), `ClipRecord`/`RecordedTake`/`MAX_SKIP_REASON_LENGTH`, `ReviewDecision`/`ReviewStatus`, `RecordingSession`/`DEFAULT_BATCH_SIZE`, `Speaker`/`Role`, `ExportFormat`/`ExportOptions`/`ExportResult`, `CommunityConfig`.
 
@@ -367,6 +402,14 @@ includes coordinators). Only coordinators see Prompts in the header.
 community's name and only the links the current profile allows. Authenticated users get
 an account menu (display name, username, Logout); anonymous users see Login only.
 Hiding links is UX only; data APIs must enforce equivalent authorization and RLS.
+
+**Storage status indicator** (`src/app/layout/storage-status.ts`) — a toolbar icon for
+signed-in users, shown next to the account menu, that reports the storage backend's
+`healthCheck()` result (ADR-001). It shows `cloud_done` when ok, `cloud_off` when not ok
+or when the check throws, and a spinner while checking. The tooltip/accessible name
+carries the adaptor's message (e.g. "authentication failed"). It checks once on load and
+again on click; there is no polling. It is loaded with `@defer (on idle)` to keep it out
+of the initial bundle.
 
 **Authentication foundation** (`StorageAdaptor/src/auth/`) — provider-neutral public
 types, an `AuthenticationProvider` interface, typed authentication errors,
@@ -801,6 +844,15 @@ justifications for the tables now in the live database.
 
 - **TODO:** add profile self-management actions to the account menu once their requirements are defined.
 
+### `src/app/layout/storage-status.ts`
+
+- **QUESTION:** the PRD doesn't specify a storage status display. Assumed a toolbar icon for every signed-in user, checked on load and on click (no polling, since WebDAV's health check lists the root folder on each call). Should speakers see it, or only coordinators/admins?
+- **FIXME:** Material has no "success" color role, so the "ok" icon uses `--mat-sys-primary`.
+
+### `src/app/layout/storage-status.spec.ts`
+
+- **TODO:** expand tests (tooltip display, loading spinner).
+
 ### `StorageAdaptor/src/types.ts`
 
 - **TODO:** the `listPrompts` comment questions whether prompts belong behind the storage adaptor. Now decided: they don't. Prompts live in Supabase, so `listPrompts` can eventually be removed from the interface.
@@ -808,6 +860,16 @@ justifications for the tables now in the live database.
 ### `StorageAdaptor/src/google-drive-storage-adaptor.ts`
 
 - **TODO:** save state before re-load. Parked with the Drive adaptor.
+
+### `StorageAdaptor/src/webdav-storage-adaptor.ts`
+
+- ~~**TODO:** should constructor errors be thrown or handled by the caller?~~ **Resolved:** neither. Failures become an error status that saves and `healthCheck()` report (shown by the storage status indicator), and `healthCheck()` re-checks so the adaptor can recover. Unknown failures (network/CORS, 5xx) now map to `connection_failed` instead of leaving saves waiting forever.
+- ~~**TODO:** get the token (token auth).~~ **Removed for now:** the stub sent an empty bearer token. Replaced by a TODO in the constructor to add token auth, so passwords needn't sit in the public config.
+- **FIXME:** servers without LOCK support get no protection against a metadata write from another tab or device. An ETag `If-Match` write with a retry would cover them.
+
+### `StorageAdaptor/src/config.ts`
+
+- **QUESTION:** the WebDAV username/password are read from the public community config, so every visitor can read them (same problem as S3, §5 question 1). Assumed acceptable for a dedicated account limited to one folder; needs token auth or a server-side proxy before real communities use private folders.
 
 ### Previously listed, no longer tagged in code
 
@@ -836,7 +898,7 @@ These items appeared in the previous version of this list, but their comments ar
 
 Ranked by how much they block the Supabase + S3 MVP:
 
-1. **S3 credentials are exposed to the browser.** The S3 adaptor runs client-side with
+1. **S3 (and WebDAV) credentials are exposed to the browser.** The S3 adaptor runs client-side with
    `access_key_id`/`secret_access_key` read from `community-config.yaml`, which the app
    fetches publicly. Any visitor could read the bucket keys. Before the MVP ships, audio
    uploads need per-user credentials. Options: Supabase Storage's S3-compatible endpoint

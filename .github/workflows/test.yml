@@ -1,0 +1,58 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  storage-adaptor:
+    name: StorageAdaptor tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: StorageAdaptor
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/* # matches the Dockerfile's node:lts base image
+          cache: npm
+          cache-dependency-path: StorageAdaptor/package-lock.json
+
+      - run: npm ci
+      # Vitest doesn't type-check, so run tsc separately to catch type errors here.
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+  speech-recorder-ui:
+    name: SpeechRecorderUI tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: |
+            StorageAdaptor/package-lock.json
+            SpeechRecorderUI/package-lock.json
+
+      # The UI depends on ../StorageAdaptor, and its postinstall builds the adaptor,
+      # so the adaptor's dependencies must be installed first.
+      - name: Install StorageAdaptor dependencies
+        working-directory: StorageAdaptor
+        run: npm ci
+
+      - name: Install SpeechRecorderUI dependencies
+        working-directory: SpeechRecorderUI
+        run: npm ci
+
+      - name: Run tests
+        working-directory: SpeechRecorderUI
+        run: npx ng test

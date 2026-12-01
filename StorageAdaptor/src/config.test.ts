@@ -122,6 +122,53 @@ describe("parseCommunityConfig()", () => {
       );
     });
   });
+  it("should successfully parse a WebDAV backend Configured for a public folder", () => {
+    const yaml = `
+    local_backup: false
+    community:
+      name: Sample community
+      language_code: en
+      contact_email: email@test.com
+    backend:
+      type: webdav
+      end_point: http://localhost:2345/public.php/dav/USER
+      root_folder: recording
+    recording:
+      min_clip_duration_ms: 200
+      max_clip_duration_ms: 5000
+      sampling_rate: 48000  
+    `;
+    const result = parseCommunityConfig(yaml);
+    expect(result.isOk()).toBe(true);
+    if (result.isOk()) {
+      expect(result.value.backend.type).toBe("webdav");
+    }
+  });
+
+  it("should successfully parse a WebDAV backend Configured for a private folder", () => {
+    const yaml = `
+    local_backup: false
+    community:
+      name: Sample community
+      language_code: en
+      contact_email: email@test.com
+    backend:
+      type: webdav
+      end_point: http://localhost/remote.php/dav/USER5
+      root_folder: recordings
+      username: johndoe
+      password: pass  
+    recording:
+      min_clip_duration_ms: 200
+      max_clip_duration_ms: 5000
+      sampling_rate: 48000  
+    `;
+    const result = parseCommunityConfig(yaml);
+    expect(result.isOk()).toBe(true);
+    if (result.isOk()) {
+      expect(result.value.backend.type).toBe("webdav");
+    }
+  });
 
   describe("Invalid Configurations", () => {
     it("malformed YAML syntax", () => {

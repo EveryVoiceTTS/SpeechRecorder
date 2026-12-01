@@ -10,6 +10,7 @@ import type { UserRole } from '@speech-recorder/storage-adaptor/auth';
 import { AuthenticationStateService } from '../core/auth/authentication-state.service';
 import { hasRequiredRole, ROUTE_ROLES } from '../core/auth/authorization-policy';
 import { ConfigService } from '../core/services/config';
+import { StorageStatus } from './storage-status';
 
 interface NavigationItem {
   path: string;
@@ -36,6 +37,7 @@ const NAVIGATION_ITEMS: readonly NavigationItem[] = [
     MatDividerModule,
     MatIconModule,
     MatMenuModule,
+    StorageStatus,
   ],
   templateUrl: './nav.html',
   styleUrl: './nav.scss',

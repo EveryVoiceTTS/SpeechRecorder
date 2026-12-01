@@ -9,6 +9,7 @@ import {
   S3StorageAdaptor,
   StorageAdaptor,
   TeeStorageAdaptor,
+  WebDAVStorageAdaptor,
 } from '@speech-recorder/storage-adaptor';
 import { environment } from '@/environments/environment';
 
@@ -45,6 +46,16 @@ export function provideStorageAdaptor(): EnvironmentProviders {
               ? new TeeStorageAdaptor(new LocalStorageAdaptor(), s3Storage)
               : s3Storage;
 
+          case 'webdav': {
+            const webDAVStorage = new WebDAVStorageAdaptor(
+              storageConfig.backend,
+              // Debug logs include clip metadata, so keep them out of production.
+              !environment.production,
+            );
+            return storageConfig.localBackup
+              ? new TeeStorageAdaptor(new LocalStorageAdaptor(), webDAVStorage)
+              : webDAVStorage;
+          }
           default: {
             const exhaustiveCheck: never = backendType;
             throw new Error(`Unhandled backend type: ${exhaustiveCheck}`);
