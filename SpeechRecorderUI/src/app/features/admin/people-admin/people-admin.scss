@@ -17,7 +17,7 @@ h2 {
 }
 
 .people-admin__hint {
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: var(--mat-sys-on-surface-variant);
 }
 
@@ -29,11 +29,13 @@ h2 {
 
 .people-admin__status {
   display: inline-block;
-  padding: 0 0.5rem;
-  border-radius: 1rem;
-  font-size: 0.8125rem;
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  padding: 0.25rem 0.75rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  border-radius: var(--mat-sys-corner-full);
+  font-size: 0.875rem;
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
 }
 
 .people-admin__status--pending {

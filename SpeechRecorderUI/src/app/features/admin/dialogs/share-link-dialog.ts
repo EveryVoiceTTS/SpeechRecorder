@@ -39,7 +39,7 @@ export interface ShareLinkDialogData {
   styles: `
     .share-link__link {
       padding: 0.75rem;
-      border-radius: 0.5rem;
+      border-radius: var(--mat-sys-corner-medium);
       background: var(--mat-sys-surface-container-high);
       font-family: monospace;
       word-break: break-all;

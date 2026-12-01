@@ -4,8 +4,36 @@
   align-items: center;
   gap: 1.5rem;
   max-width: 48rem;
+  // Fill the window below the toolbar (4rem, as on the login page), so the
+  // footer sits at the bottom instead of floating mid-page.
+  min-height: calc(100dvh - 4rem);
+  box-sizing: border-box;
   margin: 0 auto;
-  padding: 2rem 1rem;
+  padding: 1.5rem 1rem 1rem;
+}
+
+// The filters choose which prompts come next; they're set apart in their own
+// tinted panel so they don't read as part of the current prompt.
+app-prompt-filters {
+  align-self: stretch;
+  margin-bottom: 0.5rem;
+  padding: 1rem;
+  border-radius: var(--mat-sys-corner-large);
+  background: var(--mat-sys-surface-container-low);
+}
+
+// Help that's needed now and then, kept at the bottom of the page and out of
+// the way of recording.
+.record-page__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  align-self: stretch;
+  margin-top: auto;
+  padding-top: 1rem;
+  border-top: 1px solid var(--mat-sys-outline-variant);
 }
 
 .record-page__status {
@@ -31,14 +59,13 @@
 .record-page__shortcuts {
   margin: 0;
   font-size: 0.875rem;
-  text-align: center;
   color: var(--mat-sys-on-surface-variant);
 }
 
 kbd {
   padding: 0.1rem 0.4rem;
   border: 1px solid var(--mat-sys-outline-variant);
-  border-radius: 0.25rem;
+  border-radius: var(--mat-sys-corner-extra-small);
   font-family: inherit;
   font-size: 0.8125rem;
 }

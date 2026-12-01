@@ -1,3 +1,5 @@
+@use '@angular/material' as mat;
+
 .recording-controls {
   display: flex;
   flex-direction: column;
@@ -5,11 +7,28 @@
   gap: 1rem;
 }
 
-// mat-fab's default color isn't distinguishable between idle/recording (the
-// `color` input is a no-op under this app's M3 theme), so the active state
-// gets its own ring using the theme's error token instead.
+// Record is the main action on the page, so it's filled with the primary
+// colour rather than the default, paler primary-container.
+.record-button {
+  @include mat.fab-overrides(
+    (
+      container-color: var(--mat-sys-primary),
+      foreground-color: var(--mat-sys-on-primary),
+    )
+  );
+}
+
+// While recording, the button turns the theme's error red and gets a ring, so
+// the state is clear from colour, shape and its stop icon.
 .record-button--active {
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--mat-sys-error) 25%, transparent);
+
+  @include mat.fab-overrides(
+    (
+      container-color: var(--mat-sys-error),
+      foreground-color: var(--mat-sys-on-error),
+    )
+  );
 }
 
 .level-meter {

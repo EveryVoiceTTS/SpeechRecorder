@@ -17,9 +17,9 @@ import { PeopleAdmin } from './people-admin/people-admin';
   imports: [AdminAnalytics, MatCardModule, PeopleAdmin],
   template: `
     <div class="admin-page">
-      <mat-card appearance="outlined">
+      <mat-card appearance="outlined" class="app-page-card">
         <mat-card-header>
-          <mat-card-title>Admin</mat-card-title>
+          <h1 mat-card-title>Admin</h1>
           <mat-card-subtitle>
             {{ config.community.name }} ({{ config.community.languageCode }})
           </mat-card-subtitle>

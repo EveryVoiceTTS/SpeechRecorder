@@ -5,32 +5,114 @@
 // custom components at https://material.angular.dev/guide/theming
 @use '@angular/material' as mat;
 
+// The colour palettes, generated from three seed colours with:
+//   ng generate @angular/material:theme-color --primary-color="#2E6B5E" \
+//     --tertiary-color="#6E4A73" --neutral-color="#848483" --include-high-contrast \
+//     --directory=src/ --is-scss
+// Primary is a muted spruce green, tertiary a berry purple, and neutral a
+// near-neutral grey (a trace of warmth) that the page backgrounds are made from. Re-run the command
+// with new seeds to change the palette; nothing else needs to change.
+@use './theme-colors' as theme-colors;
+
 html {
   height: 100%;
+
+  // Follow the operating system's light or dark setting. The theme's colours
+  // are `light-dark()` values, so this one line switches all of them.
+  color-scheme: light dark;
+
   @include mat.theme(
     (
       color: (
-        primary: mat.$azure-palette,
-        tertiary: mat.$blue-palette,
+        primary: theme-colors.$primary-palette,
+        tertiary: theme-colors.$tertiary-palette,
       ),
-      typography: Roboto,
+      // Atkinson Hyperlegible Next, from the Braille Institute, keeps easily
+      // confused characters (l / I / 1, O / 0) distinct for low-vision readers.
+      // It's self-hosted from @fontsource-variable/atkinson-hyperlegible-next
+      // (see angular.json), so the app works without reaching Google Fonts.
+      typography: (
+          plain-family: 'Atkinson Hyperlegible Next Variable',
+          brand-family: 'Atkinson Hyperlegible Next Variable',
+          regular-weight: 400,
+          medium-weight: 600,
+          bold-weight: 700,
+        ),
+      // Keep the default density: large targets suit speakers who are less
+      // comfortable with computers.
       density: 0,
+    )
+  );
+
+  // Visible keyboard focus rings on every Material component (WCAG 2.4.7).
+  @include mat.strong-focus-indicators();
+
+  // Cards are the softest surface in the app: a larger corner and a light
+  // outline instead of a shadow. Card subtitles read as supporting text, not
+  // as a second, heavier title.
+  @include mat.card-overrides(
+    (
+      outlined-container-shape: var(--mat-sys-corner-large),
+      outlined-outline-color: var(--mat-sys-outline-variant),
+      subtitle-text-color: var(--mat-sys-on-surface-variant),
+      subtitle-text-font: var(--mat-sys-body-large-font),
+      subtitle-text-line-height: var(--mat-sys-body-large-line-height),
+      subtitle-text-size: var(--mat-sys-body-large-size),
+      subtitle-text-tracking: normal,
+      subtitle-text-weight: var(--mat-sys-body-large-weight),
+    )
+  );
+
+  // Form-field hints and errors at 14px rather than 12px, for readability.
+  @include mat.form-field-overrides(
+    (
+      subscript-text-font: var(--mat-sys-body-medium-font),
+      subscript-text-line-height: var(--mat-sys-body-medium-line-height),
+      subscript-text-size: var(--mat-sys-body-medium-size),
+      subscript-text-tracking: var(--mat-sys-body-medium-tracking),
+      subscript-text-weight: var(--mat-sys-body-medium-weight),
     )
   );
 }
 
-body {
-  // Default the application to a light color theme. This can be changed to
-  // `dark` to enable the dark color theme, or to `light dark` to defer to the
-  // user's system settings.
-  color-scheme: light;
+// The data pages (Prompts, Review, Admin, My activity, Export) are laid out as
+// one full-page card. Its outline and fill are removed so the page title sits
+// directly on the page as a heading, and the tables, tiles and banners inside
+// aren't boxes within a box. Sign-in pages and messages keep a visible card.
+.app-page-card {
+  @include mat.card-overrides(
+    (
+      outlined-outline-color: transparent,
+      outlined-container-color: transparent,
+      title-text-font: var(--mat-sys-headline-small-font),
+      title-text-line-height: var(--mat-sys-headline-small-line-height),
+      title-text-size: var(--mat-sys-headline-small-size),
+      title-text-tracking: var(--mat-sys-headline-small-tracking),
+      title-text-weight: 600,
+    )
+  );
 
+  > mat-card-header {
+    padding-bottom: 1rem;
+  }
+}
+
+// Users who ask their operating system for more contrast get the generated
+// high-contrast colours.
+@media (prefers-contrast: more) {
+  html {
+    @include theme-colors.high-contrast-overrides(color-scheme);
+  }
+}
+
+body {
   // Set a default background, font and text colors for the application using
   // Angular Material's system-level CSS variables. Learn more about these
   // variables at https://material.angular.dev/guide/system-variables
   background-color: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface);
-  font: var(--mat-sys-body-medium);
+  // 16px body text: body-medium (14px) is small for long recording sessions.
+  font: var(--mat-sys-body-large);
 
   // Reset the user agent margin.
   margin: 0;
@@ -43,6 +125,9 @@ body {
 // The font is loaded from @bcgov/bc-sans in angular.json. Noto Sans, which BC
 // Sans is based on, and the system font are fallbacks. The second selector
 // beats Material's `font: inherit` on form inputs.
+// QUESTION: BC Sans covers BC's Indigenous orthographies, but not syllabics or
+// every other community's writing system. Should community-config.yaml be able
+// to name a different prompt font? Assumed BC Sans for every community for now.
 .prompt-text,
 .mat-mdc-input-element.prompt-text {
   font-family: 'BC Sans', 'Noto Sans', sans-serif;

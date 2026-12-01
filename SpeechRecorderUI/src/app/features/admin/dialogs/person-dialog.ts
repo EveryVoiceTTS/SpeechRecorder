@@ -99,7 +99,7 @@ export interface PersonDialogResult {
     }
 
     .person-dialog__hint {
-      font-size: 0.8125rem;
+      font-size: 0.875rem;
       color: var(--mat-sys-on-surface-variant);
     }
 

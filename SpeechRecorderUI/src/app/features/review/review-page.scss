@@ -10,7 +10,7 @@
   align-items: center;
   gap: 0.5rem;
   padding: 0.5rem 1rem;
-  border-radius: 0.5rem;
+  border-radius: var(--mat-sys-corner-medium);
   background: var(--mat-sys-surface-container-high);
   color: var(--mat-sys-on-surface-variant);
 }
@@ -31,7 +31,7 @@
 }
 
 .review-page__hint {
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: var(--mat-sys-on-surface-variant);
 }
 
@@ -42,15 +42,17 @@
 
 .review-page__status {
   display: inline-block;
-  padding: 0 0.5rem;
-  border-radius: 1rem;
-  font-size: 0.8125rem;
+  padding: 0.25rem 0.75rem;
+  line-height: 1.25rem;
+  white-space: nowrap;
+  border-radius: var(--mat-sys-corner-full);
+  font-size: 0.875rem;
   background: var(--mat-sys-surface-container-high);
 }
 
 .review-page__status--valid {
-  background: var(--mat-sys-primary-container);
-  color: var(--mat-sys-on-primary-container);
+  background: var(--mat-sys-secondary-container);
+  color: var(--mat-sys-on-secondary-container);
 }
 
 .review-page__status--invalid {
@@ -58,10 +60,18 @@
   color: var(--mat-sys-on-error-container);
 }
 
+// Valid / Invalid sit together as one decision, with Correct text after them.
+// Nothing wraps, so every row lines up; narrow screens scroll the table.
 .review-page__actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.review-page__decision {
+  display: flex;
+  gap: 0.25rem;
 }
 
 .review-page__empty {

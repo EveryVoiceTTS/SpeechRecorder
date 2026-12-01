@@ -64,7 +64,7 @@ describe('ReviewPage', () => {
     const rows = fixture.nativeElement.querySelectorAll('tr.mat-mdc-row');
     const button = Array.from(
       rows[row].querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
-    ).find((b) => b.textContent?.trim() === label);
+    ).find((b) => b.querySelector('.mdc-button__label')?.textContent?.trim() === label);
     button!.click();
   }
 
@@ -82,6 +82,19 @@ describe('ReviewPage', () => {
     expect(text).toContain('Mary Speaker');
     expect(text).toContain('Plains Cree');
     expect(text).toContain('by Rita Reviewer');
+  });
+
+  it("shows each clip's current decision as the pressed button", async () => {
+    await createPage();
+    const pressed = (row: number) =>
+      Array.from(
+        fixture.nativeElement
+          .querySelectorAll('tr.mat-mdc-row')
+          [row].querySelectorAll('.review-page__decision button') as NodeListOf<HTMLButtonElement>,
+      ).map((b) => b.getAttribute('aria-pressed'));
+    // Row 0 isn't reviewed yet; row 1 was marked valid.
+    expect(pressed(0)).toEqual(['false', 'false']);
+    expect(pressed(1)).toEqual(['true', 'false']);
   });
 
   it('marks a clip valid with one click', async () => {

@@ -12,9 +12,9 @@ import { MatCardModule } from '@angular/material/card';
   imports: [MatCardModule],
   template: `
     <div class="placeholder">
-      <mat-card appearance="outlined">
+      <mat-card appearance="outlined" class="app-page-card">
         <mat-card-header>
-          <mat-card-title>Export</mat-card-title>
+          <h1 mat-card-title>Export</h1>
         </mat-card-header>
         <mat-card-content>
           <p>Coming soon: generate an EveryVoice-format export of validated clips.</p>
