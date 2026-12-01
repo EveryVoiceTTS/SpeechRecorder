@@ -114,7 +114,15 @@ const S3ConfigSchema = v.pipe(
   }),
   camelCaseTransform(),
 );
-/** Schema for WebDav backend */
+/**
+ * Schema for WebDav backend
+ *
+ * QUESTION: the community config is fetched by the browser, so a username and
+ * password here can be read by every visitor, giving them full access to the
+ * folder. Assumed acceptable for now (e.g. a dedicated account limited to one
+ * folder); the ADR's NextCloud section is empty. Needs a decision on token-based
+ * auth or a server-side proxy before real communities use private folders.
+ */
 const WebDAVConfigSchema = v.pipe(
   v.object({
     type: v.literal("webdav"),
@@ -122,7 +130,6 @@ const WebDAVConfigSchema = v.pipe(
     root_folder: v.pipe(v.string(), v.nonEmpty()),
     username: v.optional(v.string()),
     password: v.optional(v.string()),
-    tokenGeneratorURL: v.optional(v.string()),
   }),
   camelCaseTransform(),
 );

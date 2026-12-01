@@ -139,7 +139,6 @@ describe("parseCommunityConfig()", () => {
       sampling_rate: 48000  
     `;
     const result = parseCommunityConfig(yaml);
-    console.log(result);
     expect(result.isOk()).toBe(true);
     if (result.isOk()) {
       expect(result.value.backend.type).toBe("webdav");
@@ -165,7 +164,6 @@ describe("parseCommunityConfig()", () => {
       sampling_rate: 48000  
     `;
     const result = parseCommunityConfig(yaml);
-    console.log(result);
     expect(result.isOk()).toBe(true);
     if (result.isOk()) {
       expect(result.value.backend.type).toBe("webdav");
