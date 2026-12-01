@@ -9,11 +9,7 @@ import {
   S3StorageAdaptor,
   StorageAdaptor,
   TeeStorageAdaptor,
-  GoogleDriveStorageAdaptor,
   WebDAVStorageAdaptor,
-  type GoogleDriveConfig,
-  type GoogleAuthServiceConfig,
-  type WebDAVConfig,
 } from '@speech-recorder/storage-adaptor';
 import { environment } from '@/environments/environment';
 
@@ -52,8 +48,9 @@ export function provideStorageAdaptor(): EnvironmentProviders {
 
           case 'webdav': {
             const webDAVStorage = new WebDAVStorageAdaptor(
-              storageConfig.backend as WebDAVConfig,
-              true,
+              storageConfig.backend,
+              // Debug logs include clip metadata, so keep them out of production.
+              !environment.production,
             );
             return storageConfig.localBackup
               ? new TeeStorageAdaptor(new LocalStorageAdaptor(), webDAVStorage)
