@@ -1,4 +1,4 @@
-import { inject, Service } from '@angular/core';
+import { inject, Service, signal } from '@angular/core';
 import { HealthStatus } from '@speech-recorder/storage-adaptor';
 
 import { ClipRecord, MAX_SKIP_REASON_LENGTH, RecordedTake } from '../models/clip';
@@ -13,6 +13,13 @@ import { injectSupabaseClientIfConfigured } from '../supabase/inject-supabase-cl
 export class ClipService {
   private readonly storage = inject(STORAGE_ADAPTOR);
   private readonly supabase = injectSupabaseClientIfConfigured();
+  private readonly saveError = signal<string | null>(null);
+
+  /**
+   * Why the most recent batch failed to save, or null if it saved (or none has
+   * been submitted yet). Shown by the toolbar's storage status icon.
+   */
+  readonly lastSaveError = this.saveError.asReadonly();
 
   /**
    * Saves a finished batch (PRD 5.1 step 9): the audio first, then one
@@ -20,6 +27,21 @@ export class ClipService {
    * written.
    */
   async submitRecordings(speakerId: string, takes: RecordedTake[]): Promise<void> {
+    try {
+      await this.saveBatch(speakerId, takes);
+      this.saveError.set(null);
+    } catch (error) {
+      this.saveError.set(error instanceof Error ? error.message : String(error));
+      throw error;
+    }
+  }
+
+  /** Forgets the last save failure, e.g. when the speaker re-checks storage. */
+  clearSaveError(): void {
+    this.saveError.set(null);
+  }
+
+  private async saveBatch(speakerId: string, takes: RecordedTake[]): Promise<void> {
     const clips = takes.map((take) => toClipRecord(speakerId, take));
     await this.storage.batchSaveRecordings(clips);
 

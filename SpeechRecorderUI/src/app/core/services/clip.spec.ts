@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { MemoryStorageAdaptor } from '@speech-recorder/storage-adaptor';
+import { vi } from 'vitest';
 
 import { provideTestConfigService } from '../../../testing/config-service.testing';
 import { RecordedTake } from '../models/clip';
@@ -48,6 +49,21 @@ describe('ClipService', () => {
     expect(saved?.promptId).toBe('1');
     expect(saved?.speakerId).toBe('speaker-1');
     expect(saved?.durationMs).toBe(2000);
+  });
+
+  it('remembers why the last batch failed, until a batch saves', async () => {
+    const batchSave = vi
+      .spyOn(storage, 'batchSaveRecordings')
+      .mockRejectedValueOnce(new Error('Failed to fetch'));
+
+    await expect(service.submitRecordings('speaker-1', [makeTake('clip-1', 1)])).rejects.toThrow(
+      'Failed to fetch',
+    );
+    expect(service.lastSaveError()).toBe('Failed to fetch');
+
+    batchSave.mockRestore();
+    await service.submitRecordings('speaker-1', [makeTake('clip-1', 1)]);
+    expect(service.lastSaveError()).toBeNull();
   });
 
   it('accepts a skip without Supabase', async () => {

@@ -22,7 +22,7 @@ VPN, but `supabase db query --linked` still works there because it goes over HTT
 is 1.29 MB, so the 500 kB warning budget still fires; the error ceiling is 1500 kB. Most of the growth since 2026-10-28 comes
 from the StorageAdaptor package (WebDAV/S3 clients) being bundled eagerly via
 `provideStorageAdaptor()`. **TODO:** lazy-load the adaptor backends so only the configured
-one is downloaded. `ng test` passes: 44 files, 156 tests. `StorageAdaptor/`:
+one is downloaded. `ng test` passes: 44 files, 160 tests. `StorageAdaptor/`:
 `npm test` passes (10 files, 108 tests); `npm run typecheck`, `npm run lint` and
 `npm run build` pass.
 
@@ -407,8 +407,11 @@ Hiding links is UX only; data APIs must enforce equivalent authorization and RLS
 signed-in users, shown next to the account menu, that reports the storage backend's
 `healthCheck()` result (ADR-001). It shows `cloud_done` when ok, `cloud_off` when not ok
 or when the check throws, and a spinner while checking. The tooltip/accessible name
-carries the adaptor's message (e.g. "authentication failed"). It checks once on load and
-again on click; there is no polling. It is loaded with `@defer (on idle)` to keep it out
+carries the adaptor's message (e.g. "authentication failed"). It checks on load, on click,
+when the browser comes back online, and after each submitted batch; there is no polling.
+While the browser is offline it shows `cloud_off` ("offline"). When a batch fails to save
+(`ClipService.lastSaveError`), it shows `cloud_off` with the reason until the next batch
+saves or the speaker clicks to re-check. It is loaded with `@defer (on idle)` to keep it out
 of the initial bundle.
 
 **Authentication foundation** (`StorageAdaptor/src/auth/`) — provider-neutral public
@@ -846,7 +849,8 @@ justifications for the tables now in the live database.
 
 ### `src/app/layout/storage-status.ts`
 
-- **QUESTION:** the PRD doesn't specify a storage status display. Assumed a toolbar icon for every signed-in user, checked on load and on click (no polling, since WebDAV's health check lists the root folder on each call). Should speakers see it, or only coordinators/admins?
+- **QUESTION:** the PRD doesn't specify a storage status display. Assumed a toolbar icon for every signed-in user, checked on load, on click, on reconnecting and after each submit (no polling, since WebDAV's health check lists the root folder on each call). Should speakers see it, or only coordinators/admins?
+- **QUESTION:** a failed save also turns the icon red when the audio saved but the Supabase clip record didn't. Assumed that's right, since the batch wasn't saved either way. Should the icon cover only the storage backend?
 - **FIXME:** Material has no "success" color role, so the "ok" icon uses `--mat-sys-primary`.
 
 ### `src/app/layout/storage-status.spec.ts`
