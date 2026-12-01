@@ -1,0 +1,49 @@
+<div class="my-activity">
+  <mat-card appearance="outlined">
+    <mat-card-header>
+      <mat-card-title>My activity</mat-card-title>
+      <mat-card-subtitle>Your own recordings and reviews.</mat-card-subtitle>
+    </mat-card-header>
+
+    <mat-card-content>
+      @if (!available) {
+        <p>Activity needs a Supabase project, and this community isn't set up with one.</p>
+      } @else if (!isSpeaker() && !isReviewer()) {
+        <p>There's no activity to show. This page shows what you've recorded and reviewed.</p>
+      } @else {
+        @if (isLoading()) {
+          <mat-progress-bar mode="indeterminate" aria-label="Loading your activity" />
+        }
+        @if (errorMessage(); as message) {
+          <p class="stats__error" role="alert">{{ message }}</p>
+        }
+
+        @if (isSpeaker()) {
+          <section class="stats" aria-labelledby="recording-heading">
+            <h2 id="recording-heading">Recording</h2>
+            <app-stat-tiles label="Your recording" [tiles]="recordingTiles()" />
+            <h3>Last 30 days</h3>
+            <app-activity-chart
+              label="Clips you recorded per day, for the last 30 days"
+              [days]="days()"
+              [series]="clipSeries()"
+            />
+          </section>
+        }
+
+        @if (isReviewer()) {
+          <section class="stats" aria-labelledby="reviewing-heading">
+            <h2 id="reviewing-heading">Reviewing</h2>
+            <app-stat-tiles label="Your reviews" [tiles]="reviewingTiles()" />
+            <h3>Last 30 days</h3>
+            <app-activity-chart
+              label="Clips you reviewed per day, for the last 30 days"
+              [days]="days()"
+              [series]="reviewSeries()"
+            />
+          </section>
+        }
+      }
+    </mat-card-content>
+  </mat-card>
+</div>

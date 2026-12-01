@@ -5,6 +5,7 @@ import type { UserRole } from '@speech-recorder/storage-adaptor/auth';
 import { provideTestConfigService } from '../../../testing/config-service.testing';
 import { AuthenticationStateService } from '../../core/auth/authentication-state.service';
 import { PeopleService } from '../../core/services/people';
+import { UsageStatsService } from '../../core/services/usage-stats';
 import { AdminPage } from './admin-page';
 
 describe('AdminPage', () => {
@@ -28,6 +29,8 @@ describe('AdminPage', () => {
           provide: PeopleService,
           useValue: { available: true, listPeople: async () => [], listInvites: async () => [] },
         },
+        // The analytics section has its own spec (features/stats/admin-analytics.spec.ts).
+        { provide: UsageStatsService, useValue: { available: false } },
       ],
     }).compileComponents();
 

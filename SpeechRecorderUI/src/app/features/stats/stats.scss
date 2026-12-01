@@ -1,0 +1,106 @@
+// Shared by the Admin analytics and the My activity page.
+h2 {
+  font: var(--mat-sys-title-large);
+  margin: 0 0 1rem;
+}
+
+h3 {
+  font: var(--mat-sys-title-medium);
+  margin: 2rem 0 0.75rem;
+}
+
+.stats__scroll {
+  overflow-x: auto;
+}
+
+.stats__hint {
+  font-size: 0.8125rem;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.stats__error {
+  color: var(--mat-sys-error);
+}
+
+.stats + .stats {
+  margin-top: 2.5rem;
+}
+
+// The My activity page's layout, matching the Admin page.
+.my-activity {
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+// Admin analytics -----------------------------------------------------------
+
+.analytics__tabs {
+  margin-top: 1.5rem;
+}
+
+.analytics-section {
+  display: block;
+  margin-top: 1.25rem;
+}
+
+.analytics-section h3 {
+  margin: 0;
+}
+
+.analytics-section__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.analytics-section__header .stats__hint {
+  margin: 0.25rem 0 0;
+}
+
+.analytics-section__controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+// The key above the language and dataset charts: the theme's primary
+// colour at the same three strengths the charts use.
+.analytics__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+  font: var(--mat-sys-body-medium);
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.analytics__legend li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.analytics__swatch {
+  width: 0.875rem;
+  height: 0.875rem;
+  border-radius: 4px;
+}
+
+.analytics__swatch--0 {
+  background: var(--mat-sys-primary);
+}
+
+.analytics__swatch--1 {
+  background: color-mix(in srgb, var(--mat-sys-primary) 50%, transparent);
+}
+
+.analytics__swatch--2 {
+  background: color-mix(in srgb, var(--mat-sys-primary) 14%, transparent);
+}

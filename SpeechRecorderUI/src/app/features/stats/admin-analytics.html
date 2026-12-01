@@ -1,0 +1,174 @@
+<section class="stats" aria-labelledby="analytics-heading">
+  <h2 id="analytics-heading">Analytics</h2>
+
+  @if (!available) {
+    <p>Usage statistics need a Supabase project, and this community isn't set up with one.</p>
+  } @else {
+    @if (languageState() === 'ready') {
+      <app-stat-tiles label="Totals for all languages" [tiles]="tiles()" />
+    }
+
+    <!-- The key for the language and dataset charts. Text labels carry the meaning, not just colour. -->
+    <ng-template #legend>
+      <ul class="analytics__legend" aria-label="Key">
+        @for (label of segmentLabels; track label; let i = $index) {
+          <li>
+            <span class="analytics__swatch analytics__swatch--{{ i }}" aria-hidden="true"></span>
+            {{ label }}
+          </li>
+        }
+      </ul>
+    </ng-template>
+
+    <!-- One view at a time. Tab content is created when the tab is first shown, so each chart is
+         drawn at its real width. -->
+    <mat-tab-group class="analytics__tabs" mat-stretch-tabs="false" dynamicHeight>
+      <mat-tab label="Languages">
+        <ng-template matTabContent>
+          <app-analytics-section
+            heading="Languages"
+            subtitle="Available prompts in each language, on one scale."
+            emptyMessage="No languages yet."
+            [state]="languageState()"
+            [errorMessage]="languageError()"
+            [(view)]="languageView"
+          >
+            <!-- Only worth sorting with more than one. -->
+            @if (languageRows().length > 1) {
+              <mat-form-field analyticsControls appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Sort by</mat-label>
+                <mat-select
+                  [value]="languageSort()"
+                  (selectionChange)="languageSort.set($event.value)"
+                >
+                  <mat-option value="name">Name</mat-option>
+                  <mat-option value="least-reviewed">Least validated</mat-option>
+                  <mat-option value="largest-backlog">Largest review backlog</mat-option>
+                </mat-select>
+              </mat-form-field>
+            }
+            @if (languageState() === 'ready') {
+              @if (languageView() === 'chart') {
+                <ng-container [ngTemplateOutlet]="legend" />
+                <app-segmented-bar-chart label="Progress per language" [rows]="languageRows()" />
+              } @else {
+                <app-progress-table
+                  label="Progress per language"
+                  nameHeader="Language"
+                  [rows]="languageRows()"
+                />
+              }
+            }
+          </app-analytics-section>
+        </ng-template>
+      </mat-tab>
+      <mat-tab label="Datasets">
+        <ng-template matTabContent>
+          <app-analytics-section
+            heading="Datasets"
+            subtitle="How far through its prompts each dataset is."
+            emptyMessage="No active datasets."
+            [state]="datasetState()"
+            [errorMessage]="datasetError()"
+            [(view)]="datasetView"
+          >
+            <!-- Only worth sorting with more than one. -->
+            @if (datasetRows().length > 1) {
+              <mat-form-field analyticsControls appearance="outline" subscriptSizing="dynamic">
+                <mat-label>Sort by</mat-label>
+                <mat-select
+                  [value]="datasetSort()"
+                  (selectionChange)="datasetSort.set($event.value)"
+                >
+                  <mat-option value="name">Name</mat-option>
+                  <mat-option value="least-reviewed">Least validated</mat-option>
+                  <mat-option value="largest-backlog">Largest review backlog</mat-option>
+                </mat-select>
+              </mat-form-field>
+            }
+            @if (datasetState() === 'ready') {
+              @if (datasetView() === 'chart') {
+                <ng-container [ngTemplateOutlet]="legend" />
+                <app-segmented-bar-chart
+                  label="Progress per dataset, as a share of each dataset"
+                  [rows]="datasetRows()"
+                  [normalize]="true"
+                />
+              } @else {
+                <app-progress-table
+                  label="Progress per dataset"
+                  nameHeader="Dataset"
+                  [rows]="datasetRows()"
+                />
+              }
+            }
+          </app-analytics-section>
+        </ng-template>
+      </mat-tab>
+      @if (showPeople()) {
+        <mat-tab label="Speakers">
+          <ng-template matTabContent>
+            <app-analytics-section
+              heading="Speakers"
+              subtitle="Recorded audio per speaker, largest first."
+              emptyMessage="No one has recorded yet."
+              [state]="speakerState()"
+              [errorMessage]="speakerError()"
+              [(view)]="speakerView"
+            >
+              @if (speakerState() === 'ready') {
+                @if (speakerView() === 'chart') {
+                  <app-ranked-bar-chart
+                    label="Recorded audio per speaker"
+                    shareOf="of all recorded audio"
+                    [items]="speakerItems()"
+                    [formatValue]="formatHoursMinutes"
+                  />
+                } @else {
+                  <app-ranked-table
+                    label="Recorded audio per speaker"
+                    nameHeader="Speaker"
+                    valueHeader="Recorded audio"
+                    [items]="speakerItems()"
+                    [formatValue]="formatHoursMinutes"
+                    [showShare]="true"
+                  />
+                }
+              }
+            </app-analytics-section>
+          </ng-template>
+        </mat-tab>
+        <mat-tab label="Reviewers">
+          <ng-template matTabContent>
+            <app-analytics-section
+              heading="Reviewers"
+              [subtitle]="backlogNote()"
+              emptyMessage="No one has reviewed yet."
+              [state]="reviewerState()"
+              [errorMessage]="reviewerError()"
+              [(view)]="reviewerView"
+            >
+              @if (reviewerState() === 'ready') {
+                @if (reviewerView() === 'chart') {
+                  <app-ranked-bar-chart
+                    label="Reviews submitted per reviewer"
+                    [items]="reviewerItems()"
+                    [formatValue]="formatCount"
+                  />
+                } @else {
+                  <app-ranked-table
+                    label="Reviews submitted per reviewer"
+                    nameHeader="Reviewer"
+                    valueHeader="Reviews"
+                    [items]="reviewerItems()"
+                    [formatValue]="formatCount"
+                  />
+                }
+              }
+            </app-analytics-section>
+          </ng-template>
+        </mat-tab>
+      }
+    </mat-tab-group>
+  }
+</section>

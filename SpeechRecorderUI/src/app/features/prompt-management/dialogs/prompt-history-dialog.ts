@@ -22,7 +22,8 @@ import { PromptAdminService } from '../../../core/services/prompt-admin';
           @for (version of versions.value(); track version.id) {
             <li [attr.aria-current]="version.id === prompt.id ? 'true' : null">
               <div>
-                <strong>#{{ version.id }}</strong> &middot; {{ version.text }}
+                <strong>#{{ version.id }}</strong> &middot;
+                <span class="prompt-text">{{ version.text }}</span>
               </div>
               <div class="dialog__hint">
                 Added {{ version.createdAt | date: 'mediumDate' }} &middot;

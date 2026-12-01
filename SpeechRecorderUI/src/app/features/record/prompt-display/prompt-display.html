@@ -5,9 +5,9 @@
         Your earlier recording of this prompt couldn't be used. Please record it again.
       </p>
     }
-    <p class="prompt-display__text">{{ prompt().text }}</p>
+    <p class="prompt-display__text prompt-text">{{ prompt().text }}</p>
     @if (prompt().secondaryText; as secondaryText) {
-      <p class="prompt-display__secondary">{{ secondaryText }}</p>
+      <p class="prompt-display__secondary prompt-text">{{ secondaryText }}</p>
     }
   </mat-card-content>
 </mat-card>

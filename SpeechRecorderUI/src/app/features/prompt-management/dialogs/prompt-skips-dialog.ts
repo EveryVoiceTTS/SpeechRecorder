@@ -17,7 +17,7 @@ import { PromptAdminService } from '../../../core/services/prompt-admin';
   template: `
     <h2 mat-dialog-title>Skips of prompt #{{ prompt.id }}</h2>
     <mat-dialog-content>
-      <p>"{{ prompt.text }}"</p>
+      <p class="prompt-text">"{{ prompt.text }}"</p>
       @if (skips.isLoading()) {
         <p role="status">Loading&hellip;</p>
       } @else if (skips.error(); as error) {
@@ -38,7 +38,7 @@ import { PromptAdminService } from '../../../core/services/prompt-admin';
               </div>
               @if (skip.suggestion; as suggestion) {
                 <div>
-                  Suggested: <strong>{{ suggestion }}</strong>
+                  Suggested: <strong class="prompt-text">{{ suggestion }}</strong>
                   @if (canEdit) {
                     <button type="button" matButton (click)="useSuggestion(suggestion)">
                       Use this suggestion

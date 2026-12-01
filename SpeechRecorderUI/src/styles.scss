@@ -37,3 +37,13 @@ body {
   height: 100%;
 }
 /* You can add global styles to this file, and also import other style files */
+
+// Prompt text (what speakers read, and edits of it) is set in BC Sans, which
+// supports the characters used by Indigenous languages in British Columbia.
+// The font is loaded from @bcgov/bc-sans in angular.json. Noto Sans, which BC
+// Sans is based on, and the system font are fallbacks. The second selector
+// beats Material's `font: inherit` on form inputs.
+.prompt-text,
+.mat-mdc-input-element.prompt-text {
+  font-family: 'BC Sans', 'Noto Sans', sans-serif;
+}

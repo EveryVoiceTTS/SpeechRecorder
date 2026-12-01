@@ -45,9 +45,12 @@
         <ol class="prompt-upload__preview" aria-label="First prompts in the file">
           @for (prompt of previewPrompts(); track $index) {
             <li>
-              {{ prompt.text }}
+              <span class="prompt-text">{{ prompt.text }}</span>
               @if (prompt.secondaryText; as secondaryText) {
-                <span class="prompt-upload__hint">({{ secondaryText }})</span>
+                <span class="prompt-upload__hint"
+                  >(<span class="prompt-text">{{ secondaryText }}</span
+                  >)</span
+                >
               }
             </li>
           }
