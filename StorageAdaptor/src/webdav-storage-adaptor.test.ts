@@ -83,7 +83,7 @@ describe("WebDAVStorageAdaptor basics", () => {
     mock.getFileContents = vi.fn(async () =>
       JSON.stringify([
         {
-          sentenceId: "sentence-123",
+          promptId: "prompt-old",
           clipId: "clip-old",
           speakerId: "speaker-789",
           durationMs: 10,
@@ -123,7 +123,7 @@ describe("WebDAVStorageAdaptor basics", () => {
     mock.getFileContents = vi.fn(async () =>
       JSON.stringify([
         {
-          sentenceId: "sentence-123",
+          promptId: "prompt-old",
           clipId: "clip-old",
           speakerId: "speaker-789",
           durationMs: 10,
@@ -160,7 +160,7 @@ describe("WebDAVStorageAdaptor basics", () => {
     expect(mock.unlock).toHaveBeenCalled();
   });
 });
-describe("WebDAVStorageAdaptor  error handling", () => {
+describe("WebDAVStorageAdaptor error handling", () => {
   const config: WebDAVConfig = {
     type: "webdav",
     endPoint: "https://example.com/webdav",
@@ -266,3 +266,179 @@ describe("WebDAVStorageAdaptor  error handling", () => {
     }
   });
 });
+
+describe("WebDAVStorageAdaptor fixes", () => {
+  const config: WebDAVConfig = {
+    type: "webdav",
+    endPoint: "https://example.com/webdav",
+    rootFolder: "/apps/app",
+    username: "u",
+    password: "p",
+  };
+  let mock: WebDAVClient;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mock = mockClient();
+    (createClient as unknown as ReturnType<typeof vi.fn>).mockReturnValue(mock);
+  });
+
+  function putTargets(): string[] {
+    return vi
+      .mocked(mock.putFileContents)
+      .mock.calls.map((c) => c[0] as string);
+  }
+
+  /** The JSON written to the given metadata file in the last write. */
+  function writtenMetadata(filename: string): { clipId: string }[] {
+    const call = vi
+      .mocked(mock.putFileContents)
+      .mock.calls.filter((c) => (c[0] as string).endsWith(filename))
+      .at(-1);
+    return JSON.parse(call![1] as string);
+  }
+
+  it("saves audio under recordings/{promptId}/ inside the root folder", async () => {
+    const adaptor = new WebDAVStorageAdaptor(config);
+    await adaptor.saveRecording(makeClip());
+    expect(putTargets()).toContain(
+      `/apps/app/${MAIN_FOLDERS.RECORDINGS_FOLDER}/prompt-123/clip-abc.wav`,
+    );
+  });
+
+  it("files each clip in a batch under its own prompt and speaker", async () => {
+    const adaptor = new WebDAVStorageAdaptor(config);
+    const a = makeClip({ clipId: "a", promptId: "p1", speakerId: "s1" });
+    const b = makeClip({ clipId: "b", promptId: "p2", speakerId: "s2" });
+    await adaptor.batchSaveRecordings([a, b]);
+
+    const targets = putTargets();
+    expect(targets).toContain("/apps/app/recordings/p1/a.wav");
+    expect(targets).toContain("/apps/app/recordings/p2/b.wav");
+    expect(writtenMetadata("clips-s1.json").map((m) => m.clipId)).toEqual([
+      "a",
+    ]);
+    expect(writtenMetadata("clips-s2.json").map((m) => m.clipId)).toEqual([
+      "b",
+    ]);
+  });
+
+  it("does nothing for an empty batch", async () => {
+    const adaptor = new WebDAVStorageAdaptor(config);
+    await expect(adaptor.batchSaveRecordings([])).resolves.toBeUndefined();
+    expect(mock.putFileContents).not.toHaveBeenCalled();
+  });
+
+  it("throws and skips metadata for clips whose audio failed to upload", async () => {
+    mock.putFileContents = vi.fn(
+      async (path: string) => !path.endsWith("b.wav"),
+    );
+    const adaptor = new WebDAVStorageAdaptor(config);
+    const a = makeClip({ clipId: "a" });
+    const b = makeClip({ clipId: "b" });
+
+    await expect(adaptor.batchSaveRecordings([a, b])).rejects.toThrow(
+      "Failed to save 1 of 2 recordings",
+    );
+    expect(
+      writtenMetadata(speakerMetadataFilename(a)).map((m) => m.clipId),
+    ).toEqual(["a"]);
+  });
+
+  it("doesn't duplicate metadata when a save is retried", async () => {
+    mock.exists = vi.fn(async () => true);
+    mock.getFileContents = vi.fn(async () =>
+      JSON.stringify([toAudioMetadataJson(makeClip())]),
+    );
+    const adaptor = new WebDAVStorageAdaptor(config);
+    await adaptor.saveRecording(makeClip());
+
+    expect(
+      writtenMetadata(speakerMetadataFilename(makeClip())).map((m) => m.clipId),
+    ).toEqual(["clip-abc"]);
+  });
+
+  it("sends the lock token when writing a locked metadata file and then unlocks it", async () => {
+    mock.exists = vi.fn(async () => true);
+    const adaptor = new WebDAVStorageAdaptor(config);
+    await adaptor.saveRecording(makeClip());
+
+    const metadataPut = vi
+      .mocked(mock.putFileContents)
+      .mock.calls.find((c) => (c[0] as string).endsWith(".json"));
+    expect(metadataPut![2]).toEqual({ headers: { If: "(<t>)" } });
+    expect(mock.unlock).toHaveBeenCalledWith(metadataPut![0], "<t>");
+  });
+
+  it("unlocks the metadata file even when the write fails", async () => {
+    mock.exists = vi.fn(async () => true);
+    mock.putFileContents = vi.fn(
+      async (path: string) => !path.endsWith(".json"),
+    );
+    const adaptor = new WebDAVStorageAdaptor(config);
+
+    await expect(adaptor.saveRecording(makeClip())).rejects.toThrow(
+      "Failed to save metadata file",
+    );
+    expect(mock.unlock).toHaveBeenCalled();
+  });
+
+  it("keeps both clips when two saves for the same speaker overlap", async () => {
+    // A tiny in-memory server, so the second save reads what the first one wrote.
+    const files = new Map<string, string>();
+    mock.exists = vi.fn(async (path: string) => files.has(path));
+    mock.getFileContents = vi.fn(async (path: string) => files.get(path) ?? "");
+    mock.putFileContents = vi.fn(async (path: string, data: unknown) => {
+      // Let the other save run in between, like a slow network would.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      files.set(path, typeof data === "string" ? data : "audio");
+      return true;
+    });
+    mock.createDirectory = vi.fn(async (path: string) => {
+      files.set(path, "");
+    });
+
+    const adaptor = new WebDAVStorageAdaptor(config);
+    await Promise.all([
+      adaptor.saveRecording(makeClip({ clipId: "a" })),
+      adaptor.saveRecording(makeClip({ clipId: "b" })),
+    ]);
+
+    const metadataPath = `/apps/app/${MAIN_FOLDERS.METADATA_FOLDER}/${speakerMetadataFilename(makeClip())}`;
+    const saved = JSON.parse(files.get(metadataPath)!) as { clipId: string }[];
+    expect(saved.map((m) => m.clipId).sort()).toEqual(["a", "b"]);
+  });
+
+  it("reports connection_failed instead of hanging when the server is unreachable", async () => {
+    mock.getDirectoryContents = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    const adaptor = new WebDAVStorageAdaptor(config);
+
+    await expect(adaptor.saveRecording(makeClip())).rejects.toThrow(
+      "connection failed",
+    );
+    const status = await adaptor.healthCheck();
+    expect(status).toEqual({ ok: false, message: "connection failed" });
+  });
+
+  it("recovers on the next health check once the server is back", async () => {
+    vi.mocked(mock.getDirectoryContents).mockRejectedValueOnce(
+      new Error("404 Not Found"),
+    );
+    const adaptor = new WebDAVStorageAdaptor(config);
+    await expect(adaptor.saveRecording(makeClip())).rejects.toThrow(
+      "incorrect configuration",
+    );
+
+    const status = await adaptor.healthCheck();
+    expect(status.ok).toBe(true);
+    await expect(adaptor.saveRecording(makeClip())).resolves.toBeUndefined();
+  });
+});
+
+function toAudioMetadataJson(clip: ClipRecord) {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { audioData, ...metadata } = clip;
+  return metadata;
+}

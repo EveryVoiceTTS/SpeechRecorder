@@ -109,4 +109,5 @@ export type StorageAdaptorStatus =
   | "authenticated"
   | "incorrect_configuration"
   | "insufficient_permission"
+  | "connection_failed"
   | "ready";

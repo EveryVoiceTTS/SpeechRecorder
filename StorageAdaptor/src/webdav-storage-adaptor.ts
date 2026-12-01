@@ -3,18 +3,26 @@ import {
   type HealthStatus,
   type StorageAdaptor,
   type AudioMetadata,
-  StorageAdaptorStatus,
+  type StorageAdaptorStatus,
   speakerMetadataFilename,
+  toAudioMetadata,
 } from "./types";
 import { MAIN_FOLDERS } from "./types";
-import type { CommunityConfig, WebDAVConfig } from "./config";
+import type { WebDAVConfig } from "./config";
 import {
   createClient,
   WebDAVClient,
   AuthType,
   WebDAVClientOptions,
-  LockResponse,
 } from "webdav";
+
+/** Statuses that mean the adaptor can't save until the connection is re-checked. */
+const ERROR_STATUSES: StorageAdaptorStatus[] = [
+  "incorrect_configuration",
+  "insufficient_permission",
+  "authentication_failed",
+  "connection_failed",
+];
 
 /**
  * This is instance of the Storage Adaptor for WebDAV backend
@@ -25,55 +33,46 @@ import {
  *
  * Access-Control-Allow-Credentials "true"
  *
- * Access-Control-Allow-Methods "GET, POST, OPTIONS, PUT, DELETE, MKCOL, PROPFIND"
+ * Access-Control-Allow-Methods "GET, POST, OPTIONS, PUT, DELETE, MKCOL, PROPFIND, LOCK, UNLOCK"
  *
- * Access-Control-Allow-Headers "Authorization, Content-Type, OCS-APIRequest, X-Requested-With, If-Match, If-None-Match, Depth"
+ * Access-Control-Allow-Headers "Authorization, Content-Type, OCS-APIRequest, X-Requested-With, If, If-Match, If-None-Match, Depth, Lock-Token, Timeout"
+ *
+ * Files are laid out like the other adaptors:
+ * - audio: {root_folder}/recordings/{prompt_id}/{clip_id}.wav
+ * - metadata: {root_folder}/metadata/clips-{speaker_id}.json
  */
 export class WebDAVStorageAdaptor implements StorageAdaptor {
-  // Assigned in the constructor unless createClient() fails; in that case the status is
-  // "authentication_failed" and public methods bail out before touching the client.
-  private client!: WebDAVClient;
-  private clientConfig: WebDAVConfig;
-  private clientAuthType: AuthType = AuthType.Auto;
-  private lock!: LockResponse | null;
-  private lockPath!: string | null;
-  private printDebug: boolean;
+  // Stays undefined if createClient() throws; the status is then "authentication_failed"
+  // and every public method reports that error without touching the client.
+  private client?: WebDAVClient;
   private status: StorageAdaptorStatus = "initializing";
+  /** The most recent connection check. It never rejects: failures set `status` instead. */
+  private connectionCheck: Promise<void> = Promise.resolve();
+  /** Metadata updates run one at a time, so two saves can't overwrite each other's entries. */
+  private metadataQueue: Promise<unknown> = Promise.resolve();
 
   /**
    * @param config WebDAV connection config.
+   * @param printDebug log every request step to the console.
    */
   constructor(
     private readonly config: WebDAVConfig,
-    printDebug = false,
+    private readonly printDebug = false,
   ) {
-    this.clientConfig = config;
-    this.printDebug = printDebug;
-    let connectionOptions: WebDAVClientOptions = {};
-
-    if (config) {
-      if (this.config.tokenGeneratorURL) {
-        this.clientAuthType = AuthType.Token;
-        //TODO: get the token
-        const token = { access_token: "", refresh_token: "", token_type: "" };
-        connectionOptions = {
-          token: token,
-        };
-      } else if (this.config.username && this.config.password) {
-        this.clientAuthType = AuthType.Password;
-        connectionOptions = {
-          username: this.config.username,
-          password: this.config.password,
-        };
-      }
-    } else {
-      this.clientAuthType = AuthType.None;
+    // TODO: support token auth (a token generator URL that returns a short-lived token),
+    // so communities don't have to put a password in the public community config.
+    let connectionOptions: WebDAVClientOptions = { authType: AuthType.None };
+    if (config.username && config.password) {
+      connectionOptions = {
+        authType: AuthType.Password,
+        username: config.username,
+        password: config.password,
+      };
     }
-    this.status = "authenticating";
 
+    this.status = "authenticating";
     try {
-      this.client = createClient(this.clientConfig.endPoint, {
-        authType: this.clientAuthType,
+      this.client = createClient(config.endPoint, {
         ...connectionOptions,
         headers: {
           "OCS-APIRequest": "true",
@@ -82,294 +81,265 @@ export class WebDAVStorageAdaptor implements StorageAdaptor {
     } catch (err) {
       this.status = "authentication_failed";
       this.debugLog("Failed to connect", err);
-      //TODO: should this error be thrown or handled by the caller? throw err;
-      // Stop here so the failure status isn't overwritten below.
       return;
     }
     this.status = "authenticated";
-    this.validateRootFolder().catch(() => null); //TODO: should this error be thrown or handled by the caller?
+    this.connectionCheck = this.validateRootFolder();
   }
+
   /**
    * verbose debug messages
-   * @param message
-   * @param param
-   * @param params
    */
   private debugLog(message: string, param: unknown = "", ...params: unknown[]) {
     if (this.printDebug) console.log(`[DEBUG]${message}`, param, ...params);
   }
 
-  private get baseUrl(): string {
-    return this.clientConfig.rootFolder;
+  /** The status as a human-readable message, e.g. "authentication failed". */
+  private statusMessage(): string {
+    return this.status.replaceAll("_", " ");
   }
+
+  private hasErrorState(): boolean {
+    return ERROR_STATUSES.includes(this.status);
+  }
+
   private normalizePath(path: string): string {
     return path.startsWith("/") ? path : `/${path}`;
   }
+
+  /** Prefixes a path (relative to the root folder) with the configured root folder. */
   private buildUrl(path: string): string {
-    return `${this.normalizePath(this.baseUrl)}${this.normalizePath(path)}`;
+    return `${this.normalizePath(this.config.rootFolder)}${this.normalizePath(path)}`;
+  }
+
+  /** Returns the connected client, or throws the current error status. */
+  private async readyClient(): Promise<WebDAVClient> {
+    await this.connectionCheck;
+    if (!this.client || this.hasErrorState()) {
+      throw new Error(this.statusMessage());
+    }
+    return this.client;
   }
 
   /**
-   * Create folder using the root folder as the base
-   * @param path Do not include the root folder
+   * Checks that the server is reachable and creates the root folder if needed.
+   * Never rejects: every failure becomes an error status.
    */
-  private async createFolder(path: string) {
-    if ((await this.client.exists(this.buildUrl(path))) === false) {
-      try {
-        await this.client.createDirectory(this.buildUrl(path), {
-          recursive: true,
-        });
-      } catch (err) {
-        if ((err as Error).message.includes("403")) {
-          this.status = "insufficient_permission";
-        }
-        throw err;
-      }
-    }
-  }
-  private async lockFile(filePath: string) {
-    if (this.lock) await this.unlockFile();
-    try {
-      this.lock = await this.client.lock(filePath);
-      this.lockPath = filePath;
-    } catch (err) {
-      //Server does not support locking
-      this.debugLog("ERR locking ", filePath, err);
-    }
-  }
-  private async unlockFile() {
-    if (this.lock && this.lockPath)
-      await this.client.unlock(this.lockPath, this.lock.token);
-    this.lock = null;
-    this.lockPath = null;
-  }
-  /**
-   * check's and create the root folder provided in the config
-   */
-  private async validateRootFolder() {
+  private async validateRootFolder(): Promise<void> {
+    if (!this.client) return;
     this.debugLog("checking connection");
     try {
-      const items = await this.client.getDirectoryContents("/");
+      await this.client.getDirectoryContents("/");
+      await this.createFolder("");
       this.status = "ready";
-      this.debugLog("connected", items);
+      this.debugLog("✅ Connected");
     } catch (err) {
       this.debugLog("error validating", err);
-      const msg = (err as Error).message;
-      if (msg.includes("401")) {
-        this.status = "authentication_failed";
-      } else if (msg.includes("404")) {
-        this.status = "incorrect_configuration";
-      }
-
-      throw err;
+      this.status = statusForError(err);
     }
-
-    await this.createFolder("");
-    this.debugLog("✅ Connected");
   }
-  /**
-   * writes a file to the drive
-   * @param path / filename
-   * @param file Blob
-   * @returns
-   */
-  private async writeFile(path: string, file: Blob): Promise<boolean> {
-    // webdav.putFileContents expects: string | BufferLike | Readable
-    // Convert Blob -> Node Buffer.
 
-    const arrayBuffer = await file.arrayBuffer();
+  /**
+   * Creates a folder (and any missing parents) if it doesn't exist yet.
+   * @param path relative to the root folder
+   */
+  private async createFolder(path: string): Promise<void> {
+    const client = this.client!;
+    const url = this.buildUrl(path);
+    if (!(await client.exists(url))) {
+      await client.createDirectory(url, { recursive: true });
+    }
+  }
+
+  private recordingFolder(promptId: string): string {
+    return `/${MAIN_FOLDERS.RECORDINGS_FOLDER}/${promptId}`;
+  }
+
+  /** Uploads one clip's audio. Throws if the server doesn't accept it. */
+  private async uploadAudio(client: WebDAVClient, clip: ClipRecord) {
+    const path = `${this.recordingFolder(clip.promptId)}/${clip.clipId}.wav`;
     this.debugLog("sending file ", path);
-    return this.client.putFileContents(this.buildUrl(path), arrayBuffer);
-  }
-  /**
-   * retrieve the speaker meta data from the path provided
-   * @param path
-   * @returns Speaker Meta
-   */
-
-  async getSpeakerMetaData(path: string): Promise<AudioMetadata[]> {
-    if (this.hasErrorState()) {
-      throw new Error(this.status.replace("_", " "));
-    }
-    try {
-      await this.createFolder(MAIN_FOLDERS.METADATA_FOLDER);
-      const filePath = this.buildUrl(
-        MAIN_FOLDERS.METADATA_FOLDER + this.normalizePath(path),
-      );
-      if ((await this.client.exists(filePath)) !== false) {
-        this.lockFile(filePath);
-        const fileContent: string = (await this.client.getFileContents(
-          filePath,
-          { format: "text" },
-        )) as string;
-
-        if (fileContent) {
-          return JSON.parse(fileContent);
-        }
-      }
-    } catch (err) {
-      this.debugLog("ERROR getSpeakerMetaData " + path + "\n\n" + err);
-      throw err;
-    }
-    return [];
-  }
-  /**
-   * saveSpeakerMetaData save the speaker meta data, locks the file before writing.
-   * You must call unlock to release the lock
-   * @param path
-   * @param metadata
-   * @returns
-   */
-  private async saveSpeakerMetaData(
-    path: string,
-    metadata: AudioMetadata[],
-  ): Promise<boolean> {
-    const filePath = this.buildUrl(
-      MAIN_FOLDERS.METADATA_FOLDER + this.normalizePath(path),
+    const saved = await client.putFileContents(
+      this.buildUrl(path),
+      await clip.audioData.arrayBuffer(),
     );
-    let speakerRecord = await this.getSpeakerMetaData(path);
+    if (!saved) throw new Error(`Failed to save audio file ${path}`);
+  }
 
-    speakerRecord = speakerRecord.concat(metadata);
-    return this.client.putFileContents(filePath, JSON.stringify(speakerRecord));
-  }
   /**
-   * checks status against defined error states
-   * @returns bool
+   * Adds entries to a speaker's metadata file. Calls are queued so that two saves
+   * in this tab can't both read the old file and drop each other's entries.
+   * @param filename metadata filename, relative to the metadata folder
    */
-  private hasErrorState(): boolean {
-    return [
-      "incorrect_configuration",
-      "insufficient_permission",
-      "authentication_failed",
-    ].includes(this.status);
+  private appendSpeakerMetadata(
+    client: WebDAVClient,
+    filename: string,
+    entries: AudioMetadata[],
+  ): Promise<void> {
+    const update = this.metadataQueue.then(() =>
+      this.writeSpeakerMetadata(client, filename, entries),
+    );
+    // Keep the queue going even if this update fails.
+    this.metadataQueue = update.catch(() => undefined);
+    return update;
   }
+
   /**
-   * watches the stats and resolves based on the desired status
-   * @param status
-   * @returns
+   * Reads, updates and writes a speaker's metadata file while holding a WebDAV lock
+   * on it (when the server supports locking), so other tabs/devices can't write it
+   * at the same time.
+   *
+   * Entries replace existing ones with the same clipId, so retrying a save doesn't
+   * duplicate metadata.
+   *
+   * FIXME: servers without LOCK support get no protection against a write from
+   * another tab or device; an ETag If-Match write with a retry would cover them.
    */
-  private async waitForStatus(status: StorageAdaptorStatus): Promise<void> {
-    if (status === this.status) {
-      return Promise.resolve();
+  private async writeSpeakerMetadata(
+    client: WebDAVClient,
+    filename: string,
+    entries: AudioMetadata[],
+  ): Promise<void> {
+    await this.createFolder(MAIN_FOLDERS.METADATA_FOLDER);
+    const filePath = this.buildUrl(
+      `${MAIN_FOLDERS.METADATA_FOLDER}/${filename}`,
+    );
+    const fileExists = await client.exists(filePath);
+    const lockToken = fileExists ? await this.tryLock(client, filePath) : null;
+
+    try {
+      const existing = fileExists
+        ? await this.readSpeakerMetadata(client, filePath)
+        : [];
+      const newClipIds = new Set(entries.map((entry) => entry.clipId));
+      const updated = existing
+        .filter((entry) => !newClipIds.has(entry.clipId))
+        .concat(entries);
+
+      const saved = await client.putFileContents(
+        filePath,
+        JSON.stringify(updated),
+        // A locked file can only be written by sending the lock token.
+        lockToken ? { headers: { If: `(<${lockToken}>)` } } : {},
+      );
+      if (!saved) throw new Error(`Failed to save metadata file ${filePath}`);
+    } finally {
+      if (lockToken) {
+        await client
+          .unlock(filePath, `<${lockToken}>`)
+          .catch((err: unknown) =>
+            this.debugLog("ERR unlocking", filePath, err),
+          );
+      }
     }
-    if (this.hasErrorState()) throw new Error(this.status);
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    return this.waitForStatus(status);
   }
+
+  private async readSpeakerMetadata(
+    client: WebDAVClient,
+    filePath: string,
+  ): Promise<AudioMetadata[]> {
+    const fileContent = (await client.getFileContents(filePath, {
+      format: "text",
+    })) as string;
+    return fileContent ? JSON.parse(fileContent) : [];
+  }
+
+  /** Locks a file, returning the lock token, or null if the server doesn't support locking. */
+  private async tryLock(
+    client: WebDAVClient,
+    filePath: string,
+  ): Promise<string | null> {
+    try {
+      const lock = await client.lock(filePath);
+      return lock.token;
+    } catch (err) {
+      this.debugLog("ERR locking ", filePath, err);
+      return null;
+    }
+  }
+
   /**
-   * Takes a clip and saves it the drive.
-   * The audio would be save in the folder {project_folder}/recordings/{sentence_id}/{clip_id}.wav
-   * The meta data of the speaker would be updated
-   * @param clip
-   * @throws Error "incorrect configuration", "insufficient permission",
-   * "Failed to validate session","Failed to save the file, could not create folder"
+   * Saves one clip: the audio goes to {root_folder}/recordings/{prompt_id}/{clip_id}.wav
+   * and the speaker's metadata file is updated.
+   * @throws Error with the error status (e.g. "authentication failed") or the failed step
    */
   async saveRecording(clip: ClipRecord): Promise<void> {
-    this.debugLog("saveRecording", clip);
-    //check status
-    if (this.hasErrorState()) {
-      throw new Error(this.status.replace("_", " "));
-    }
-    if (this.status !== "ready") {
-      await this.waitForStatus("ready");
-    }
-
-    const { audioData, ...metadata } = clip;
-    try {
-      const sentenceFolder = `/${MAIN_FOLDERS.PROMPT_FOLDER}/${metadata.promptId}`;
-      await this.createFolder(sentenceFolder);
-      if (
-        await this.writeFile(
-          `${sentenceFolder}/${metadata.clipId}.wav`,
-          audioData,
-        )
-      ) {
-        await this.saveSpeakerMetaData(speakerMetadataFilename(clip), [
-          metadata,
-        ]);
-        //unlock the speaker file
-        this.unlockFile();
-
-        this.debugLog("✅ saveRecording ", metadata);
-      } else {
-        this.debugLog("failed to save audio file");
-        throw new Error("failed to save audio file");
-      }
-    } catch (err) {
-      this.debugLog("error saving record", err);
-      throw new Error("Failed to save the file, could not create folder");
-    }
-
-    return Promise.resolve();
+    return this.batchSaveRecordings([clip]);
   }
 
   /**
-   * Takes a list of clips and saves it the drive.
-   * The audio would be save in the folder {project_folder}/recordings/{sentence_id}/{clip_id}.wav
-   * The meta data of the speaker would be updated
-   * @param clips
-   * @throws Error "incorrect configuration", "insufficient permission",
-   * "Failed to validate session","Failed to save the file, could not create folder"
+   * Saves several clips, possibly for different prompts and speakers.
+   * Metadata is written only for clips whose audio uploaded; if any upload fails,
+   * this throws after saving the rest, and retrying the whole batch is safe.
+   * @throws Error with the error status (e.g. "authentication failed") or the failed step
    */
   async batchSaveRecordings(clips: ClipRecord[]): Promise<void> {
-    this.debugLog("saveRecording", clips);
-    //check status
-    if (this.hasErrorState()) {
-      throw new Error(this.status.replace("_", " "));
+    this.debugLog("batchSaveRecordings", clips);
+    if (clips.length === 0) return;
+    const client = await this.readyClient();
+
+    // Create each prompt folder once, before the parallel uploads, so they don't race.
+    for (const promptId of new Set(clips.map((clip) => clip.promptId))) {
+      await this.createFolder(this.recordingFolder(promptId));
     }
 
-    if (this.status !== "ready") {
-      await this.waitForStatus("ready");
-    }
-    //check session
-    try {
-      const sentenceFolder = `/${MAIN_FOLDERS.PROMPT_FOLDER}/${clips[0].promptId}`;
-      await this.createFolder(sentenceFolder);
+    const uploads = await Promise.allSettled(
+      clips.map((clip) => this.uploadAudio(client, clip)),
+    );
+    const savedClips = clips.filter(
+      (_, index) => uploads[index].status === "fulfilled",
+    );
 
-      //save all the audio
-      const saveAudios = clips.map(async (clip) => {
-        return this.writeFile(
-          `${sentenceFolder}/${clip.clipId}.wav`,
-          clip.audioData,
-        );
-      });
-
-      await Promise.allSettled(saveAudios);
-
-      const metadata = clips.map<AudioMetadata>(
-        ({ audioData, ...metadata }) => {
-          void audioData;
-          return metadata;
-        },
+    for (const [filename, speakerClips] of groupBySpeakerFile(savedClips)) {
+      await this.appendSpeakerMetadata(
+        client,
+        filename,
+        speakerClips.map(toAudioMetadata),
       );
-      const metaFilename = speakerMetadataFilename(clips[0]);
-      await this.saveSpeakerMetaData(metaFilename, metadata);
-      this.unlockFile();
-    } catch (err) {
-      this.debugLog("error batchSaveRecording", err);
-      throw new Error("Failed to save");
     }
-    return Promise.resolve();
+
+    const failedCount = clips.length - savedClips.length;
+    if (failedCount > 0) {
+      this.debugLog("failed uploads", uploads);
+      throw new Error(
+        `Failed to save ${failedCount} of ${clips.length} recordings`,
+      );
+    }
+    this.debugLog("✅ batchSaveRecordings");
   }
+
   /**
-   * check API status
+   * Re-checks the connection, so the adaptor recovers once a server problem is fixed.
    * @returns the Health Status {ok:boolean, message:string}
    */
   async healthCheck(): Promise<HealthStatus> {
-    if (this.hasErrorState()) {
-      return {
-        ok: false,
-        message: this.status.replace("_", " "),
-      };
+    if (this.client) {
+      this.connectionCheck = this.validateRootFolder();
+      await this.connectionCheck;
     }
-    await this.validateRootFolder().catch(() => null);
     return {
       ok: !this.hasErrorState(),
-      message: this.status.replace("_", " "),
+      message: this.statusMessage(),
     };
   }
+}
 
-  getConfig?(): CommunityConfig {
-    return this.config as unknown as CommunityConfig;
+/** Maps a failed request to the error status shown to the user. */
+function statusForError(err: unknown): StorageAdaptorStatus {
+  const message = err instanceof Error ? err.message : String(err);
+  if (message.includes("401")) return "authentication_failed";
+  if (message.includes("403")) return "insufficient_permission";
+  if (message.includes("404")) return "incorrect_configuration";
+  // Network/CORS failures, 5xx responses, etc.
+  return "connection_failed";
+}
+
+/** Groups clips by the speaker metadata file they belong in. */
+function groupBySpeakerFile(clips: ClipRecord[]): Map<string, ClipRecord[]> {
+  const groups = new Map<string, ClipRecord[]>();
+  for (const clip of clips) {
+    const filename = speakerMetadataFilename(clip);
+    groups.set(filename, [...(groups.get(filename) ?? []), clip]);
   }
+  return groups;
 }
