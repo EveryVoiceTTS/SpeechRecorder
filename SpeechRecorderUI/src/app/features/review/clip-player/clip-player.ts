@@ -2,8 +2,8 @@ import { Component, computed, DestroyRef, inject, input, output, signal } from '
 import { MatButtonModule } from '@angular/material/button';
 import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
-import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
+import { MatSliderModule } from '@angular/material/slider';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { RecordingNotFoundError } from '@speech-recorder/storage-adaptor';
 
@@ -12,27 +12,28 @@ import { STORAGE_ADAPTOR } from '../../../core/storage/storage-adaptor.token';
 type PlayerState = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
 
 /**
- * Plays one clip for a reviewer (PRD 6.4): a play/pause button, a progress bar
- * and the time, instead of the browser's own audio controls, which are cramped
- * in a table row.
+ * Plays one clip for a reviewer (PRD 6.4): a play/pause button, a seek bar and
+ * the time, instead of the browser's own audio controls, which are cramped in a
+ * table row. The seek bar is a Material slider, so it can be clicked, dragged,
+ * or moved with the arrow keys, Home and End.
  *
  * The audio link is fetched only when the reviewer first presses play: the
  * storage broker signs it for a few minutes, so links aren't fetched for every
  * row. If it has expired, the next press fetches a new one.
  *
- * TODO: a waveform view and seeking (PRD 6.4).
+ * TODO: a waveform view (PRD 6.4).
  */
 @Component({
   selector: 'app-clip-player',
   imports: [
     MatButtonModule,
     MatIconModule,
-    MatProgressBarModule,
     MatProgressSpinnerModule,
+    MatSliderModule,
     MatTooltipModule,
   ],
-  // The progress bar eases every change over 250 ms, so with an update each
-  // frame it would trail the audio. Its animations are off in this component.
+  // The slider eases every change, so with an update each frame it would trail
+  // the audio. Material animations are off in this component.
   providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }],
   template: `
     <div class="clip-player">
@@ -54,11 +55,21 @@ type PlayerState = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error'
         </button>
       }
       <div class="clip-player__track">
-        <mat-progress-bar
-          mode="determinate"
-          [value]="percentPlayed()"
-          [attr.aria-label]="'Played ' + elapsed() + ' of ' + total()"
-        />
+        <mat-slider
+          class="clip-player__seek"
+          [max]="lengthSeconds()"
+          step="0.01"
+          [displayWith]="formatTime"
+        >
+          <input
+            matSliderThumb
+            [value]="position()"
+            [attr.aria-label]="'Position in the recording of prompt ' + label()"
+            (dragStart)="dragging = true"
+            (dragEnd)="dragging = false"
+            (valueChange)="seek($event)"
+          />
+        </mat-slider>
         <span class="clip-player__time">
           @if (errorMessage(); as message) {
             {{ message }}
@@ -83,7 +94,9 @@ type PlayerState = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error'
       display: flex;
       flex: 1;
       flex-direction: column;
-      gap: 0.25rem;
+    }
+    .clip-player__seek {
+      margin: 0 0.5rem;
     }
     .clip-player__time {
       font-size: 0.875rem;
@@ -105,17 +118,17 @@ export class ClipPlayer {
 
   protected readonly state = signal<PlayerState>('idle');
   protected readonly errorMessage = signal<string | null>(null);
-  private readonly position = signal(0);
   private hasLink = false;
   /** The pending animation frame while the position is being followed. */
   private frame = 0;
+  /** While the reviewer drags the slider, playback doesn't move it. */
+  protected dragging = false;
 
-  protected readonly percentPlayed = computed(() => {
-    const seconds = this.durationMs() / 1000;
-    return seconds > 0 ? Math.min(100, (this.position() / seconds) * 100) : 0;
-  });
+  protected readonly formatTime = formatTime;
+  protected readonly lengthSeconds = computed(() => this.durationMs() / 1000);
+  protected readonly position = signal(0);
   protected readonly elapsed = computed(() => formatTime(this.position()));
-  protected readonly total = computed(() => formatTime(this.durationMs() / 1000));
+  protected readonly total = computed(() => formatTime(this.lengthSeconds()));
   protected readonly icon = computed(() => {
     switch (this.state()) {
       case 'playing':
@@ -140,7 +153,7 @@ export class ClipPlayer {
     this.audio.addEventListener('pause', () => this.stopFollowing());
     this.audio.addEventListener('ended', () => {
       this.stopFollowing();
-      this.position.set(this.durationMs() / 1000);
+      this.position.set(this.lengthSeconds());
       this.state.set('ended');
     });
     this.audio.addEventListener('error', () => {
@@ -162,8 +175,11 @@ export class ClipPlayer {
       this.state.set('paused');
       return;
     }
-    if (!this.hasLink && !(await this.fetchLink())) {
-      return;
+    if (!this.hasLink) {
+      // Start where the reviewer left the slider (0 unless they moved it).
+      const startAt = this.state() === 'ended' ? 0 : this.position();
+      if (!(await this.fetchLink())) return;
+      this.audio.currentTime = startAt;
     }
     this.errorMessage.set(null);
     this.state.set('playing');
@@ -176,10 +192,25 @@ export class ClipPlayer {
     }
   }
 
+  /**
+   * Moves playback to `seconds`. Before the first play, it only moves the
+   * slider; playback then starts from there.
+   */
+  protected seek(seconds: number): void {
+    this.dragging = false;
+    this.position.set(seconds);
+    if (this.hasLink) {
+      this.audio.currentTime = seconds;
+    }
+    if (this.state() === 'ended') {
+      this.state.set('paused');
+    }
+  }
+
   private followPosition(): void {
     cancelAnimationFrame(this.frame);
     const step = () => {
-      this.position.set(this.audio.currentTime);
+      if (!this.dragging) this.position.set(this.audio.currentTime);
       this.frame = requestAnimationFrame(step);
     };
     step();

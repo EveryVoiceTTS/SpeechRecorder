@@ -58,6 +58,25 @@ describe('ClipPlayer', () => {
     expect(getRecordingUrl).toHaveBeenCalledTimes(1);
   });
 
+  it('seeks when the slider moves, before or during playback', async () => {
+    const getRecordingUrl = vi.fn().mockResolvedValue('https://signed/clip-1.wav');
+    const { element, press } = await renderWith({ getRecordingUrl });
+    const slider = element.querySelector('input[matSliderThumb]') as HTMLInputElement;
+    const audioTime = vi.spyOn(HTMLMediaElement.prototype, 'currentTime', 'set');
+
+    // Before the first play, moving the slider sets where playback starts.
+    slider.value = '2';
+    slider.dispatchEvent(new Event('change'));
+    await press();
+    expect(audioTime).toHaveBeenLastCalledWith(2);
+
+    // During playback, it moves the audio.
+    slider.value = '4';
+    slider.dispatchEvent(new Event('change'));
+    expect(audioTime).toHaveBeenLastCalledWith(4);
+    expect(slider.getAttribute('aria-label')).toBe('Position in the recording of prompt #7');
+  });
+
   it('says when the audio is missing, and tells the page', async () => {
     const getRecordingUrl = vi.fn().mockRejectedValue(new RecordingNotFoundError());
     const { element, press, missing } = await renderWith({ getRecordingUrl });

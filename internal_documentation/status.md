@@ -23,7 +23,7 @@ is 1.05 MB, so the 500 kB warning budget still fires; the error ceiling is 1500 
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 47 files, 179 tests. `StorageAdaptor/`:
+adaptors now. `ng test` passes: 47 files, 180 tests. `StorageAdaptor/`:
 `npm test` passes (11 files, 116 tests); `npm run typecheck`, `npm run lint` and
 `npm run build` pass.
 
@@ -334,11 +334,13 @@ _Upload_ (`prompt-upload/`, PRD 5.2 Option A):
 **Review** (`src/app/features/review/`, route `/review`, reviewers only) — PRD 5.3, 6.4:
 
 - **Playback** (2026-12-02): a "Listen" column (`clip-player`) with a play/pause
-  button, a progress bar and the time ("0:02 / 0:05"). It replaced the browser's own
+  button, a seek bar and the time ("0:02 / 0:05"). The seek bar is a `mat-slider`, so
+  reviewers can click or drag to any point, or use the arrow keys, Home and End; it
+  works before the first play too (playback then starts there). It replaced the browser's own
   audio controls, which were too cramped in a table row. The bar follows the audio
-  on every animation frame (the `timeupdate` event alone made it jump), and Material
-  animations are off inside the player (`MATERIAL_ANIMATIONS`), because the bar's
-  250 ms easing made it trail the audio. That also turns off the button's ripple and
+  on every animation frame (the `timeupdate` event alone made it jump), except while
+  it's being dragged. Material animations are off inside the player
+  (`MATERIAL_ANIMATIONS`), because the bar's easing made it trail the audio. That also turns off the button's ripple and
   the tooltip's fade there. The first press asks the
   storage broker for a 5-minute signed link (`getRecordingUrl()`); an expired link is
   fetched again on the next press.
@@ -348,7 +350,7 @@ _Upload_ (`prompt-upload/`, PRD 5.2 Option A):
   saves an invalid decision with the reason "The audio file is missing from storage."
   (attributed to the reviewer who pressed play), which sends the prompt back to the
   speaker.
-- **TODO:** a waveform and seeking (PRD 6.4).
+- **TODO:** a waveform (PRD 6.4).
 - A paginated table of clips from the `clip_overview` view, oldest first. Filters: status
   (not reviewed yet by default, valid, invalid, or all), language, speaker, text search,
   and recorded date range (`mat-date-range-picker`).
@@ -718,8 +720,8 @@ justifications for the tables now in the live database.
 - **Export has no real functionality** — a placeholder only.
 - **Usage statistics are basic.** They have no date-range picker or export, and refresh
   when the page is opened, not live.
-- **Review playback has no waveform or seeking yet** (PRD 6.4), and there are no
-  keyboard shortcuts for review.
+- **Review playback has no waveform yet** (PRD 6.4), and there are no keyboard
+  shortcuts for review.
 - **Export rule, for when export is built:** only valid clips by default (PRD 6.5), using
   `clip_overview.export_text`. Invalid and unreviewed clips are left out.
 - **No check for uploaded prompts that repeat ones already in the database**, and no way to
@@ -957,7 +959,7 @@ justifications for the tables now in the live database.
 
 - ~~**TODO:** single-click valid/invalid, filters by prompt/status/date.~~ **Resolved:** built (see §1).
 - ~~**TODO:** audio playback~~ **Resolved (2026-12-02):** played through the storage broker (`clip-player`).
-- **TODO:** a waveform and seeking (PRD 6.4), in `clip-player/clip-player.ts`.
+- **TODO:** a waveform (PRD 6.4), in `clip-player/clip-player.ts`.
 - **TODO:** keyboard shortcuts for faster review.
 - ~~**QUESTION:** where does PRD 6.4's "filter by contributor" go?~~ **Resolved (2026-10-29):** on the Review page. Reviewers now see who recorded each clip and can filter by speaker.
 
