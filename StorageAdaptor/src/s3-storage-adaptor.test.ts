@@ -198,6 +198,21 @@ describe("S3StorageAdaptor", () => {
       expect(status.ok).toBe(false);
       expect(status.message).toContain("Network Connection Timeout Failure");
     });
+
+    it("should explain authentication and missing-bucket failures by status code", async () => {
+      const failure = (httpStatusCode: number) =>
+        Object.assign(new Error("UnknownError"), {
+          $metadata: { httpStatusCode },
+        });
+
+      s3Mock.on(HeadBucketCommand).rejects(failure(403));
+      expect((await adaptor.healthCheck()).message).toContain(
+        "authentication failed",
+      );
+
+      s3Mock.on(HeadBucketCommand).rejects(failure(404));
+      expect((await adaptor.healthCheck()).message).toContain("not found");
+    });
   });
 });
 

@@ -103,7 +103,7 @@ export class S3StorageAdaptor implements StorageAdaptor {
       }
       return health;
     } catch (err) {
-      return { ok: false, message: `${err}` };
+      return { ok: false, message: describeHealthCheckError(err, this.bucket) };
     }
   }
 
@@ -216,6 +216,25 @@ export class S3StorageAdaptor implements StorageAdaptor {
  * sanitizeS3Prefix transforms the prefix to the set of allowed characters by both
  * S3 and the zip protocol.
  */
+/**
+ * Turns a failed HeadBucket into a readable message. HEAD responses have no
+ * body, so the SDK can only report "UnknownError"; the status code says more.
+ */
+function describeHealthCheckError(err: unknown, bucket: string): string {
+  const status = (err as { $metadata?: { httpStatusCode?: number } })?.$metadata
+    ?.httpStatusCode;
+  switch (status) {
+    case 400:
+    case 401:
+    case 403:
+      return "authentication failed: check the access key, secret and region";
+    case 404:
+      return `bucket "${bucket}" not found`;
+    default:
+      return `${err}`;
+  }
+}
+
 function sanitizeS3Prefix(prefix: string | null): string {
   if (!prefix) {
     throw new Error("prefix is required");
