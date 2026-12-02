@@ -25,7 +25,10 @@ the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
 adaptors now. `ng test` passes: 50 files, 194 tests. `StorageAdaptor/`:
 `npm test` passes (11 files, 117 tests); `npm run typecheck`, `npm run lint` and
-`npm run build` pass.
+`npm run build` pass. `supabase/functions/storage/` (2026-12-02): `deno check` passes and
+`deno test` passes (1 test), run without installing Deno via
+`npx -y deno check --no-lock --node-modules-dir=none supabase/functions/storage/index.ts`
+(and `deno test` with the same flags). Not in CI.
 
 **CI:** `.github/workflows/test.yml` runs on every push and pull request, on Node LTS
 to match the Dockerfile. `StorageAdaptor`: `npm run typecheck` then `npm test` (Vitest
@@ -204,9 +207,24 @@ holds no storage credentials:
 - **Upload progress:** `batchSaveRecordings()` takes an optional progress callback.
   The broker adaptor reports each finished clip, and the Record page's submit button
   shows "Uploading 2 of 5…" (`ClipService.uploadProgress`).
-- Configured with the function secrets `STORAGE_BACKEND` (`supabase`, the default and
-  only value so far), `STORAGE_BUCKET` and `STORAGE_PREFIX`. `verify_jwt = false` in `config.toml`, because
-  the function checks the session itself.
+- Configured with the function secrets `STORAGE_BACKEND`, `STORAGE_PREFIX` and the
+  backend's own secrets.
+- **Backends** (2026-12-02, `supabase/functions/storage/backends/`): one
+  `StorageBackend` interface (write a small text file, an upload link, read links,
+  list, remove, health), with paths relative to the community's root. The broker and
+  exports only use that interface. Chosen by `backends/select.ts`:
+  - `supabase` (default): Supabase Storage in this project, `STORAGE_BUCKET`. Deployed
+    after the refactor; the snapshot ran unchanged (64 clips).
+  - `s3`: any S3-compatible storage, signed with `aws4fetch` (`S3_REGION`,
+    `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, optional `S3_ENDPOINT`,
+    `STORAGE_BUCKET`), path-style addresses. Upload and read links are presigned, so
+    audio doesn't pass through the broker; `readLink` checks the file exists first
+    (HEAD), zip plans don't. The bucket needs a CORS rule for the app. **Not yet tried
+    live.**
+  - **TODO:** `drive` (Google Drive, the coordinator's server-held token) and `webdav`
+    (bytes passed through the broker), decided order S3, Drive, WebDAV; WebDAV to be built
+    with unit tests only, without a live server (2026-12-02). `verify_jwt = false` in `config.toml`, because
+    the function checks the session itself.
 - `BrokerStorageAdaptor` (StorageAdaptor package), used whenever the app signs in with
   Supabase. It uploads the audio to
   the signed links and reports broker errors to the storage status icon. Its
@@ -783,8 +801,8 @@ justifications for the tables now in the live database.
 - **Auth0 and Google are not supported by Angular provider composition.** The no-op
   provider grants every role; what a production deployment with auth disabled should do
   still needs a human decision.
-- **The storage broker only supports Supabase Storage so far** (S3, WebDAV and Google
-  Drive are TODOs), and it hasn't been deployed and tried in a browser yet.
+- **The storage broker supports Supabase Storage and S3 so far** (Google Drive and WebDAV
+  are TODOs); S3 hasn't been tried live yet.
 - **Without Supabase, prompts are mock data with no history**, so recorded and skipped
   prompts come back in later batches.
 - **Skips have no "suggested correction" field yet**, although `prompt_skip_record.suggestion` exists.
@@ -1104,7 +1122,12 @@ justifications for the tables now in the live database.
 
 ### `supabase/functions/storage/index.ts`
 
-- **TODO:** S3 (presigned links), WebDAV (pass the bytes through) and Google Drive (the coordinator's server-held token) backends in the broker.
+- ~~**TODO:** S3 (presigned links) backend.~~ **Done (2026-12-02):** `backends/s3.ts`; live test pending.
+- **TODO:** Google Drive (the coordinator's server-held token) and WebDAV (pass the bytes through) backends (`backends/select.ts`).
+
+### `supabase/functions/storage/backends/s3.ts`
+
+- **TODO:** list folders with more than 1,000 entries (only snapshot clean-up lists).
 
 ### `StorageAdaptor/src/webdav-storage-adaptor.ts`
 

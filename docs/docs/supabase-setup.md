@@ -132,7 +132,10 @@ database.
 Recordings are saved through a second function, the **storage broker**
 (`supabase/functions/storage`). It holds the storage credentials, so they never
 reach the browser, and it only hands out upload links to signed-in speakers.
-For now it saves to Supabase Storage in the same project:
+It can save to Supabase Storage in the same project (the simplest choice), or to
+any S3-compatible storage (see below).
+
+#### Supabase Storage
 
 1. In the dashboard, go to **Storage → New bucket** and create a **private**
    bucket, for example `recordings`.
@@ -143,6 +146,30 @@ For now it saves to Supabase Storage in the same project:
    supabase secrets set STORAGE_BACKEND=supabase STORAGE_BUCKET=recordings STORAGE_PREFIX=my-community
    supabase functions deploy storage --use-api
    ```
+
+#### S3-compatible storage
+
+The broker can instead save to AWS S3, or to any storage with an S3-compatible
+API (for example Backblaze B2, Cloudflare R2, MinIO, or Supabase Storage's own
+S3 endpoint). The browser uploads and plays recordings through short-lived
+links, so the audio doesn't pass through the broker.
+
+1. Create a **private** bucket, and an access key that can read, write, list and
+   delete in it.
+2. Allow this site's address to `PUT` and `GET` in the bucket's **CORS** settings
+   (Supabase's S3 endpoint already allows this).
+3. Give the broker the details:
+
+   ```bash
+   supabase secrets set STORAGE_BACKEND=s3 STORAGE_BUCKET=recordings STORAGE_PREFIX=my-community \
+     S3_REGION=<region> S3_ACCESS_KEY_ID=<key id> S3_SECRET_ACCESS_KEY=<secret>
+   # Leave S3_ENDPOINT out for AWS; set it for other providers, for example
+   # https://<ref>.storage.supabase.co/storage/v1/s3 for Supabase's S3 endpoint.
+   supabase secrets set S3_ENDPOINT=<endpoint>
+   supabase functions deploy storage --use-api
+   ```
+
+#### The app's settings
 
 There's nothing to add to `community-config.yaml`: with Supabase sign-in, the app
 always saves through the broker. Storage credentials never go in that file, since

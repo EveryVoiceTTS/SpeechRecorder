@@ -21,6 +21,8 @@
 
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2.112.3";
 
+import type { StorageBackend } from "./backends/backend.ts";
+
 export type ReviewFilter = "valid" | "invalid" | "unreviewed";
 
 /**
@@ -102,11 +104,10 @@ interface Manifest {
   };
 }
 
-/** Where the broker writes: a bucket and the community's folder in it. */
+/** What exports need: the database (as the service role) and the storage. */
 export interface StorageRoot {
   admin: SupabaseClient;
-  bucket: string;
-  prefix: string;
+  storage: StorageBackend;
 }
 
 const SNAPSHOTS_KEPT = 30;
@@ -418,26 +419,14 @@ async function audioLinks(
   rows: ExportRow[],
   layout: ZipLayout,
 ): Promise<ZipPlan["audio"]> {
-  const links = new Map<string, string>();
-  for (let i = 0; i < rows.length; i += PAGE_SIZE) {
-    const paths = rows
-      .slice(i, i + PAGE_SIZE)
-      .map((row) => `${root.prefix}/${row.storage_path}`);
-    const { data, error } = await root.admin.storage
-      .from(root.bucket)
-      .createSignedUrls(paths, ZIP_LINK_SECONDS);
-    if (error) throw error;
-    for (const link of data) {
-      // A missing file comes back with its own error and no link.
-      if (link.path && link.signedUrl && !link.error) {
-        links.set(link.path, link.signedUrl);
-      }
-    }
-  }
+  const links = await root.storage.readLinks(
+    rows.map((row) => row.storage_path),
+    ZIP_LINK_SECONDS,
+  );
   return rows.map((row) => ({
     clipId: row.clip_id,
     path: audioPath(row, layout),
-    url: links.get(`${root.prefix}/${row.storage_path}`) ?? null,
+    url: links.get(row.storage_path) ?? null,
   }));
 }
 
@@ -450,25 +439,12 @@ async function deleteOldSnapshots(root: StorageRoot, now: Date): Promise<void> {
   const oldest = new Date(now.getTime() - SNAPSHOTS_KEPT * 24 * 3600 * 1000)
     .toISOString()
     .slice(0, 10);
-  const storage = root.admin.storage.from(root.bucket);
-  const { data: entries, error } = await storage.list(
-    `${root.prefix}/metadata`,
-    { limit: 1000 },
-  );
-  if (error) throw error;
-
-  for (const entry of entries ?? []) {
-    const date = /^snapshot-(\d{4}-\d{2}-\d{2})$/.exec(entry.name)?.[1];
+  for (const name of await root.storage.list("metadata")) {
+    const date = /^snapshot-(\d{4}-\d{2}-\d{2})$/.exec(name)?.[1];
     if (!date || date >= oldest) continue;
-    const folder = `${root.prefix}/metadata/${entry.name}`;
-    const { data: files, error: listError } = await storage.list(folder);
-    if (listError) throw listError;
-    if (files?.length) {
-      const { error: removeError } = await storage.remove(
-        files.map((file) => `${folder}/${file.name}`),
-      );
-      if (removeError) throw removeError;
-    }
+    const folder = `metadata/${name}`;
+    const files = await root.storage.list(folder);
+    await root.storage.remove(files.map((file) => `${folder}/${file}`));
   }
 }
 
@@ -477,19 +453,16 @@ async function writeFiles(
   folder: string,
   files: Record<string, string>,
 ): Promise<void> {
-  const base = folder ? `${root.prefix}/${folder}` : root.prefix;
   await Promise.all(
-    Object.entries(files).map(async ([name, content]) => {
-      const { error } = await root.admin.storage
-        .from(root.bucket)
-        .upload(`${base}/${name}`, content, {
-          contentType: name.endsWith(".json")
-            ? "application/json"
-            : "text/plain; charset=utf-8",
-          upsert: true,
-        });
-      if (error) throw error;
-    }),
+    Object.entries(files).map(([name, content]) =>
+      root.storage.writeText(
+        folder ? `${folder}/${name}` : name,
+        content,
+        name.endsWith(".json")
+          ? "application/json"
+          : "text/plain; charset=utf-8",
+      ),
+    ),
   );
 }
 
