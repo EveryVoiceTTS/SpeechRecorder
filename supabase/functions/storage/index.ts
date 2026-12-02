@@ -1,0 +1,301 @@
+// AI-assisted: Code generated with help from Claude Code
+// (model: Claude Opus 5.5) on 2026-12-02.
+
+/**
+ * The storage broker (decided 2026-12-02; see internal_documentation/status.md §3).
+ *
+ * The browser never holds storage credentials. It asks this function, which
+ * checks the caller's Supabase session and role, and hands back a short-lived
+ * link to upload or play one clip. Runs with the service-role key.
+ *
+ * Deploy with `supabase functions deploy storage --use-api`, after setting
+ * `supabase secrets set STORAGE_BACKEND=supabase STORAGE_BUCKET=<bucket>
+ * STORAGE_PREFIX=<root folder>`. These secrets, not the public
+ * community-config.yaml, decide where recordings go.
+ *
+ * Actions (POST JSON with an `action` field):
+ * - upload:   { clips: ClipFacts[] } -- active speakers. For each clip, writes
+ *             `{prefix}/recordings/{promptId}/{clipId}.json` (the archival
+ *             metadata) FIRST, then returns a signed PUT link for the `.wav`
+ *             next to it, so audio is never stored without its metadata.
+ * - download: { clipId } -- reviewers and coordinators. Returns a signed GET
+ *             link to the clip's audio, valid for a few minutes.
+ * - health:   {} -- any active signed-in user. Checks the bucket is reachable.
+ *
+ * Only Supabase Storage (`STORAGE_BACKEND=supabase`, the default) is supported
+ * so far.
+ * TODO: S3 (presigned links), WebDAV (pass the bytes through) and Google Drive
+ * (the coordinator's server-held token) backends.
+ */
+
+import {
+  createClient,
+  type SupabaseClient,
+} from "npm:@supabase/supabase-js@2.112.3";
+
+/** Bump when the fields in the per-clip JSON change. */
+const METADATA_SCHEMA_VERSION = 1;
+const MAX_CLIPS_PER_REQUEST = 20;
+const DOWNLOAD_LINK_SECONDS = 300;
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+
+/** What the browser knows about a clip it's about to upload. */
+interface ClipFacts {
+  clipId: string;
+  promptId: number;
+  durationMs: number;
+  sampleRate: number;
+  recordedAt: string;
+}
+
+/** An error the caller should see. */
+class BrokerError extends Error {
+  constructor(
+    message: string,
+    readonly status = 400,
+  ) {
+    super(message);
+  }
+}
+
+const admin = createClient(
+  Deno.env.get("SUPABASE_URL")!,
+  Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
+  { auth: { persistSession: false, autoRefreshToken: false } },
+);
+const backend = Deno.env.get("STORAGE_BACKEND") ?? "supabase";
+const bucket = Deno.env.get("STORAGE_BUCKET") ?? "";
+const prefix = (Deno.env.get("STORAGE_PREFIX") ?? "").replace(/^\/+|\/+$/g, "");
+
+Deno.serve(async (request) => {
+  if (request.method === "OPTIONS") {
+    return new Response(null, { headers: CORS_HEADERS });
+  }
+
+  try {
+    if (backend !== "supabase") {
+      throw new BrokerError(
+        `Storage backend "${backend}" isn't supported yet.`,
+        500,
+      );
+    }
+    if (!bucket || !prefix) {
+      throw new BrokerError(
+        "The storage broker isn't configured (STORAGE_BUCKET, STORAGE_PREFIX).",
+        500,
+      );
+    }
+    const body = await request.json();
+    const caller = await callerFor(request);
+    switch (body.action) {
+      case "upload":
+        await requireRole(caller.client, ["speaker"]);
+        return json({ uploads: await prepareUploads(caller.id, body.clips) });
+      case "download":
+        await requireRole(caller.client, ["reviewer", "coordinator"]);
+        return json({ url: await downloadLink(body.clipId) });
+      case "health":
+        return json(await health());
+      default:
+        throw new BrokerError("Unknown action.");
+    }
+  } catch (error) {
+    if (error instanceof BrokerError) {
+      return json({ error: error.message }, error.status);
+    }
+    console.error(error);
+    return json({ error: "Something went wrong." }, 500);
+  }
+});
+
+/**
+ * Writes each clip's metadata file, then returns a signed upload link for its
+ * audio. Prompt details come from the database, not the browser.
+ */
+async function prepareUploads(speakerId: string, clips: unknown) {
+  const facts = parseClips(clips);
+
+  const { data: saved } = await mustSucceed(
+    admin
+      .from("clip_record")
+      .select("id")
+      .in(
+        "id",
+        facts.map((clip) => clip.clipId),
+      ),
+  );
+  if (saved?.length) {
+    throw new BrokerError("Some of these clips are already saved.", 409);
+  }
+
+  const { data: prompts } = await mustSucceed(
+    admin
+      .from("prompt")
+      .select(
+        "id, text, secondary_text, language_id, dataset_id, category_id, external_id",
+      )
+      .in("id", [...new Set(facts.map((clip) => clip.promptId))]),
+  );
+  const promptsById = new Map((prompts ?? []).map((p) => [p.id, p]));
+
+  return Promise.all(
+    facts.map(async (clip) => {
+      const prompt = promptsById.get(clip.promptId);
+      if (!prompt) {
+        throw new BrokerError(`Prompt ${clip.promptId} doesn't exist.`);
+      }
+      const folder = `${prefix}/recordings/${clip.promptId}`;
+      const metadata = {
+        schema_version: METADATA_SCHEMA_VERSION,
+        clip_id: clip.clipId,
+        audio_file: `${clip.clipId}.wav`,
+        audio_format: "WAV, 16-bit PCM, mono",
+        prompt_id: prompt.id,
+        prompt_external_id: prompt.external_id,
+        text_shown: prompt.text,
+        secondary_text_shown: prompt.secondary_text,
+        language_id: prompt.language_id,
+        dataset_id: prompt.dataset_id,
+        category_id: prompt.category_id,
+        speaker_id: speakerId,
+        recorded_at: clip.recordedAt,
+        duration_ms: clip.durationMs,
+        sample_rate: clip.sampleRate,
+      };
+
+      // Metadata first: audio must never exist without it. A retried upload
+      // rewrites the same facts.
+      const { error: metadataError } = await admin.storage
+        .from(bucket)
+        .upload(
+          `${folder}/${clip.clipId}.json`,
+          JSON.stringify(metadata, null, 2),
+          { contentType: "application/json", upsert: true },
+        );
+      if (metadataError) throw metadataError;
+
+      const { data: link, error: linkError } = await admin.storage
+        .from(bucket)
+        .createSignedUploadUrl(`${folder}/${clip.clipId}.wav`, {
+          upsert: true,
+        });
+      if (linkError) throw linkError;
+
+      return {
+        clipId: clip.clipId,
+        method: "PUT",
+        url: link.signedUrl,
+        headers: { "content-type": "audio/wav" },
+      };
+    }),
+  );
+}
+
+/** A short-lived link to play one clip's audio. */
+async function downloadLink(clipId: unknown): Promise<string> {
+  if (typeof clipId !== "string" || !UUID_PATTERN.test(clipId)) {
+    throw new BrokerError("A clip id is required.");
+  }
+  const { data: clip } = await mustSucceed(
+    admin
+      .from("clip_record")
+      .select("storage_path")
+      .eq("id", clipId)
+      .maybeSingle(),
+  );
+  if (!clip) throw new BrokerError("Clip not found.", 404);
+
+  const { data, error } = await admin.storage
+    .from(bucket)
+    .createSignedUrl(`${prefix}/${clip.storage_path}`, DOWNLOAD_LINK_SECONDS);
+  if (error) throw error;
+  return data.signedUrl;
+}
+
+async function health(): Promise<{ ok: boolean; message?: string }> {
+  const { error } = await admin.storage.getBucket(bucket);
+  return error
+    ? { ok: false, message: `bucket "${bucket}" isn't reachable` }
+    : { ok: true };
+}
+
+/** Checks the request's shape; the browser is trusted only for audio facts. */
+function parseClips(clips: unknown): ClipFacts[] {
+  if (
+    !Array.isArray(clips) ||
+    clips.length === 0 ||
+    clips.length > MAX_CLIPS_PER_REQUEST
+  ) {
+    throw new BrokerError(`Send 1 to ${MAX_CLIPS_PER_REQUEST} clips.`);
+  }
+  return clips.map((clip) => {
+    const valid =
+      typeof clip?.clipId === "string" &&
+      UUID_PATTERN.test(clip.clipId) &&
+      Number.isInteger(clip.promptId) &&
+      Number.isInteger(clip.durationMs) &&
+      clip.durationMs > 0 &&
+      Number.isInteger(clip.sampleRate) &&
+      clip.sampleRate > 0 &&
+      !Number.isNaN(Date.parse(clip.recordedAt));
+    if (!valid) throw new BrokerError("A clip is missing or has bad details.");
+    return {
+      clipId: clip.clipId,
+      promptId: clip.promptId,
+      durationMs: clip.durationMs,
+      sampleRate: clip.sampleRate,
+      recordedAt: new Date(clip.recordedAt).toISOString(),
+    };
+  });
+}
+
+/** The signed-in caller, with a client that acts as them (so RLS applies). */
+async function callerFor(request: Request) {
+  const authorization = request.headers.get("Authorization") ?? "";
+  const client: SupabaseClient = createClient(
+    Deno.env.get("SUPABASE_URL")!,
+    Deno.env.get("SUPABASE_ANON_KEY")!,
+    {
+      global: { headers: { Authorization: authorization } },
+      auth: { persistSession: false, autoRefreshToken: false },
+    },
+  );
+  const token = authorization.replace(/^Bearer\s+/i, "");
+  const { data } = await client.auth.getUser(token);
+  if (!data.user) throw new BrokerError("Please sign in.", 401);
+  const { data: active } = await client.rpc("is_active");
+  if (active !== true) throw new BrokerError("This account isn't active.", 403);
+  return { id: data.user.id, client };
+}
+
+/** `has_role()` also requires an active account. */
+async function requireRole(client: SupabaseClient, roles: string[]) {
+  for (const role of roles) {
+    const { data } = await client.rpc("has_role", { p_role: role });
+    if (data === true) return;
+  }
+  throw new BrokerError("You don't have permission to do that.", 403);
+}
+
+async function mustSucceed<T extends { error: unknown }>(
+  query: PromiseLike<T>,
+): Promise<T> {
+  const result = await query;
+  if (result.error) throw result.error;
+  return result;
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS_HEADERS, "content-type": "application/json" },
+  });
+}

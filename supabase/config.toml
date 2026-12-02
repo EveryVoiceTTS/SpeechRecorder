@@ -419,3 +419,8 @@ enabled = true
 # code instead of a session), so the function checks callers itself.
 [functions.accounts]
 verify_jwt = false
+
+# The storage broker (supabase/functions/storage). It checks the caller's
+# session itself (`auth.getUser`), which works with the new JWT signing keys.
+[functions.storage]
+verify_jwt = false
