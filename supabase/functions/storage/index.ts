@@ -97,12 +97,13 @@ Deno.serve(async (request) => {
     const caller = await callerFor(request);
     switch (body.action) {
       case "upload":
-        await requireRole(caller.client, ["speaker"]);
+        await requireAnyRole(caller.client, ["speaker"]);
         return json({ uploads: await prepareUploads(caller.id, body.clips) });
       case "download":
-        await requireRole(caller.client, ["reviewer", "coordinator"]);
+        await requireAnyRole(caller.client, ["reviewer", "coordinator"]);
         return json({ url: await downloadLink(body.clipId) });
       case "health":
+        await requireActive(caller.client);
         return json(await health());
       default:
         throw new BrokerError("Unknown action.");
@@ -123,27 +124,29 @@ Deno.serve(async (request) => {
 async function prepareUploads(speakerId: string, clips: unknown) {
   const facts = parseClips(clips);
 
-  const { data: saved } = await mustSucceed(
-    admin
-      .from("clip_record")
-      .select("id")
-      .in(
-        "id",
-        facts.map((clip) => clip.clipId),
-      ),
-  );
+  // The two lookups don't depend on each other, so run them together.
+  const [{ data: saved }, { data: prompts }] = await Promise.all([
+    mustSucceed(
+      admin
+        .from("clip_record")
+        .select("id")
+        .in(
+          "id",
+          facts.map((clip) => clip.clipId),
+        ),
+    ),
+    mustSucceed(
+      admin
+        .from("prompt")
+        .select(
+          "id, text, secondary_text, language_id, dataset_id, category_id, external_id",
+        )
+        .in("id", [...new Set(facts.map((clip) => clip.promptId))]),
+    ),
+  ]);
   if (saved?.length) {
     throw new BrokerError("Some of these clips are already saved.", 409);
   }
-
-  const { data: prompts } = await mustSucceed(
-    admin
-      .from("prompt")
-      .select(
-        "id, text, secondary_text, language_id, dataset_id, category_id, external_id",
-      )
-      .in("id", [...new Set(facts.map((clip) => clip.promptId))]),
-  );
   const promptsById = new Map((prompts ?? []).map((p) => [p.id, p]));
 
   return Promise.all(
@@ -171,22 +174,25 @@ async function prepareUploads(speakerId: string, clips: unknown) {
         sample_rate: clip.sampleRate,
       };
 
-      // Metadata first: audio must never exist without it. A retried upload
-      // rewrites the same facts.
-      const { error: metadataError } = await admin.storage
-        .from(bucket)
-        .upload(
-          `${folder}/${clip.clipId}.json`,
-          JSON.stringify(metadata, null, 2),
-          { contentType: "application/json", upsert: true },
-        );
+      // Metadata first: audio must never exist without it. Writing the JSON
+      // and signing the link can run together, because the link only reaches
+      // the browser once both are done. A retried upload rewrites the same facts.
+      const [{ error: metadataError }, { data: link, error: linkError }] =
+        await Promise.all([
+          admin.storage
+            .from(bucket)
+            .upload(
+              `${folder}/${clip.clipId}.json`,
+              JSON.stringify(metadata, null, 2),
+              { contentType: "application/json", upsert: true },
+            ),
+          admin.storage
+            .from(bucket)
+            .createSignedUploadUrl(`${folder}/${clip.clipId}.wav`, {
+              upsert: true,
+            }),
+        ]);
       if (metadataError) throw metadataError;
-
-      const { data: link, error: linkError } = await admin.storage
-        .from(bucket)
-        .createSignedUploadUrl(`${folder}/${clip.clipId}.wav`, {
-          upsert: true,
-        });
       if (linkError) throw linkError;
 
       return {
@@ -257,7 +263,13 @@ function parseClips(clips: unknown): ClipFacts[] {
   });
 }
 
-/** The signed-in caller, with a client that acts as them (so RLS applies). */
+/**
+ * The signed-in caller, with a client that acts as them (so RLS applies).
+ * `getClaims()` checks the token's signature locally when the project uses
+ * asymmetric signing keys, saving a call to the Auth server; with a legacy
+ * shared secret it asks the Auth server instead. Disabled accounts are caught
+ * by the role checks, which require an active account.
+ */
 async function callerFor(request: Request) {
   const authorization = request.headers.get("Authorization") ?? "";
   const client: SupabaseClient = createClient(
@@ -269,20 +281,25 @@ async function callerFor(request: Request) {
     },
   );
   const token = authorization.replace(/^Bearer\s+/i, "");
-  const { data } = await client.auth.getUser(token);
-  if (!data.user) throw new BrokerError("Please sign in.", 401);
-  const { data: active } = await client.rpc("is_active");
-  if (active !== true) throw new BrokerError("This account isn't active.", 403);
-  return { id: data.user.id, client };
+  const { data } = await client.auth.getClaims(token);
+  const userId = data?.claims?.sub;
+  if (!userId) throw new BrokerError("Please sign in.", 401);
+  return { id: userId, client };
 }
 
-/** `has_role()` also requires an active account. */
-async function requireRole(client: SupabaseClient, roles: string[]) {
-  for (const role of roles) {
-    const { data } = await client.rpc("has_role", { p_role: role });
-    if (data === true) return;
+/** `has_role()` also requires an active account, so this checks both. */
+async function requireAnyRole(client: SupabaseClient, roles: string[]) {
+  const results = await Promise.all(
+    roles.map((role) => client.rpc("has_role", { p_role: role })),
+  );
+  if (!results.some(({ data }) => data === true)) {
+    throw new BrokerError("You don't have permission to do that.", 403);
   }
-  throw new BrokerError("You don't have permission to do that.", 403);
+}
+
+async function requireActive(client: SupabaseClient) {
+  const { data } = await client.rpc("is_active");
+  if (data !== true) throw new BrokerError("This account isn't active.", 403);
 }
 
 async function mustSucceed<T extends { error: unknown }>(
