@@ -23,7 +23,7 @@ is 1.05 MB, so the 500 kB warning budget still fires; the error ceiling is 1500 
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 46 files, 168 tests. `StorageAdaptor/`:
+adaptors now. `ng test` passes: 46 files, 172 tests. `StorageAdaptor/`:
 `npm test` passes (11 files, 114 tests); `npm run typecheck`, `npm run lint` and
 `npm run build` pass.
 
@@ -154,15 +154,26 @@ holds no storage credentials:
   pointing to their replacements.
 - **Device copy** (`storage.device_copy`): `off` (default), `optional` or `always`.
   `DeviceCopyStorageAdaptor` also saves each batch to a folder on the speaker's
-  computer (the existing `LocalStorageAdaptor` through `TeeStorageAdaptor`) whenever
-  `DeviceCopyService.active()` says so, checked on every save. With `optional`, the
-  Record page footer shows "Also save a copy on this computer" (`device-copy-toggle`),
-  remembered per device in `localStorage`. Browsers without folder access (Firefox,
-  Safari) get a note instead of a failure. The status icon reports the remote storage.
+  computer (`LocalStorageAdaptor`) whenever `DeviceCopyService.active()` says so,
+  checked on every save. The device copy is written first (choosing a folder must
+  follow the click), then the upload. **A batch only counts as saved once the upload
+  works:** if only the upload fails, the speaker sees "Couldn't upload your recordings
+  (…), but a copy was saved on this computer. Try submitting again." and the batch stays
+  on screen. If only the device copy fails, the batch is saved and the failure is just
+  logged (**TODO:** tell the speaker).
+  - **Fixed (2026-12-02):** this used `TeeStorageAdaptor`, which reports success when
+    only the local copy was written and queues the upload for later. With the device
+    copy on, a failed upload showed no error, and `clip_record` rows were inserted for
+    audio that never reached storage. The queued retry could never work with the broker
+    either, since it refuses clips that already have rows. `TeeStorageAdaptor` and
+    `LocalStorageAdaptor`'s retry queue are no longer used by the app. With `optional`, the
+    Record page footer shows "Also save a copy on this computer" (`device-copy-toggle`),
+    remembered per device in `localStorage`. Browsers without folder access (Firefox,
+    Safari) get a note instead of a failure. The status icon reports the remote storage.
   - **TODO:** the device copy still writes the old per-speaker metadata file; it should
     write the same per-clip JSON as the broker (the broker could return the JSON it
     wrote).
-  - **TODO:** not yet tried in a browser.
+  - Tried in a browser (2026-12-02): the device copy was written in Chrome.
 
 **Storage broker, first version** (2026-12-02; ADR-001 amendment):
 
@@ -174,6 +185,11 @@ holds no storage credentials:
     Clips that already have a `clip_record` row are refused.
   - `download`, for reviewers and coordinators: a 5-minute signed link to a clip's audio.
   - `health`: checks the bucket is reachable.
+- **Fixed (2026-12-02):** the first browser run got a 500 from every upload. The
+  service role had no `select` on `prompt` or `clip_record` (this project doesn't
+  grant new tables automatically, as found for `accounts`).
+  `20261202120000_storage_broker_grants.sql` grants them. **Not yet applied** to the
+  scratch pad: `db push` can't reach the database from behind the VPN.
 - Configured with the function secrets `STORAGE_BACKEND` (`supabase`, the default and
   only value so far), `STORAGE_BUCKET` and `STORAGE_PREFIX`. `verify_jwt = false` in `config.toml`, because
   the function checks the session itself.
