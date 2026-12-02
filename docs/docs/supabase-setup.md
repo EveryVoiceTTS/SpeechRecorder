@@ -169,6 +169,25 @@ links, so the audio doesn't pass through the broker.
    supabase functions deploy storage --use-api
    ```
 
+#### WebDAV
+
+The broker can also save to a WebDAV server, such as Nextcloud or ownCloud.
+WebDAV has no short-lived links, so recordings pass through the broker on their
+way in and out; the server doesn't need any browser (CORS) settings.
+
+1. Create an account (or an app password, where the server offers them) that can
+   write to the community's folder.
+2. Give the broker the details. `STORAGE_PREFIX` is the folder on the server:
+
+   ```bash
+   supabase secrets set STORAGE_BACKEND=webdav STORAGE_PREFIX=speech-recorder/my-community \
+     WEBDAV_URL=https://cloud.example.org/remote.php/dav/files/<user> \
+     WEBDAV_USERNAME=<user> WEBDAV_PASSWORD=<app password>
+   supabase functions deploy storage --use-api
+   ```
+
+WebDAV support hasn't been tried against a live server yet.
+
 #### The app's settings
 
 There's nothing to add to `community-config.yaml`: with Supabase sign-in, the app

@@ -24,11 +24,12 @@ is 1.05 MB, so the 500 kB warning budget still fires; the error ceiling is 1500 
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
 adaptors now. `ng test` passes: 50 files, 194 tests. `StorageAdaptor/`:
-`npm test` passes (11 files, 117 tests); `npm run typecheck`, `npm run lint` and
+`npm test` passes (12 files, 124 tests); `npm run typecheck`, `npm run lint` and
 `npm run build` pass. `supabase/functions/storage/` (2026-12-02): `deno check` passes and
-`deno test` passes (1 test), run without installing Deno via
+`deno test` passes (3 tests), run without installing Deno via
 `npx -y deno check --no-lock --node-modules-dir=none supabase/functions/storage/index.ts`
-(and `deno test` with the same flags). Not in CI.
+and `npx -y deno test --allow-env --no-lock --node-modules-dir=none supabase/functions/storage`.
+Not in CI.
 
 **CI:** `.github/workflows/test.yml` runs on every push and pull request, on Node LTS
 to match the Dockerfile. `StorageAdaptor`: `npm run typecheck` then `npm test` (Vitest
@@ -221,10 +222,29 @@ holds no storage credentials:
     audio doesn't pass through the broker; `readLink` checks the file exists first
     (HEAD), zip plans don't. The bucket needs a CORS rule for the app. **Not yet tried
     live.**
-  - **TODO:** `drive` (Google Drive, the coordinator's server-held token) and `webdav`
-    (bytes passed through the broker), decided order S3, Drive, WebDAV; WebDAV to be built
-    with unit tests only, without a live server (2026-12-02). `verify_jwt = false` in `config.toml`, because
-    the function checks the session itself.
+  - `webdav` (2026-12-02): `backends/webdav.ts` (`WEBDAV_URL`, `WEBDAV_USERNAME`,
+    `WEBDAV_PASSWORD`; the folder is `STORAGE_PREFIX`). Uses **`WebDAVFolder` from the
+    StorageAdaptor package** (below). Audio passes through the broker by transfer links.
+    Unit tested only; **not tried against a live server** (decided 2026-12-02: no test
+    server for now).
+  - **TODO:** `drive` (Google Drive, the coordinator's server-held token). Decided order:
+    S3, Drive, WebDAV; the user will create the Google Cloud project and OAuth client.
+- **Shared storage code** (decided 2026-12-02: reuse Delasie's adaptors as much as
+  possible, split so the broker can use them). The connection and file operations of
+  `WebDAVStorageAdaptor` moved into `StorageAdaptor/src/webdav-folder.ts`
+  (`WebDAVFolder`, `statusForError`); the adaptor keeps its batching, per-speaker
+  metadata and locking, and its 17 tests pass unchanged. Shared files import nothing else
+  from the package, so the broker loads them by path (`../../../../StorageAdaptor/src/…ts`)
+  with `webdav` mapped in `supabase/functions/storage/deno.json`. Checked 2026-12-02:
+  `functions deploy --use-api` uploads the shared file, and the deployed broker runs.
+  The browser adaptors are no longer used by the app but stay, with their tests.
+  The architecture is drawn in the "Speech Recorder storage architecture" artifact.
+- **Transfer links** (`backends/transfer.ts`, 2026-12-02): for storage without signed
+  links (WebDAV; Drive playback), the broker hands out links to itself
+  (`?transfer=<token>`): path, method and expiry, HMAC-signed with the service-role key.
+  GET passes the browser's `Range` header on, so seeking works. **TODO:** check the
+  largest request body Edge Functions accept, with a long clip. `verify_jwt = false` in `config.toml`, because
+  the function checks the session itself.
 - `BrokerStorageAdaptor` (StorageAdaptor package), used whenever the app signs in with
   Supabase. It uploads the audio to
   the signed links and reports broker errors to the storage status icon. Its
@@ -801,8 +821,8 @@ justifications for the tables now in the live database.
 - **Auth0 and Google are not supported by Angular provider composition.** The no-op
   provider grants every role; what a production deployment with auth disabled should do
   still needs a human decision.
-- **The storage broker supports Supabase Storage and S3 so far** (Google Drive and WebDAV
-  are TODOs); S3 hasn't been tried live yet.
+- **The storage broker supports Supabase Storage, S3 and WebDAV so far** (Google Drive is
+  next); S3 and WebDAV haven't been tried live yet.
 - **Without Supabase, prompts are mock data with no history**, so recorded and skipped
   prompts come back in later batches.
 - **Skips have no "suggested correction" field yet**, although `prompt_skip_record.suggestion` exists.
@@ -1123,7 +1143,16 @@ justifications for the tables now in the live database.
 ### `supabase/functions/storage/index.ts`
 
 - ~~**TODO:** S3 (presigned links) backend.~~ **Done (2026-12-02):** `backends/s3.ts`; live test pending.
-- **TODO:** Google Drive (the coordinator's server-held token) and WebDAV (pass the bytes through) backends (`backends/select.ts`).
+- ~~**TODO:** WebDAV backend.~~ **Done (2026-12-02):** `backends/webdav.ts`, using the package's `WebDAVFolder`; live test pending.
+- **TODO:** Google Drive backend (the coordinator's server-held token) (`backends/select.ts`).
+
+### `supabase/functions/storage/backends/transfer.ts`
+
+- **TODO:** check how large a request body Edge Functions accept, with a long clip.
+
+### `supabase/functions/storage/backends/webdav.ts`
+
+- **TODO:** try it against a live server; so far it's only been unit tested.
 
 ### `supabase/functions/storage/backends/s3.ts`
 

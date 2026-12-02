@@ -26,14 +26,16 @@
  *             short-lived links to its files. With `filters.zipLayout`, also
  *             returns a zip plan: the metadata for the zip and a link to each
  *             clip's audio, for the browser to build the zip.
+ * - GET/PUT ?transfer=<token> -- a transfer link, for storage without signed
+ *             links of its own (see backends/transfer.ts).
  * - snapshot: {} -- the daily Supabase Cron job only, identified by the
  *             `x-snapshot-secret` header (the SNAPSHOT_SECRET function secret).
  *             Writes `metadata/snapshot-<date>/`. See export.ts.
  *
  * Backends (`STORAGE_BACKEND`): `supabase` (the default, Supabase Storage in
- * this project) and `s3` (any S3-compatible storage). See backends/select.ts.
- * TODO: Google Drive (the coordinator's server-held token) and WebDAV (pass
- * the bytes through) backends.
+ * this project), `s3` (any S3-compatible storage) and `webdav`. See
+ * backends/select.ts.
+ * TODO: a Google Drive backend (the coordinator's server-held token).
  */
 
 import {
@@ -43,6 +45,7 @@ import {
 
 import { BackendConfigError, type StorageBackend } from "./backends/backend.ts";
 import { backendFromSecrets } from "./backends/select.ts";
+import { handleTransfer } from "./backends/transfer.ts";
 import {
   type ExportRequest,
   type Person,
@@ -63,8 +66,10 @@ const UUID_PATTERN =
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "authorization, x-client-info, apikey, content-type, range",
+  "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
+  "Access-Control-Expose-Headers":
+    "content-length, content-range, accept-ranges, content-disposition",
 };
 
 /** What the browser knows about a clip it's about to upload. */
@@ -99,6 +104,14 @@ Deno.serve(async (request) => {
 
   try {
     const storage = backendFromSecrets(admin);
+
+    // A transfer link (WebDAV, Drive playback): the token in the address is
+    // the permission, so there's no session to check. See transfer.ts.
+    const transfer = new URL(request.url).searchParams.get("transfer");
+    if (transfer) {
+      return await handleTransfer(request, storage, transfer, CORS_HEADERS);
+    }
+
     const body = await request.json();
     const root = { admin, storage };
 

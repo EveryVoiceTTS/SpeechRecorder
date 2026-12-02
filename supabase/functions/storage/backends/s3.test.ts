@@ -1,4 +1,4 @@
-// Run with: deno test --no-lock --node-modules-dir=none supabase/functions/storage
+// Run with: deno test --allow-env --no-lock --node-modules-dir=none supabase/functions/storage
 import { assertEquals } from "jsr:@std/assert@1";
 
 import { namesInListing } from "./s3.ts";
