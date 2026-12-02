@@ -351,6 +351,11 @@ export class GoogleDriveFolder {
     this.rootFolderId = rootFolderId;
   }
 
+  /** Whether the connected account can still change the root folder. */
+  canEditRoot(): Promise<boolean> {
+    return this.canEditFile(this.rootFolderId);
+  }
+
   /** Creates a folder in the top of the user's Drive; returns its id. */
   async createRootFolder(name: string): Promise<string> {
     const folder = await this.driveFileCreate({

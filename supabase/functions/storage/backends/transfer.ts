@@ -7,12 +7,13 @@
  * sends or fetches the bytes through the broker, which passes them on with the
  * storage credentials it holds.
  *
- * A link carries the path, the method and an expiry, signed with an HMAC, so
- * it can't be changed or used after it expires. The signing key is the
- * service-role key, which only the server has.
+ * A link carries the path, the method and an expiry, signed (signed.ts), so it
+ * can't be changed or used after it expires.
  *
  * TODO: check how large a request body Edge Functions accept, with a long clip.
  */
+
+import { readToken, signToken } from "./signed.ts";
 
 /** Storage the broker passes bytes through for. */
 export interface PassThrough {
@@ -24,11 +25,11 @@ export interface PassThrough {
 interface TransferGrant {
   path: string;
   method: "GET" | "PUT";
-  /** Expiry, in milliseconds since 1970. */
-  expires: number;
   /** For GET: save under this name. */
   downloadName?: string;
 }
+
+const PURPOSE = "transfer";
 
 export function isPassThrough(storage: object): storage is PassThrough {
   return "read" in storage && "write" in storage;
@@ -44,26 +45,17 @@ export async function transferLink(
   const grant: TransferGrant = {
     path,
     method,
-    expires: Date.now() + seconds * 1000,
     ...(downloadName ? { downloadName } : {}),
   };
-  const payload = base64url(new TextEncoder().encode(JSON.stringify(grant)));
-  const token = `${payload}.${await signature(payload)}`;
+  const token = await signToken(PURPOSE, grant, seconds);
   return `${Deno.env.get("SUPABASE_URL")}/functions/v1/storage?transfer=${token}`;
 }
 
 /** The grant in a transfer token, or null if it's forged or expired. */
-export async function readTransferToken(
+export function readTransferToken(
   token: string,
 ): Promise<TransferGrant | null> {
-  const [payload, given] = token.split(".");
-  if (!payload || !given || !sameText(given, await signature(payload))) {
-    return null;
-  }
-  const grant = JSON.parse(
-    new TextDecoder().decode(fromBase64url(payload)),
-  ) as TransferGrant;
-  return grant.expires > Date.now() ? grant : null;
+  return readToken<TransferGrant>(PURPOSE, token);
 }
 
 /** Handles a request to a transfer link. */
@@ -118,42 +110,4 @@ export async function handleTransfer(
     );
   }
   return new Response(file.body, { status: file.status, headers });
-}
-
-async function signature(payload: string): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const mac = await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(payload),
-  );
-  return base64url(new Uint8Array(mac));
-}
-
-/** Compares two strings in time that doesn't depend on where they differ. */
-function sameText(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let difference = 0;
-  for (let i = 0; i < a.length; i++) {
-    difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return difference === 0;
-}
-
-function base64url(bytes: Uint8Array): string {
-  return btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-}
-
-function fromBase64url(text: string): Uint8Array {
-  const base64 = text.replace(/-/g, "+").replace(/_/g, "/");
-  return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
 }

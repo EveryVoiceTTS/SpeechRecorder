@@ -1,0 +1,43 @@
+@if (status.value()?.backend === 'drive') {
+  <section aria-labelledby="drive-heading" class="drive-connection">
+    <h2 id="drive-heading">Google Drive</h2>
+
+    @if (returnMessage) {
+      <p role="status">{{ returnMessage }}</p>
+    }
+
+    @if (status.value()?.connection; as connection) {
+      <p>
+        Recordings are saved to the Google Drive of <strong>{{ connection.accountEmail }}</strong
+        >, connected on {{ connection.connectedAt | date: 'mediumDate' }}.
+      </p>
+      @if (connection.problem; as problem) {
+        <p class="drive-connection__warning drive-connection__error" role="alert">
+          <mat-icon>error</mat-icon>
+          The connection isn't working: {{ problem }}
+        </p>
+      }
+    } @else {
+      <p class="drive-connection__warning">
+        <mat-icon>warning</mat-icon>
+        Speakers can't save recordings until a coordinator connects Google Drive.
+      </p>
+    }
+
+    <button type="button" matButton="filled" [disabled]="redirecting()" (click)="connect()">
+      <mat-icon>add_to_drive</mat-icon>
+      {{ status.value()?.connection ? 'Connect a different account' : 'Connect Google Drive' }}
+    </button>
+    @if (redirecting()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Opening Google sign-in" />
+    }
+    @if (connectError(); as error) {
+      <p class="drive-connection__error" role="alert">{{ error }}</p>
+    }
+  </section>
+}
+@if (status.error(); as error) {
+  <p class="drive-connection__error" role="alert">
+    Couldn't check the storage connection: {{ error.message }}
+  </p>
+}

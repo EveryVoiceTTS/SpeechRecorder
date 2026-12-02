@@ -26,6 +26,11 @@
  *             short-lived links to its files. With `filters.zipLayout`, also
  *             returns a zip plan: the metadata for the zip and a link to each
  *             clip's audio, for the browser to build the zip.
+ * - drive_status: {} -- coordinators. Which backend is in use and, for
+ *             Google Drive, which account is connected.
+ * - drive_connect: { returnTo } -- coordinators. Google's sign-in address,
+ *             to connect Google Drive (see backends/google-drive-connection.ts).
+ * - GET /drive-callback -- Google sending the coordinator back after signing in.
  * - GET/PUT ?transfer=<token> -- a transfer link, for storage without signed
  *             links of its own (see backends/transfer.ts).
  * - snapshot: {} -- the daily Supabase Cron job only, identified by the
@@ -33,9 +38,8 @@
  *             Writes `metadata/snapshot-<date>/`. See export.ts.
  *
  * Backends (`STORAGE_BACKEND`): `supabase` (the default, Supabase Storage in
- * this project), `s3` (any S3-compatible storage) and `webdav`. See
- * backends/select.ts.
- * TODO: a Google Drive backend (the coordinator's server-held token).
+ * this project), `s3` (any S3-compatible storage), `webdav` and `drive`
+ * (Google Drive). See backends/select.ts.
  */
 
 import {
@@ -44,6 +48,12 @@ import {
 } from "npm:@supabase/supabase-js@2.112.3";
 
 import { BackendConfigError, type StorageBackend } from "./backends/backend.ts";
+import {
+  driveConnection,
+  finishDriveConnection,
+  isDriveCallback,
+  startDriveConnection,
+} from "./backends/google-drive-connection.ts";
 import { backendFromSecrets } from "./backends/select.ts";
 import { handleTransfer } from "./backends/transfer.ts";
 import {
@@ -103,6 +113,11 @@ Deno.serve(async (request) => {
   }
 
   try {
+    // Google sending a coordinator back from connecting Google Drive.
+    if (isDriveCallback(request)) {
+      return await finishDriveConnection(admin, request);
+    }
+
     const storage = backendFromSecrets(admin);
 
     // A transfer link (WebDAV, Drive playback): the token in the address is
@@ -126,7 +141,12 @@ Deno.serve(async (request) => {
       case "upload":
         await requireAnyRole(caller.client, ["speaker"]);
         return json({
-          uploads: await prepareUploads(storage, caller.id, body.clips),
+          uploads: await prepareUploads(
+            storage,
+            caller.id,
+            body.clips,
+            request.headers.get("origin"),
+          ),
         });
       case "download":
         await requireAnyRole(caller.client, ["reviewer", "coordinator"]);
@@ -144,6 +164,14 @@ Deno.serve(async (request) => {
         );
         return json({ ...result, files: await exportLinks(storage, result) });
       }
+      case "drive_status":
+        await requireAnyRole(caller.client, ["coordinator"]);
+        return json(await driveStatus(storage));
+      case "drive_connect":
+        await requireAnyRole(caller.client, ["coordinator"]);
+        return json({
+          url: await startDriveConnection(caller.id, body.returnTo),
+        });
       default:
         throw new BrokerError("Unknown action.");
     }
@@ -167,6 +195,7 @@ async function prepareUploads(
   storage: StorageBackend,
   speakerId: string,
   clips: unknown,
+  origin: string | null,
 ) {
   const facts = parseClips(clips);
 
@@ -229,11 +258,33 @@ async function prepareUploads(
           JSON.stringify(metadata, null, 2),
           "application/json",
         ),
-        storage.uploadTarget(`${folder}/${clip.clipId}.wav`, "audio/wav"),
+        storage.uploadTarget(
+          `${folder}/${clip.clipId}.wav`,
+          "audio/wav",
+          origin,
+        ),
       ]);
       return { clipId: clip.clipId, ...target };
     }),
   );
+}
+
+/** For the Admin page: the backend in use and the Google Drive connection. */
+async function driveStatus(storage: StorageBackend) {
+  const backend = Deno.env.get("STORAGE_BACKEND") ?? "supabase";
+  if (backend !== "drive") return { backend };
+  const connection = await driveConnection(admin);
+  if (!connection) return { backend, connection: null };
+  // Also check it still works: access can be removed from Google's side.
+  const health = await storage.health();
+  return {
+    backend,
+    connection: {
+      accountEmail: connection.account_email,
+      connectedAt: connection.connected_at,
+      problem: health.ok ? null : (health.message ?? "it isn't working"),
+    },
+  };
 }
 
 /** A short-lived link to play one clip's audio. */

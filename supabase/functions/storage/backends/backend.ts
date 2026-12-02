@@ -23,8 +23,16 @@ export interface StorageBackend {
   /** Writes a small text file (metadata, READMEs, exports), replacing it. */
   writeText(path: string, content: string, contentType: string): Promise<void>;
 
-  /** A short-lived link the browser can upload one file to. */
-  uploadTarget(path: string, contentType: string): Promise<UploadTarget>;
+  /**
+   * A short-lived link the browser can upload one file to. `origin` is the
+   * app's address (the request's Origin header), for storage that must be
+   * told which site will use the link (Google Drive).
+   */
+  uploadTarget(
+    path: string,
+    contentType: string,
+    origin?: string | null,
+  ): Promise<UploadTarget>;
 
   /**
    * A short-lived link to read one file, or null if it isn't there.

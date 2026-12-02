@@ -132,8 +132,9 @@ database.
 Recordings are saved through a second function, the **storage broker**
 (`supabase/functions/storage`). It holds the storage credentials, so they never
 reach the browser, and it only hands out upload links to signed-in speakers.
-It can save to Supabase Storage in the same project (the simplest choice), or to
-any S3-compatible storage (see below).
+It can save to Supabase Storage in the same project (the simplest choice), to
+any S3-compatible storage, to a WebDAV server, or to a coordinator's Google
+Drive (see below).
 
 #### Supabase Storage
 
@@ -187,6 +188,65 @@ way in and out; the server doesn't need any browser (CORS) settings.
    ```
 
 WebDAV support hasn't been tried against a live server yet.
+
+#### Google Drive
+
+The broker can save recordings to a folder in a coordinator's Google Drive. A
+coordinator connects their Drive once, from the Admin page; the broker keeps the
+connection (encrypted, in the project's Vault) and nobody else needs a Google
+account. Uploads go straight to Google; playback and zips pass through the
+broker.
+
+The app only asks for access to **files it creates**, so it can't see anything
+else in that Drive. Recordings count against that account's storage.
+
+First, create a Google Cloud project and a sign-in client for the broker, at
+[console.cloud.google.com](https://console.cloud.google.com):
+
+1. **Create a project**: open the project picker at the top, then **New project**.
+2. **Turn on the Drive API**: **APIs & Services → Library**, search for
+   **Google Drive API**, and press **Enable**.
+3. **Set up the sign-in screen**: **Google Auth Platform** (called **OAuth
+   consent screen** in older consoles):
+   - **Branding**: an app name (for example "Speech Recorder") and a support email.
+   - **Audience**: **External**. Then **Publish app**, so it's **In production**.
+     While it's still in "Testing", only the test users you list can connect,
+     and the connection stops working after 7 days.
+   - **Data access**: **Add or remove scopes**, and add
+     `https://www.googleapis.com/auth/drive.file`. Google treats this scope as
+     non-sensitive, so the app shouldn't need Google's review.
+4. **Create the client**: **Clients → Create client**, type **Web application**.
+   Under **Authorized redirect URIs**, add the broker's address:
+
+   ```text
+   https://<project-ref>.supabase.co/functions/v1/storage/drive-callback
+   ```
+
+   Then copy the **Client ID** and **Client secret**.
+
+Then give the broker the client, and the name of the folder to create in the
+coordinator's Drive:
+
+```bash
+supabase secrets set STORAGE_BACKEND=drive STORAGE_PREFIX="Speech Recorder - My Community" \
+  GOOGLE_CLIENT_ID=<client id> GOOGLE_CLIENT_SECRET=<client secret>
+supabase functions deploy storage --use-api
+```
+
+Finally, sign in to the app as a coordinator and go to **Admin → Google Drive →
+Connect Google Drive**. Pick the Google account to save to and allow access. The
+folder appears at the top of that account's Drive. Until this is done, speakers
+can't save recordings.
+
+- Don't move or delete the folder; it can be shared with other people in Drive
+  as usual.
+- To switch accounts, press **Connect a different account**. The new account
+  gets a new, empty folder; recordings already saved stay in the old one.
+  Connecting the same account again keeps its folder.
+- If access is removed (in the account's Google settings, or because the account
+  wasn't used for six months), the Admin page says so; connect again.
+
+Google Drive support hasn't been tried end to end yet.
 
 #### The app's settings
 
