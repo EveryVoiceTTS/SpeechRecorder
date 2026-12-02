@@ -164,6 +164,7 @@ links, so the audio doesn't pass through the broker.
    ```bash
    supabase secrets set STORAGE_BACKEND=s3 STORAGE_BUCKET=recordings STORAGE_PREFIX=my-community \
      S3_REGION=<region> S3_ACCESS_KEY_ID=<key id> S3_SECRET_ACCESS_KEY=<secret>
+   # STORAGE_PREFIX may use letters, digits, - _ . and /; anything else becomes _.
    # Leave S3_ENDPOINT out for AWS; set it for other providers, for example
    # https://<ref>.storage.supabase.co/storage/v1/s3 for Supabase's S3 endpoint.
    supabase secrets set S3_ENDPOINT=<endpoint>

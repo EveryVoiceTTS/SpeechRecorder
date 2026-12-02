@@ -24,12 +24,12 @@ is 1.05 MB, so the 500 kB warning budget still fires; the error ceiling is 1500 
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
 adaptors now. `ng test` passes: 51 files, 199 tests. `StorageAdaptor/`:
-`npm test` passes (13 files, 129 tests); `npm run typecheck`, `npm run lint` and
+`npm test` passes (14 files, 135 tests); `npm run typecheck`, `npm run lint` and
 `npm run build` pass. `supabase/functions/storage/` (2026-12-02): `deno check` passes and
-`deno test` passes (4 tests), run from the repo root without installing Deno via
+`deno test` passes (3 tests), run from the repo root without installing Deno via
 `npx -y deno check --no-lock --node-modules-dir=none --config supabase/functions/storage/deno.json supabase/functions/storage/index.ts`
 and `npx -y deno test --allow-env --no-lock --node-modules-dir=none --config supabase/functions/storage/deno.json supabase/functions/storage`
-(the `--config` brings in the import map the shared WebDAV code needs).
+(the `--config` brings in the import map the shared WebDAV and S3 code needs).
 Not in CI.
 
 **CI:** `.github/workflows/test.yml` runs on every push and pull request, on Node LTS
@@ -217,12 +217,18 @@ holds no storage credentials:
   exports only use that interface. Chosen by `backends/select.ts`:
   - `supabase` (default): Supabase Storage in this project, `STORAGE_BUCKET`. Deployed
     after the refactor; the snapshot ran unchanged (64 clips).
-  - `s3`: any S3-compatible storage, signed with `aws4fetch` (`S3_REGION`,
-    `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, optional `S3_ENDPOINT`,
-    `STORAGE_BUCKET`), path-style addresses. Upload and read links are presigned, so
-    audio doesn't pass through the broker; `readLink` checks the file exists first
-    (HEAD), zip plans don't. The bucket needs a CORS rule for the app. **Not yet tried
-    live.**
+  - `s3`: any S3-compatible storage (`S3_REGION`, `S3_ACCESS_KEY_ID`,
+    `S3_SECRET_ACCESS_KEY`, optional `S3_ENDPOINT`, `STORAGE_BUCKET`), path-style
+    addresses. Uses **`S3Folder` from the StorageAdaptor package** (below), so the
+    broker and Delasie's `S3StorageAdaptor` share one S3 implementation, on the AWS
+    SDK (2026-12-02: it had its own `aws4fetch` code before). Upload and read links
+    are presigned, so audio doesn't pass through the broker; `readLink` checks the
+    file exists first (HEAD), zip plans don't. Listing follows every page. The client
+    only adds checksums where S3 requires them, for S3-compatible services and so an
+    upload link isn't tied to particular bytes. Loading the AWS SDK didn't change
+    the broker's start-up time (first request after a deploy about 1.2–1.5 s with or
+    without it, measured 2026-12-02). The bucket needs a CORS rule for the app.
+    **Not yet tried live.**
   - `webdav` (2026-12-02): `backends/webdav.ts` (`WEBDAV_URL`, `WEBDAV_USERNAME`,
     `WEBDAV_PASSWORD`; the folder is `STORAGE_PREFIX`). Uses **`WebDAVFolder` from the
     StorageAdaptor package** (below). Audio passes through the broker by transfer links.
@@ -275,6 +281,14 @@ holds no storage credentials:
   instead of creating another. New path-based methods for the broker (`folderAt`,
   `writeAt`, `readAt`, `listAt`, `deleteAt`, `startUpload` for a resumable upload
   session the browser can use, `createRootFolder`), tested with msw.
+  For S3 (2026-12-02), Delasie's client set-up, write, read and health check moved
+  into `StorageAdaptor/src/s3-folder.ts` (`S3Folder`, `newS3Client`), which
+  `S3StorageAdaptor` now uses; its 9 tests pass unchanged. One fix in the moved code:
+  `write` now awaits the upload, so its error logging runs (it returned the promise
+  from inside `try`). New for the broker: `exists`, `uploadLink`, `readLink`
+  (presigned with `@aws-sdk/s3-request-presigner`, added to the package at the
+  client's version), `list` and `remove`. The broker maps the AWS SDK packages in
+  `deno.json`.
   The architecture is drawn in the "Speech Recorder storage architecture" artifact.
 - **Transfer links** (`backends/transfer.ts`, 2026-12-02): for storage without signed
   links (WebDAV; Drive playback), the broker hands out links to itself
@@ -1201,7 +1215,7 @@ justifications for the tables now in the live database.
 
 ### `supabase/functions/storage/backends/s3.ts`
 
-- **TODO:** list folders with more than 1,000 entries (only snapshot clean-up lists).
+- ~~**TODO:** list folders with more than 1,000 entries.~~ **Done (2026-12-02):** `S3Folder.list` follows every page.
 
 ### `StorageAdaptor/src/webdav-storage-adaptor.ts`
 

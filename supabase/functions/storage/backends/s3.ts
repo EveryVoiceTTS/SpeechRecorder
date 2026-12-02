@@ -1,113 +1,69 @@
 // AI-assisted: Code generated with help from Claude Code
 // (model: Claude Opus 5.5) on 2026-12-02.
 
-import { AwsClient } from "npm:aws4fetch@1.0.20";
-
 import {
-  joinPath,
+  newS3Client,
+  S3Folder,
+} from "../../../../StorageAdaptor/src/s3-folder.ts";
+import {
   requiredSecret,
   type StorageBackend,
   type UploadTarget,
 } from "./backend.ts";
 
+const UPLOAD_LINK_SECONDS = 600;
+
 /**
  * Any S3-compatible storage (`STORAGE_BACKEND=s3`): AWS S3, or e.g. Supabase
- * Storage's own S3 endpoint, MinIO, Backblaze B2 or Cloudflare R2. The browser
- * uploads and reads through presigned links, so audio never passes through the
- * broker.
+ * Storage's own S3 endpoint, MinIO, Backblaze B2 or Cloudflare R2. It uses
+ * S3Folder from the StorageAdaptor package, the same code as the browser's
+ * S3StorageAdaptor (2026-12-02: it used its own aws4fetch code before). The
+ * browser uploads and reads through presigned links, so audio never passes
+ * through the broker.
  *
  * Function secrets:
  * - S3_REGION, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY;
  * - S3_ENDPOINT (optional): e.g. `https://<ref>.storage.supabase.co/storage/v1/s3`.
  *   Without it, AWS S3 in S3_REGION is used.
- * - STORAGE_BUCKET and STORAGE_PREFIX, as for every backend.
+ * - STORAGE_BUCKET and STORAGE_PREFIX, as for every backend. S3Folder replaces
+ *   characters S3 keys and zips don't like in the prefix with `_`.
  *
  * Requests use path-style addresses (`<endpoint>/<bucket>/<key>`), which every
  * S3-compatible service accepts.
  *
  * The bucket must allow the app's address to PUT and GET (a CORS rule), or the
  * browser can't use the links. Supabase's S3 endpoint already does.
- *
- * TODO: list folders with more than 1,000 entries (only snapshot clean-up lists).
  */
 export class S3Backend implements StorageBackend {
-  private readonly client: AwsClient;
-  private readonly bucketUrl: string;
+  private readonly folder: S3Folder;
 
-  constructor(
-    private readonly bucket: string,
-    private readonly root: string,
-  ) {
-    const region = requiredSecret("S3_REGION");
-    this.client = new AwsClient({
+  constructor(bucket: string, root: string) {
+    const client = newS3Client({
+      region: requiredSecret("S3_REGION"),
+      endpoint: Deno.env.get("S3_ENDPOINT"),
       accessKeyId: requiredSecret("S3_ACCESS_KEY_ID"),
       secretAccessKey: requiredSecret("S3_SECRET_ACCESS_KEY"),
-      region,
-      service: "s3",
+      forcePathStyle: true,
     });
-    const endpoint =
-      Deno.env.get("S3_ENDPOINT") ?? `https://s3.${region}.amazonaws.com`;
-    this.bucketUrl = `${endpoint.replace(/\/+$/, "")}/${encodeURIComponent(bucket)}`;
-  }
-
-  /** The object's address; each path segment is encoded on its own. */
-  private url(path: string): string {
-    const key = joinPath(this.root, path)
-      .split("/")
-      .map(encodeURIComponent)
-      .join("/");
-    return `${this.bucketUrl}/${key}`;
-  }
-
-  /** A presigned link: the signature goes in the query string. */
-  private async presign(
-    url: string,
-    method: string,
-    seconds: number,
-  ): Promise<string> {
-    const signed = new URL(url);
-    signed.searchParams.set("X-Amz-Expires", String(seconds));
-    const request = await this.client.sign(signed.toString(), {
-      method,
-      aws: { signQuery: true },
-    });
-    return request.url;
+    this.folder = new S3Folder(client, bucket, root);
   }
 
   async writeText(path: string, content: string, contentType: string) {
-    const response = await this.client.fetch(this.url(path), {
-      method: "PUT",
-      body: content,
-      headers: { "content-type": contentType },
-    });
-    if (!response.ok) {
-      throw new Error(`S3 write failed (${response.status}): ${path}`);
-    }
+    await this.folder.write(this.folder.key(path), content, contentType);
   }
 
   async uploadTarget(path: string, contentType: string): Promise<UploadTarget> {
     return {
       method: "PUT",
-      url: await this.presign(this.url(path), "PUT", 600),
+      url: await this.folder.uploadLink(path, contentType, UPLOAD_LINK_SECONDS),
       headers: { "content-type": contentType },
     };
   }
 
   async readLink(path: string, seconds: number, downloadName?: string) {
     // A presigned link doesn't check the file exists, so ask first.
-    const head = await this.client.fetch(this.url(path), { method: "HEAD" });
-    if (head.status === 404) return null;
-    if (!head.ok) {
-      throw new Error(`S3 check failed (${head.status}): ${path}`);
-    }
-    const url = new URL(this.url(path));
-    if (downloadName) {
-      url.searchParams.set(
-        "response-content-disposition",
-        `attachment; filename="${downloadName}"`,
-      );
-    }
-    return this.presign(url.toString(), "GET", seconds);
+    if (!(await this.folder.exists(path))) return null;
+    return this.folder.readLink(path, seconds, downloadName);
   }
 
   async readLinks(paths: string[], seconds: number) {
@@ -115,77 +71,20 @@ export class S3Backend implements StorageBackend {
     // browser asks again through readLink when a link fails.
     const links = new Map<string, string>();
     for (const path of paths) {
-      links.set(path, await this.presign(this.url(path), "GET", seconds));
+      links.set(path, await this.folder.readLink(path, seconds));
     }
     return links;
   }
 
-  async list(folder: string) {
-    const url = new URL(this.bucketUrl);
-    url.searchParams.set("list-type", "2");
-    url.searchParams.set("prefix", `${joinPath(this.root, folder)}/`);
-    url.searchParams.set("delimiter", "/");
-    const response = await this.client.fetch(url.toString());
-    if (!response.ok) {
-      throw new Error(`S3 list failed (${response.status}): ${folder}`);
-    }
-    return namesInListing(await response.text());
+  list(folder: string) {
+    return this.folder.list(folder);
   }
 
   async remove(paths: string[]) {
-    // One request per file keeps this simple; it only removes old snapshots,
-    // a handful of files a day. (S3's bulk delete needs a checksum header.)
-    for (const path of paths) {
-      const response = await this.client.fetch(this.url(path), {
-        method: "DELETE",
-      });
-      if (!response.ok && response.status !== 404) {
-        throw new Error(`S3 delete failed (${response.status}): ${path}`);
-      }
-    }
+    for (const path of paths) await this.folder.remove(path);
   }
 
-  async health() {
-    const response = await this.client.fetch(this.bucketUrl, {
-      method: "HEAD",
-    });
-    if (response.ok) return { ok: true };
-    if (response.status === 404) {
-      return { ok: false, message: `bucket "${this.bucket}" not found` };
-    }
-    return {
-      ok: false,
-      message:
-        response.status === 400 ||
-        response.status === 401 ||
-        response.status === 403
-          ? "authentication failed: check the access key, secret and region"
-          : `the storage answered ${response.status}`,
-    };
+  health() {
+    return this.folder.health();
   }
-}
-
-/**
- * The names (last path segment) of the files and folders in a ListObjectsV2
- * reply, e.g. `<Key>root/metadata/a.json</Key>` gives `a.json`, and
- * `<Prefix>root/metadata/snapshot-2026-12-02/</Prefix>` gives the folder name.
- */
-export function namesInListing(xml: string): string[] {
-  const names: string[] = [];
-  const pattern =
-    /<CommonPrefixes>\s*<Prefix>([^<]*)<\/Prefix>|<Contents>[\s\S]*?<Key>([^<]*)<\/Key>/g;
-  for (const match of xml.matchAll(pattern)) {
-    const path = decodeXml(match[1] ?? match[2]).replace(/\/$/, "");
-    names.push(path.slice(path.lastIndexOf("/") + 1));
-  }
-  return names;
-}
-
-function decodeXml(text: string): string {
-  return text
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&apos;/g, "'")
-    .replace(/&amp;/g, "&");
 }
