@@ -188,8 +188,9 @@ holds no storage credentials:
 - **Fixed (2026-12-02):** the first browser run got a 500 from every upload. The
   service role had no `select` on `prompt` or `clip_record` (this project doesn't
   grant new tables automatically, as found for `accounts`).
-  `20261202120000_storage_broker_grants.sql` grants them. **Not yet applied** to the
-  scratch pad: `db push` can't reach the database from behind the VPN.
+  `20261202120000_storage_broker_grants.sql` grants them; applied to the scratch pad
+  with `supabase db push` on 2026-12-02. The 10 `clip_record` rows that run left behind
+  (rows for audio that was never uploaded, see the device copy fix) were deleted.
 - Configured with the function secrets `STORAGE_BACKEND` (`supabase`, the default and
   only value so far), `STORAGE_BUCKET` and `STORAGE_PREFIX`. `verify_jwt = false` in `config.toml`, because
   the function checks the session itself.
