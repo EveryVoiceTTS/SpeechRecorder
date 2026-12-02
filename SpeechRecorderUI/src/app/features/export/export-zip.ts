@@ -1,4 +1,4 @@
-import { makeZip } from 'client-zip';
+import { downloadZip, makeZip } from 'client-zip';
 import { ExportZipPlan, RecordingNotFoundError } from '@speech-recorder/storage-adaptor';
 
 /**
@@ -123,6 +123,28 @@ async function fetchAudio(
     if (error instanceof RecordingNotFoundError) return null;
     throw error;
   }
+}
+
+/**
+ * Downloads a few small files (an export's metadata) as one zip, built in
+ * memory.
+ */
+export async function downloadFilesAsZip(
+  files: { name: string; url: string }[],
+  name: string,
+): Promise<void> {
+  const entries = await Promise.all(
+    files.map(async (file) => {
+      const response = await fetch(file.url);
+      if (!response.ok) {
+        throw new Error(
+          `${file.name} couldn't be fetched; the link may have expired. Export again.`,
+        );
+      }
+      return { name: file.name, input: response };
+    }),
+  );
+  downloadBlob(await downloadZip(entries).blob(), name);
 }
 
 function missingAudioText(missing: ZipAudio[]): string {

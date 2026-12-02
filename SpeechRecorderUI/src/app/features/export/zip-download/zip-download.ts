@@ -12,14 +12,14 @@ import { canStreamToDisk, chooseZipFile, IN_MEMORY_ZIP_LIMIT_BYTES, saveZip } fr
 type ZipState = 'ready' | 'saving' | 'saved' | 'failed';
 
 /**
- * Saves an export zip, once the storage broker has planned it. Before the
+ * Saves an export's audio zip (the recordings plus their metadata), once the
+ * storage broker has planned it. Before the
  * coordinator starts, it says how big the zip is and what can get in the way:
  * the storage provider's data-transfer (egress) allowance, disk space, keeping
  * the tab open, and this browser's limit.
  *
- * QUESTION: the app can't see how much of the egress allowance is left (that
- * needs the provider's own account access), so it only warns. Should the app
- * also count what it has exported this month?
+ * The app can't see how much of the egress allowance is left (that needs the
+ * provider's own account access), so it only warns (decided 2026-12-02).
  */
 @Component({
   selector: 'app-zip-download',

@@ -114,10 +114,6 @@
           <span aria-live="polite">Exporting&hellip;</span>
         }
       </div>
-      <p class="export-page__hint">
-        Either way, the export's metadata and who made it are saved to <code>exports/</code> in your
-        storage, as a log.
-      </p>
 
       @if (error(); as message) {
         <p class="export-page__error" role="alert">Couldn't create the export: {{ message }}</p>
@@ -128,21 +124,21 @@
           @if (done.clipCount === 0) {
             <p>No clips match these choices, so nothing was written.</p>
           } @else {
-            <p>
-              Exported {{ done.clipCount }} {{ done.clipCount === 1 ? 'clip' : 'clips' }}. The list
-              is saved in <code>{{ done.folder }}/</code> in your storage:
-            </p>
-            <ul class="export-page__files">
-              @for (file of done.files; track file.name) {
-                <li>
-                  <a matButton [href]="file.url" [attr.download]="file.name">
-                    <mat-icon>download</mat-icon>
-                    {{ file.name }}
-                  </a>
-                </li>
-              }
-            </ul>
-            <p class="export-page__hint">These download links work for 10 minutes.</p>
+            <p>Exported {{ done.clipCount }} {{ done.clipCount === 1 ? 'clip' : 'clips' }}.</p>
+            <button
+              type="button"
+              matButton="outlined"
+              [disabled]="downloadingMetadata()"
+              (click)="downloadMetadata(done)"
+            >
+              <mat-icon>download</mat-icon>
+              Download metadata (zip)
+            </button>
+            @if (metadataError(); as message) {
+              <p class="export-page__error" role="alert">
+                Couldn't download the metadata: {{ message }}
+              </p>
+            }
 
             @if (done.zip; as zip) {
               <app-zip-download [plan]="zip" [fileName]="zipName(done.folder)" />

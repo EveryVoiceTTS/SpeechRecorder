@@ -1,6 +1,6 @@
 import { ExportZipPlan, RecordingNotFoundError } from '@speech-recorder/storage-adaptor';
 
-import { zipEntries } from './export-zip';
+import { downloadFilesAsZip, zipEntries } from './export-zip';
 
 const plan: ExportZipPlan = {
   layout: 'flat',
@@ -44,5 +44,44 @@ describe('zipEntries', () => {
     expect(freshLink).toHaveBeenCalledWith('c2');
     expect(missing.map((clip) => clip.clipId)).toEqual(['c3', 'c4']);
     expect(progress).toEqual([1, 2, 3, 4]);
+  });
+});
+
+describe('downloadFilesAsZip', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('says which file failed when a link no longer works', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('', { status: 400 })),
+    );
+
+    await expect(
+      downloadFilesAsZip([{ name: 'clips.json', url: 'https://signed/clips.json' }], 'm.zip'),
+    ).rejects.toThrow("clips.json couldn't be fetched");
+  });
+
+  it('downloads the files as one zip', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('{}')),
+    );
+    const createObjectURL = vi.fn(() => 'blob:zip');
+    vi.stubGlobal('URL', { ...URL, createObjectURL, revokeObjectURL: vi.fn() });
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, 'click')
+      .mockImplementation(() => undefined);
+
+    await downloadFilesAsZip(
+      [
+        { name: 'metadata.psv', url: 'https://signed/metadata.psv' },
+        { name: 'clips.json', url: 'https://signed/clips.json' },
+      ],
+      'm.zip',
+    );
+
+    expect(createObjectURL).toHaveBeenCalledWith(expect.any(Blob));
+    expect(click).toHaveBeenCalled();
+    click.mockRestore();
   });
 });

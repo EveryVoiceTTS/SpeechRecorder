@@ -23,7 +23,7 @@ is 1.05 MB, so the 500 kB warning budget still fires; the error ceiling is 1500 
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 50 files, 192 tests. `StorageAdaptor/`:
+adaptors now. `ng test` passes: 50 files, 194 tests. `StorageAdaptor/`:
 `npm test` passes (11 files, 117 tests); `npm run typecheck`, `npm run lint` and
 `npm run build` pass.
 
@@ -520,22 +520,26 @@ are capped at 1 GB**.
   saving: egress allowance, disk space, keeping the tab open, the browser limit, with a
   link to the "Exporting recordings" docs page (`docs/docs/exporting.md`). It shows
   progress ("Adding recording 41 of 230…").
+  Saving is labelled "Save audio zip".
 - Dates are days in the coordinator's time zone (`core/dates.ts`, shared with Review),
   sent as instants; the upper bound is the start of the day after the end date.
 - Fixed 2026-12-02: the page said "Exporting needs a Supabase project" even with Supabase,
   because the device-copy wrapper (`DeviceCopyStorageAdaptor`) didn't pass
   `exportDataset()` on to the broker. It does now, and the page's availability depends
   only on Supabase being configured.
-- The page lists the logged files with 10-minute download links. An export with no
-  matching clips writes nothing and says so.
+- After an export, one "Download metadata (zip)" button fetches the logged files (10-minute
+  links) and zips them in the browser (`downloadFilesAsZip`); the page no longer lists
+  each file or the storage folder (decided 2026-12-02). The audio zip panel is headed
+  "Audio zip", with a "Save audio zip" button. An export with no matching clips writes
+  nothing and says so.
 - Selection is the SQL function `export_clips()` (service role only; date range added in
   `20261202140000_export_date_range.sql`), fetched in pages of 1,000. Applied to the
   scratch pad; the date filter checked in SQL. **Not yet tried in a browser.**
 - ~~**QUESTION:** does EveryVoice accept basenames with folders in them?~~ **Resolved
   (2026-12-02):** yes, it handles nested layouts; the flat layout is an option anyway.
-- **QUESTION:** the app can't see how much egress allowance is left (that needs the
-  provider's account access), so it only warns. Should it also count what it has exported
-  this month (e.g. an export log table)?
+- ~~**QUESTION:** the app can't see how much egress allowance is left, so it only warns.
+  Should it also count what it has exported this month?~~ **Resolved (2026-12-02):** the
+  warning is enough for now.
 - **TODO:** list earlier exports on the page.
 - **TODO:** download the next clip while the current one is written into the zip (faster).
 - **TODO:** zip downloads for S3/WebDAV/Google Drive need the broker's read path for those
@@ -957,7 +961,7 @@ justifications for the tables now in the live database.
 
 ### `src/app/features/export/zip-download/zip-download.ts`
 
-- **QUESTION:** the app can't see how much of the egress allowance is left, so it only warns. Should the app also count what it has exported this month?
+- ~~**QUESTION:** should the app count what it has exported this month, beyond warning about egress?~~ **Resolved (2026-12-02):** the warning is enough for now.
 
 ### `src/app/core/models/prompt.ts`
 

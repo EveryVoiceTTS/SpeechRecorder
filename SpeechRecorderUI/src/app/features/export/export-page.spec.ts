@@ -59,7 +59,7 @@ describe('ExportPage', () => {
     expect(element.textContent).toContain('Exporting needs a Supabase project');
   });
 
-  it('exports valid clips by default, and shows the files to download', async () => {
+  it('exports valid clips by default, and offers the metadata as one zip', async () => {
     const { element, exportDataset, clickCreate } = await render({
       folder: 'exports/2026-12-02T10-00-00-000Z',
       clipCount: 3,
@@ -75,8 +75,12 @@ describe('ExportPage', () => {
       speakerIds: [],
     });
     expect(element.textContent).toContain('Exported 3 clips');
-    const link = element.querySelector('a[href="https://signed/metadata.psv"]');
-    expect(link?.textContent).toContain('metadata.psv');
+    // One button downloads all the metadata files, instead of a link for each.
+    expect(element.querySelector('a[href="https://signed/metadata.psv"]')).toBeNull();
+    const download = Array.from(element.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Download metadata (zip)'),
+    );
+    expect(download).toBeTruthy();
   });
 
   it('prepares a zip, with the flat layout when ticked', async () => {

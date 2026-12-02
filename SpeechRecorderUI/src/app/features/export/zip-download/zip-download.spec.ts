@@ -42,7 +42,7 @@ describe('ZipDownload', () => {
   it('allows a big zip where the browser saves to disk', () => {
     const element = render(2 * 1024 ** 3, true);
     expect(element.textContent).toContain('about 2.0 GB');
-    expect(element.querySelector('button')?.textContent).toContain('Save zip');
+    expect(element.querySelector('button')?.textContent).toContain('Save audio zip');
   });
 });
 

@@ -31,10 +31,11 @@ Every export saves its metadata in your storage, in
 | `README.txt`   | A plain-language description of the above.                                                                                                                    |
 
 This log doesn't copy the audio: it points at the recordings already in
-`recordings/<prompt id>/<clip id>.wav`.
+`recordings/<prompt id>/<clip id>.wav`. After an export, **Download metadata
+(zip)** gives you these files in one zip (for 10 minutes).
 
-**Prepare zip** also gives you a zip to download with the audio and the same
-metadata. Choose where the audio goes in it:
+**Prepare zip** also gives you an audio zip to download (**Save audio zip**),
+with the recordings and the same metadata. Choose where the audio goes in it:
 
 - **Nested** (the default): `recordings/<prompt id>/<clip id>.wav`, as in
   storage.

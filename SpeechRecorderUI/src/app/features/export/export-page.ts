@@ -14,6 +14,7 @@ import { ExportOptions, ExportResult, ReviewStatusFilter } from '../../core/mode
 import { PromptService } from '../../core/services/prompt';
 import { ReviewService } from '../../core/services/review';
 import { STORAGE_ADAPTOR } from '../../core/storage/storage-adaptor.token';
+import { downloadFilesAsZip } from './export-zip';
 import { ZipDownload } from './zip-download/zip-download';
 import { NeedsSupabase } from '../../shared/needs-supabase/needs-supabase';
 
@@ -72,6 +73,8 @@ export class ExportPage {
   protected readonly exporting = signal(false);
   protected readonly result = signal<ExportResult | null>(null);
   protected readonly error = signal<string | null>(null);
+  protected readonly downloadingMetadata = signal(false);
+  protected readonly metadataError = signal<string | null>(null);
 
   protected readonly options = resource({
     params: () => (this.available ? true : undefined),
@@ -84,8 +87,24 @@ export class ExportPage {
   });
 
   /** The zip's suggested file name, from the export's folder: `exports/<time>`. */
-  protected zipName(folder: string): string {
-    return `speech-recorder-export-${folder.split('/').pop()}.zip`;
+  protected zipName(folder: string, suffix = ''): string {
+    return `speech-recorder-export-${folder.split('/').pop()}${suffix}.zip`;
+  }
+
+  /**
+   * Downloads the export's metadata files, as saved in storage, in one zip.
+   * Their links work for 10 minutes after the export.
+   */
+  protected async downloadMetadata(done: ExportResult): Promise<void> {
+    this.downloadingMetadata.set(true);
+    this.metadataError.set(null);
+    try {
+      await downloadFilesAsZip(done.files, this.zipName(done.folder, '-metadata'));
+    } catch (error) {
+      this.metadataError.set(error instanceof Error ? error.message : String(error));
+    } finally {
+      this.downloadingMetadata.set(false);
+    }
   }
 
   /** Writes the export's metadata to storage and, with `withZip`, plans a zip. */
@@ -108,6 +127,7 @@ export class ExportPage {
     this.exporting.set(true);
     this.result.set(null);
     this.error.set(null);
+    this.metadataError.set(null);
     try {
       this.result.set(await this.storage.exportDataset!(options));
     } catch (error) {

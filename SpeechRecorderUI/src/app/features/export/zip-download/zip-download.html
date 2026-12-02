@@ -1,5 +1,5 @@
 <section class="zip-download" aria-labelledby="zip-download-title">
-  <h2 id="zip-download-title" class="zip-download__title">Zip download</h2>
+  <h2 id="zip-download-title" class="zip-download__title">Audio zip</h2>
   <p>
     {{ plan().audio.length | number }} recordings, about <strong>{{ size() }}</strong
     >, with the audio in
@@ -40,7 +40,7 @@
 
     <button type="button" matButton="filled" [disabled]="state() === 'saving'" (click)="save()">
       <mat-icon>download</mat-icon>
-      Save zip
+      Save audio zip
     </button>
   }
 
