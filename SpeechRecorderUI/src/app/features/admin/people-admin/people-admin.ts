@@ -16,6 +16,7 @@ import { PeopleService } from '../../../core/services/people';
 import { PersonDialog, PersonDialogData, PersonDialogResult } from '../dialogs/person-dialog';
 import { roleLabels } from '../dialogs/roles';
 import { ShareLinkDialog, ShareLinkDialogData } from '../dialogs/share-link-dialog';
+import { NeedsSupabase } from '../../../shared/needs-supabase/needs-supabase';
 
 /**
  * The Admin page's people section, for coordinators: invite people with
@@ -26,6 +27,7 @@ import { ShareLinkDialog, ShareLinkDialogData } from '../dialogs/share-link-dial
 @Component({
   selector: 'app-people-admin',
   imports: [
+    NeedsSupabase,
     DatePipe,
     MatButtonModule,
     MatIconModule,

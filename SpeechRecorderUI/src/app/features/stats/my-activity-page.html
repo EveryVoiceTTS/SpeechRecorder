@@ -7,7 +7,7 @@
 
     <mat-card-content>
       @if (!available) {
-        <p>Activity needs a Supabase project, and this community isn't set up with one.</p>
+        <app-needs-supabase feature="Activity" />
       } @else if (!isSpeaker() && !isReviewer()) {
         <p>There's no activity to show. This page shows what you've recorded and reviewed.</p>
       } @else {

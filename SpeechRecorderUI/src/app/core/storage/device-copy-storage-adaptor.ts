@@ -1,5 +1,7 @@
 import {
   ClipRecord,
+  ExportOptions,
+  ExportResult,
   HealthStatus,
   LocalStorageAdaptor,
   StorageAdaptor,
@@ -85,5 +87,12 @@ export class DeviceCopyStorageAdaptor implements StorageAdaptor {
       return Promise.reject(new Error('This storage cannot play recordings back.'));
     }
     return this.remote.getRecordingUrl(clipId);
+  }
+
+  exportDataset(options: ExportOptions): Promise<ExportResult> {
+    if (!this.remote.exportDataset) {
+      return Promise.reject(new Error('This storage cannot write exports.'));
+    }
+    return this.remote.exportDataset(options);
   }
 }

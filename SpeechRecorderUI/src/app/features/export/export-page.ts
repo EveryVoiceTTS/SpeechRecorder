@@ -11,6 +11,7 @@ import { ExportOptions, ExportResult, ReviewStatusFilter } from '../../core/mode
 import { PromptService } from '../../core/services/prompt';
 import { ReviewService } from '../../core/services/review';
 import { STORAGE_ADAPTOR } from '../../core/storage/storage-adaptor.token';
+import { NeedsSupabase } from '../../shared/needs-supabase/needs-supabase';
 
 /**
  * Lets coordinators export clips (PRD 5.4 Option A, 6.5; decided 2026-12-02).
@@ -27,6 +28,7 @@ import { STORAGE_ADAPTOR } from '../../core/storage/storage-adaptor.token';
 @Component({
   selector: 'app-export-page',
   imports: [
+    NeedsSupabase,
     MatButtonModule,
     MatCardModule,
     MatCheckboxModule,
@@ -43,7 +45,8 @@ export class ExportPage {
   private readonly promptService = inject(PromptService);
   private readonly reviewService = inject(ReviewService);
 
-  protected readonly available = this.reviewService.available && !!this.storage.exportDataset;
+  /** With Supabase, storage goes through the broker, which can export. */
+  protected readonly available = this.reviewService.available;
 
   protected readonly languageIds = signal<string[]>([]);
   protected readonly datasetIds = signal<string[]>([]);

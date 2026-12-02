@@ -23,7 +23,7 @@ is 1.05 MB, so the 500 kB warning budget still fires; the error ceiling is 1500 
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 47 files, 184 tests. `StorageAdaptor/`:
+adaptors now. `ng test` passes: 48 files, 186 tests. `StorageAdaptor/`:
 `npm test` passes (11 files, 117 tests); `npm run typecheck`, `npm run lint` and
 `npm run build` pass.
 
@@ -504,6 +504,10 @@ speakers** (none chosen means all).
     dataset's source. `|` and line breaks inside values become spaces.
   - `clips.json` (every field, including the review), `people.json` (speaker and
     reviewer ids → display names), and a `README.txt` with the filters used.
+- Fixed 2026-12-02: the page said "Exporting needs a Supabase project" even with Supabase,
+  because the device-copy wrapper (`DeviceCopyStorageAdaptor`) didn't pass
+  `exportDataset()` on to the broker. It does now, and the page's availability depends
+  only on Supabase being configured.
 - The page lists the files with 10-minute download links. An export with no matching
   clips writes nothing and says so.
 - Selection is the SQL function `export_clips()` (service role only,
@@ -521,6 +525,10 @@ job (`daily-storage-snapshot`, 09:00 UTC) calls the broker's `snapshot` action t
 deletes snapshots older than 30 days, and rewrites the storage-root `README.txt`.
 Applied to the scratch pad and run by hand and through `pg_net`: 64 clips, all files
 written; a wrong secret is refused. The setup guide covers the secrets.
+
+**"Needs Supabase" notice** (`shared/needs-supabase/`, 2026-12-02): the Review, Export,
+Prompt management, People and Activity pages show one shared message when the community
+has no Supabase project, linking to the setup guide on the docs site.
 
 **Placeholder routes** — none left. `AdminPage` shows the community name, the
 coordinators' people section, and the usage dashboard.
@@ -726,7 +734,8 @@ a project, `supabase db push`, turn off self sign-up, create the first coordinat
 load prompts, connect the app). `npm run build` and `npm run typecheck` pass. The
 README links to it. Hosting isn't set up yet.
 
-- **TODO:** set `url` in `docs/docusaurus.config.ts` once the docs are hosted.
+- ~~**TODO:** set `url` in `docs/docusaurus.config.ts` once the docs are hosted.~~ **Resolved (2026-12-02):** the planned address is `https://speech-recorder.everyvoice.ca` (pages are at the root, e.g. `/supabase-setup`). The app links there through `SpeechRecorderUI/src/app/core/docs.ts`.
+- **TODO:** host the docs site at `https://speech-recorder.everyvoice.ca`; until then the app's docs links don't resolve.
 
 **Data model notes** (`layout.md`, untracked at repo root) — design notes and
 justifications for the tables now in the live database.

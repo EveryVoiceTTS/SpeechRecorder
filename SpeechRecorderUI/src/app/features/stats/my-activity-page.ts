@@ -8,6 +8,7 @@ import { UsageStatsService } from '../../core/services/usage-stats';
 import { ActivityChart, ChartSeries } from './activity-chart';
 import { formatDuration } from './format-duration';
 import { StatTile, StatTiles } from './stat-tiles';
+import { NeedsSupabase } from '../../shared/needs-supabase/needs-supabase';
 
 /**
  * The signed-in person's own numbers, opened from the account menu. Speakers
@@ -17,7 +18,7 @@ import { StatTile, StatTiles } from './stat-tiles';
  */
 @Component({
   selector: 'app-my-activity-page',
-  imports: [ActivityChart, MatCardModule, MatProgressBarModule, StatTiles],
+  imports: [NeedsSupabase, ActivityChart, MatCardModule, MatProgressBarModule, StatTiles],
   templateUrl: './my-activity-page.html',
   styleUrl: './stats.scss',
 })

@@ -8,6 +8,7 @@ import { PromptAdminService } from '../../core/services/prompt-admin';
 import { DatasetTable } from './dataset-table/dataset-table';
 import { PromptTable } from './prompt-table/prompt-table';
 import { PromptUploadForm } from './prompt-upload/prompt-upload';
+import { NeedsSupabase } from '../../shared/needs-supabase/needs-supabase';
 
 /**
  * The coordinator's Prompts page: browse and edit existing prompts, manage
@@ -15,7 +16,14 @@ import { PromptUploadForm } from './prompt-upload/prompt-upload';
  */
 @Component({
   selector: 'app-prompt-management-page',
-  imports: [DatasetTable, MatCardModule, MatTabsModule, PromptTable, PromptUploadForm],
+  imports: [
+    NeedsSupabase,
+    DatasetTable,
+    MatCardModule,
+    MatTabsModule,
+    PromptTable,
+    PromptUploadForm,
+  ],
   templateUrl: './prompt-management-page.html',
   styleUrl: './prompt-management-page.scss',
 })

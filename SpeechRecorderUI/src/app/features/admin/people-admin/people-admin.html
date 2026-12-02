@@ -10,7 +10,7 @@
   </div>
 
   @if (!available) {
-    <p>Managing people needs a Supabase project, and this community isn't set up with one.</p>
+    <app-needs-supabase feature="Managing people" />
   } @else {
     <mat-tab-group mat-stretch-tabs="false" animationDuration="0ms">
       <mat-tab [label]="pendingCount() > 0 ? 'People (' + pendingCount() + ' waiting)' : 'People'">

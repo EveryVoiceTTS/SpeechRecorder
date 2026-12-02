@@ -21,6 +21,7 @@ import { ReviewService } from '../../core/services/review';
 import { ClipPlayer } from './clip-player/clip-player';
 import { CorrectTextDialog } from './dialogs/correct-text-dialog';
 import { InvalidReasonDialog, InvalidReasonResult } from './dialogs/invalid-reason-dialog';
+import { NeedsSupabase } from '../../shared/needs-supabase/needs-supabase';
 
 /** The review reason recorded when a clip's audio isn't in storage. */
 const MISSING_AUDIO_REASON = 'The audio file is missing from storage.';
@@ -40,6 +41,7 @@ const SEARCH_DELAY_MS = 300;
 @Component({
   selector: 'app-review-page',
   imports: [
+    NeedsSupabase,
     ClipPlayer,
     DatePipe,
     DecimalPipe,

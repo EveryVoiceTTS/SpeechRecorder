@@ -65,6 +65,16 @@ describe('DeviceCopyStorageAdaptor', () => {
     });
   });
 
+  it('passes exports on to the remote storage', async () => {
+    const result = { folder: 'exports/x', clipCount: 1, files: [] };
+    const exportDataset = vi.fn().mockResolvedValue(result);
+    const remote = { exportDataset } as unknown as StorageAdaptor;
+    const adaptor = new DeviceCopyStorageAdaptor(remote, () => false);
+
+    expect(await adaptor.exportDataset({ statuses: ['valid'] })).toBe(result);
+    expect(exportDataset).toHaveBeenCalledWith({ statuses: ['valid'] });
+  });
+
   describe('with the device copy on', () => {
     function adaptorWith(remoteFails: boolean, deviceFails: boolean) {
       const remote = new MemoryStorageAdaptor();
