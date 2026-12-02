@@ -6,23 +6,9 @@ import type {
 } from "./types";
 import { MAIN_FOLDERS } from "./types";
 import { type GoogleDriveConfig, type GoogleAuthServiceConfig } from "./config";
+import { GoogleDriveFolder } from "./google-drive-folder";
 
-const GOOGLE_DRIVE_API = "https://www.googleapis.com/drive/v3/files";
 const TOKEN_KEY = "drive";
-type GoogleFolderMeta = {
-  name: string;
-  id: string;
-  parents?: string[] | null;
-};
-type GooglePermission = {
-  role: string;
-};
-
-type GoogleCreateMeta = {
-  name: string;
-  mimeType: string;
-  parents?: string[];
-};
 type GoogleAuthParams = {
   client_id: string;
   redirect_uri: string;
@@ -193,6 +179,10 @@ export class GoogleDriveAuthService {
  *
  * Connects to a google drive using a user's google account
  *
+ * The Drive API calls live in GoogleDriveFolder, which this class extends and
+ * which the storage broker's Drive backend uses too. This class adds the
+ * browser sign-in and the per-speaker metadata file.
+ *
  * Configuration, Session and Permission issues are thrown as Errors.
  * Your Application logic must handle these
  *
@@ -208,13 +198,12 @@ export class GoogleDriveAuthService {
  * @param authConfig **GoogleAuthServiceConfig**, valid Oauth Credentials
  * @param printDebug **boolean**, optional flag to enter verbose mode
  */
-export class GoogleDriveStorageAdaptor implements StorageAdaptor {
-  private rootFolderId!: string;
-  private foldersMetaCache: GoogleFolderMeta[] = [];
+export class GoogleDriveStorageAdaptor
+  extends GoogleDriveFolder
+  implements StorageAdaptor
+{
   public userInfo!: GoogleUserInfo;
   private driveConfig: GoogleDriveConfig;
-  private accessToken!: string;
-  private printDebug: boolean = false;
   private authConfig: GoogleAuthServiceConfig;
   public status: GoogleDriveStorageAdaptorStatus = "initializing";
 
@@ -235,9 +224,9 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
 
     printDebug: boolean = false,
   ) {
+    super(printDebug);
     this.driveConfig = driveConfig;
     this.authConfig = authConfig;
-    this.printDebug = printDebug;
   }
   private async authenticate(): Promise<void> {
     this.status = "authenticating";
@@ -327,59 +316,6 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
       "insufficient_permission",
       "authentication_failed",
     ].includes(this.status);
-  }
-  private fetchErrorMessage(response: Response): Error {
-    return new Error(`${response.status}: ${response.statusText}`);
-  }
-  /**
-   * Escapes a value for safe interpolation into a Drive `q` search string.
-   * Per the Drive API query syntax, `\` and `'` must be backslash-escaped.
-   */
-  private escapeQueryValue(value: string): string {
-    return value.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
-  }
-  /**
-   * verbose debug messages
-   * @param message
-   * @param param
-   * @param params
-   */
-  private debugLog(message: string, param: unknown = "", ...params: unknown[]) {
-    if (this.printDebug) console.log(`[DEBUG]${message}`, param, ...params);
-  }
-
-  private driveGetRequestHead(): RequestInit {
-    return {
-      method: "GET",
-      headers: { Authorization: `Bearer ${this.accessToken}` },
-    };
-  }
-
-  private async driveFilesList(query: string): Promise<GoogleFolderMeta[]> {
-    const listResponse = await fetch(
-      `${GOOGLE_DRIVE_API}?q=${encodeURIComponent(query + " and trashed = false")}`,
-      this.driveGetRequestHead(),
-    );
-    if (!listResponse.ok) throw this.fetchErrorMessage(listResponse);
-    const list = await listResponse.json();
-    return list.files;
-  }
-
-  private async driveFileCreate(
-    body: GoogleCreateMeta,
-  ): Promise<GoogleFolderMeta> {
-    this.debugLog("driveFileCreate", body);
-    const createResponse = await fetch(`${GOOGLE_DRIVE_API}`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.accessToken}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify(body),
-    });
-    if (!createResponse.ok) throw this.fetchErrorMessage(createResponse);
-
-    return createResponse.json();
   }
   /**
    * Checks the connection to the Drive
@@ -475,261 +411,6 @@ export class GoogleDriveStorageAdaptor implements StorageAdaptor {
     this.status = "ready";
     console.info("✅ GoogleDriveStorageAdaptor is ready");
   }
-  /**
-   * get user permissions for the file/folder
-   * @param fileId The unique Google Drive file identifier
-   * @returns list of roles
-   */
-  private async getPermissions(fileId: string): Promise<GooglePermission[]> {
-    const permissionResponse = await fetch(
-      `${GOOGLE_DRIVE_API}/${fileId}/permissions`,
-      this.driveGetRequestHead(),
-    );
-    if (!permissionResponse.ok)
-      throw this.fetchErrorMessage(permissionResponse);
-    const permissions = await permissionResponse.json();
-    return permissions?.permissions;
-  }
-  /**
-   * Looks for owner or editor role for the file
-   * @param fileId The unique Google Drive file identifier
-   * @returns true user can edit the file
-   */
-  private async canEditFile(fileId: string): Promise<boolean> {
-    this.debugLog("checking permissions for the file", fileId);
-
-    const findWriterPermission =
-      (await this.getPermissions(fileId))?.filter(
-        (permission) =>
-          permission &&
-          permission.role &&
-          ["writer", "owner"].includes(permission.role),
-      ) || [];
-
-    return findWriterPermission.length > 0;
-  }
-
-  /**
-   * Creates or retrieve a folder
-   * @param name
-   * @param parentId optional the unique Google drive identifier
-   * @returns the folder meta
-   */
-  private async getOrCreateFolder(
-    name: string,
-    parentId?: string,
-  ): Promise<GoogleFolderMeta | null> {
-    this.debugLog("getOrCreateFolder", name, parentId);
-
-    //check for if folder exists in local cache
-    const cache = this.foldersMetaCache.filter(
-      (folder) =>
-        folder.name === name && parentId && folder.parents?.includes(parentId),
-    );
-    if (cache.length === 1) {
-      this.debugLog(name + " found in cache");
-      return cache[0];
-    }
-    //check for if folder already exists in drive
-    const query =
-      `name = '${this.escapeQueryValue(name)}' and mimeType = 'application/vnd.google-apps.folder'` +
-      (parentId ? ` and '${this.escapeQueryValue(parentId)}' in parents` : "");
-    this.debugLog("init GoogleDriveStorageAdaptor.getOrCreateFolder", query);
-    const find = await this.driveFilesList(query);
-    this.debugLog(
-      "init GoogleDriveStorageAdaptor.getOrCreatefolder query response",
-      find,
-    );
-    if (find.length === 1 && find[0].id) {
-      return {
-        name: name,
-        parents: find[0].parents,
-        id: find[0].id,
-      };
-    }
-
-    //create folder
-    const response = await this.driveFileCreate({
-      name: name,
-      mimeType: "application/vnd.google-apps.folder",
-      parents: parentId ? [parentId] : undefined,
-    });
-    this.debugLog(name + " folder create response", response);
-    if (response.id) {
-      const parents = parentId ? { parents: [parentId] } : {};
-      //add to the cache
-      this.foldersMetaCache.push({
-        name: name,
-        id: response.id,
-        ...parents,
-      });
-
-      return { name: name, id: response.id, ...parents };
-    }
-
-    throw new Error("Failed to create folder");
-  }
-
-  /**
-   * retrieves a file from the drive
-   * @param name
-   * @param parentId
-   * @returns the file Promise<GoogleFolderMeta | null>
-   */
-  private async driveGetFileMeta(
-    name: string,
-    parentId: string,
-  ): Promise<GoogleFolderMeta | null> {
-    const file = await this.driveFilesList(
-      `name = '${this.escapeQueryValue(name)}' and '${this.escapeQueryValue(parentId)}' in parents and trashed = false`,
-    );
-    if (!file?.length || !file[0].id) return null;
-    const response = await fetch(
-      `${GOOGLE_DRIVE_API}/${file[0].id}`,
-      this.driveGetRequestHead(),
-    );
-    if (!response.ok) throw this.fetchErrorMessage(response);
-    return response.json();
-  }
-  /**
-   * retrieves a file from the drive
-   * @param fileId
-   * @returns the file Promise<GoogleFolderMeta | null>
-   */
-  private async driveGetFileData(fileId: string): Promise<Blob | null> {
-    const response = await fetch(
-      `${GOOGLE_DRIVE_API}/${fileId}?alt=media`,
-      this.driveGetRequestHead(),
-    );
-    if (!response.ok) throw this.fetchErrorMessage(response);
-    return response.blob();
-  }
-  /**
-   * writes a file to the drive
-   * @param name
-   * @param mimeType
-   * @param file Blob
-   * @param parents list of the unique Google Drive file identifier
-   * @returns The unique Google Drive file identifier
-   */
-  private async writeFile(
-    name: string,
-    file: Blob,
-    parents: string[],
-  ): Promise<string> {
-    this.debugLog("writeFile", name, file.type, parents.join(", "));
-
-    const metadata = {
-      name,
-      mimeType: file.type,
-      parents,
-    };
-    const fileRecord = await this.driveFileCreate(metadata);
-
-    const fileId = fileRecord.id;
-    try {
-      await this.updateFile(fileId, file);
-    } catch (error) {
-      //cleanup by deleting the file meta
-      const deleteResponse = await fetch(
-        `https://www.googleapis.com/upload/drive/v3/files/${fileId}`,
-        {
-          method: "DELETE",
-          headers: { Authorization: `Bearer ${this.accessToken}` },
-        },
-      );
-      if (deleteResponse.ok) this.debugLog("cleanup file meta deleted", fileId);
-      else {
-        const errorMsg = `${(error as Error).message}\n\nFAILED TO DELETE FILE META ${fileId} ${deleteResponse.status}: ${deleteResponse.statusText}`;
-
-        throw new Error(errorMsg);
-      }
-      throw error;
-    }
-
-    this.debugLog("✅ writeFile ", name, fileRecord);
-    return fileId || "";
-  }
-
-  /**
-   * updates as existing file
-   * @param fileId The unique Google Drive file identifier
-   * @param mimeType
-   * @param file Blob
-   * @param parents list of the unique Google Drive folder identifier
-   * @returns The unique Google Drive file identifier
-   */
-  private async updateFile(fileId: string, file: Blob): Promise<string> {
-    this.debugLog("updateFile", fileId, file.type);
-    return new Promise((resolve, reject) => {
-      try {
-        const metadata = {
-          fileId,
-        };
-        const boundary = `-------------${Date.now()}`;
-        const delimiter = "\r\n--" + boundary + "\r\n";
-        const close_delim = "\r\n--" + boundary + "--";
-        const accessToken = this.accessToken;
-        const reader = new FileReader();
-        reader.onloadend = async () => {
-          const uri = reader.result as string;
-          const multipartRequestBody =
-            delimiter +
-            "Content-Type: application/json\r\n\r\n" +
-            JSON.stringify(metadata) +
-            delimiter +
-            "Content-Type: " +
-            file.type +
-            "\r\n" +
-            "Content-Transfer-Encoding: base64\r\n" +
-            "\r\n" +
-            uri.substring(uri.indexOf(",") + 1) +
-            close_delim;
-
-          const response = await fetch(
-            `https://www.googleapis.com/upload/drive/v3/files/${fileId}?uploadType=multipart&fields=id`,
-            {
-              method: "PATCH",
-              headers: {
-                Authorization: `Bearer ${accessToken}`,
-                "Content-type": `multipart/related; boundary=${boundary}`,
-              },
-              body: multipartRequestBody,
-            },
-          );
-          if (!response.ok) return reject(this.fetchErrorMessage(response));
-          this.debugLog("✅ updateFile ", fileId);
-          return resolve(fileId);
-        };
-        reader.onerror = (err) => reject(err);
-        reader.readAsDataURL(file);
-      } catch (err) {
-        console.log("update error", err);
-        return reject(err);
-      }
-    });
-  }
-  /**
-   * Download a text file
-   * @param fileId The unique Google Drive file identifier
-   * @returns the content of the file a string
-   */
-  public async readTextFile(fileId: string): Promise<string> {
-    // 1. Request the file content using alt: 'media'
-
-    const response = await this.driveGetFileData(fileId);
-    return response?.text() || "";
-  }
-  /**
-   * Downloads and parses a JSON file from Google Drive by its unique File ID.
-   * @param fileId The unique Google Drive file identifier
-   * @returns the content of the file as JSON
-   */
-  public async readJsonFile<T>(fileId: string): Promise<T> {
-    const text = await this.readTextFile(fileId);
-    return JSON.parse(text) as T;
-  }
-
   /**
    * retrieve the speaker meta data from the path provided
    * @param path

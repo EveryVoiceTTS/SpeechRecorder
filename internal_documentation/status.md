@@ -24,7 +24,7 @@ is 1.05 MB, so the 500 kB warning budget still fires; the error ceiling is 1500 
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
 adaptors now. `ng test` passes: 50 files, 194 tests. `StorageAdaptor/`:
-`npm test` passes (12 files, 124 tests); `npm run typecheck`, `npm run lint` and
+`npm test` passes (13 files, 129 tests); `npm run typecheck`, `npm run lint` and
 `npm run build` pass. `supabase/functions/storage/` (2026-12-02): `deno check` passes and
 `deno test` passes (3 tests), run without installing Deno via
 `npx -y deno check --no-lock --node-modules-dir=none supabase/functions/storage/index.ts`
@@ -238,6 +238,17 @@ holds no storage credentials:
   with `webdav` mapped in `supabase/functions/storage/deno.json`. Checked 2026-12-02:
   `functions deploy --use-api` uploads the shared file, and the deployed broker runs.
   The browser adaptors are no longer used by the app but stay, with their tests.
+  For Google Drive, Delasie's Drive API methods moved into
+  `StorageAdaptor/src/google-drive-folder.ts` (`GoogleDriveFolder`), and
+  `GoogleDriveStorageAdaptor` now **extends** it, keeping its popup sign-in and
+  per-speaker metadata, so its 12 tests (which spy on those methods) pass unchanged.
+  Three fixes in the moved code: `updateFile` sends the raw bytes instead of base64
+  read with `FileReader` (browser-only, a third bigger); the clean-up after a failed
+  upload deletes at `/drive/v3/files/{id}` (it used the upload address); and
+  `getOrCreateFolder` reuses the first folder with the name when Drive has several,
+  instead of creating another. New path-based methods for the broker (`folderAt`,
+  `writeAt`, `readAt`, `listAt`, `deleteAt`, `startUpload` for a resumable upload
+  session the browser can use, `createRootFolder`), tested with msw.
   The architecture is drawn in the "Speech Recorder storage architecture" artifact.
 - **Transfer links** (`backends/transfer.ts`, 2026-12-02): for storage without signed
   links (WebDAV; Drive playback), the broker hands out links to itself
