@@ -23,8 +23,8 @@ is 1.05 MB, so the 500 kB warning budget still fires; the error ceiling is 1500 
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 46 files, 172 tests. `StorageAdaptor/`:
-`npm test` passes (11 files, 114 tests); `npm run typecheck`, `npm run lint` and
+adaptors now. `ng test` passes: 46 files, 174 tests. `StorageAdaptor/`:
+`npm test` passes (11 files, 115 tests); `npm run typecheck`, `npm run lint` and
 `npm run build` pass.
 
 **CI:** `.github/workflows/test.yml` runs on every push and pull request, on Node LTS
@@ -155,8 +155,9 @@ holds no storage credentials:
 - **Device copy** (`storage.device_copy`): `off` (default), `optional` or `always`.
   `DeviceCopyStorageAdaptor` also saves each batch to a folder on the speaker's
   computer (`LocalStorageAdaptor`) whenever `DeviceCopyService.active()` says so,
-  checked on every save. The device copy is written first (choosing a folder must
-  follow the click), then the upload. **A batch only counts as saved once the upload
+  checked on every save. The device copy and the upload run at the same time, so the
+  upload never waits for it (the device copy is started first, because choosing a
+  folder must follow the click). **A batch only counts as saved once the upload
   works:** if only the upload fails, the speaker sees "Couldn't upload your recordings
   (…), but a copy was saved on this computer. Try submitting again." and the batch stays
   on screen. If only the device copy fails, the batch is saved and the failure is just
@@ -191,6 +192,18 @@ holds no storage credentials:
   `20261202120000_storage_broker_grants.sql` grants them; applied to the scratch pad
   with `supabase db push` on 2026-12-02. The 10 `clip_record` rows that run left behind
   (rows for audio that was never uploaded, see the device copy fix) were deleted.
+- **Faster** (2026-12-02, after a browser test felt slow). The broker now:
+  - checks the sign-in token locally with `getClaims()` (asymmetric signing keys)
+    instead of asking the Auth server;
+  - makes one `has_role()` call, which also requires an active account, instead of
+    a separate `is_active()` (still used for `health`);
+  - looks up existing clips and prompts at the same time;
+  - writes each clip's JSON and signs its upload link at the same time. The link is
+    still only returned once the JSON is written.
+    Not measured before or after. **TODO:** time a batch in the browser's Network tab.
+- **Upload progress:** `batchSaveRecordings()` takes an optional progress callback.
+  The broker adaptor reports each finished clip, and the Record page's submit button
+  shows "Uploading 2 of 5…" (`ClipService.uploadProgress`).
 - Configured with the function secrets `STORAGE_BACKEND` (`supabase`, the default and
   only value so far), `STORAGE_BUCKET` and `STORAGE_PREFIX`. `verify_jwt = false` in `config.toml`, because
   the function checks the session itself.

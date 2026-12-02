@@ -3,6 +3,7 @@ import {
   HealthStatus,
   LocalStorageAdaptor,
   StorageAdaptor,
+  UploadProgressCallback,
 } from '@speech-recorder/storage-adaptor';
 
 /**
@@ -23,7 +24,7 @@ export class SavedOnDeviceOnlyError extends Error {
 }
 
 /**
- * Saves to the remote adaptor, and also to a folder on this device whenever
+ * Saves to the remote adaptor, and at the same time to a folder on this device whenever
  * `copyToDevice()` says so. The check happens on every save, so a speaker can
  * switch the copy on or off without reloading.
  *
@@ -49,25 +50,28 @@ export class DeviceCopyStorageAdaptor implements StorageAdaptor {
     return this.batchSaveRecordings([clip]);
   }
 
-  async batchSaveRecordings(clips: ClipRecord[]): Promise<void> {
+  async batchSaveRecordings(
+    clips: ClipRecord[],
+    onProgress?: UploadProgressCallback,
+  ): Promise<void> {
     if (!this.copyToDevice()) {
-      return this.remote.batchSaveRecordings(clips);
+      return this.remote.batchSaveRecordings(clips, onProgress);
     }
 
-    // The device copy goes first: choosing a folder must happen right after the
-    // speaker's click, before any network wait.
-    const savedOnDevice = await this.device.batchSaveRecordings(clips).then(
-      () => true,
-      (error: unknown) => {
-        console.warn("Couldn't save a copy on this device:", error);
-        return false;
-      },
-    );
+    // Both run at once, so the upload never waits for the device copy. The
+    // device copy is started first: choosing a folder must follow the click.
+    const [device, upload] = await Promise.allSettled([
+      this.device.batchSaveRecordings(clips),
+      this.remote.batchSaveRecordings(clips, onProgress),
+    ]);
 
-    try {
-      await this.remote.batchSaveRecordings(clips);
-    } catch (error) {
-      throw savedOnDevice ? new SavedOnDeviceOnlyError(error) : error;
+    if (device.status === 'rejected') {
+      console.warn("Couldn't save a copy on this device:", device.reason);
+    }
+    if (upload.status === 'rejected') {
+      throw device.status === 'fulfilled'
+        ? new SavedOnDeviceOnlyError(upload.reason)
+        : upload.reason;
     }
   }
 

@@ -67,7 +67,11 @@
         (click)="submitBatch()"
       >
         @if (status() === 'submitting') {
-          Submitting&hellip;
+          @if (uploadProgress(); as progress) {
+            Uploading {{ progress.saved }} of {{ progress.total }}&hellip;
+          } @else {
+            Submitting&hellip;
+          }
         } @else {
           Submit recordings
         }

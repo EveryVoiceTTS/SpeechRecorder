@@ -43,6 +43,9 @@ export interface ExportResult {
   exportedAt: Date;
 }
 
+/** Called as clips finish uploading: how many are saved, out of how many. */
+export type UploadProgressCallback = (saved: number, total: number) => void;
+
 export interface HealthStatus {
   ok: boolean;
   message?: string;
@@ -52,9 +55,13 @@ export interface StorageAdaptor {
   // Save a recorded audio clip and its metadata
   saveRecording(clip: ClipRecord): Promise<void>;
 
-  // Save a batch of recorded audio clips and their metadata
+  // Save a batch of recorded audio clips and their metadata. Adaptors that
+  // upload clip by clip may report progress (clips saved so far, out of total).
   // AP: Not sure if we should limit this to a batch of 5 like in CommonVoice?
-  batchSaveRecordings(clips: ClipRecord[]): Promise<void>;
+  batchSaveRecordings(
+    clips: ClipRecord[],
+    onProgress?: UploadProgressCallback,
+  ): Promise<void>;
 
   // Retrieve the next batch of prompts for the speaker queue
   // Actually, this shouldn't be in the StorageAdaptor, since the prompts are stored elsewhere

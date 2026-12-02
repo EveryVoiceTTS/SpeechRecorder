@@ -21,6 +21,11 @@ export class ClipService {
    */
   readonly lastSaveError = this.saveError.asReadonly();
 
+  private readonly progress = signal<{ saved: number; total: number } | null>(null);
+
+  /** How far the batch being submitted has uploaded, or null when none is. */
+  readonly uploadProgress = this.progress.asReadonly();
+
   /**
    * Saves a finished batch (PRD 5.1 step 9): the audio first, then one
    * `clip_record` row per take, so a row never points at audio that wasn't
@@ -33,6 +38,8 @@ export class ClipService {
     } catch (error) {
       this.saveError.set(error instanceof Error ? error.message : String(error));
       throw error;
+    } finally {
+      this.progress.set(null);
     }
   }
 
@@ -43,7 +50,9 @@ export class ClipService {
 
   private async saveBatch(speakerId: string, takes: RecordedTake[]): Promise<void> {
     const clips = takes.map((take) => toClipRecord(speakerId, take));
-    await this.storage.batchSaveRecordings(clips);
+    await this.storage.batchSaveRecordings(clips, (saved, total) =>
+      this.progress.set({ saved, total }),
+    );
 
     if (!this.supabase) {
       return;

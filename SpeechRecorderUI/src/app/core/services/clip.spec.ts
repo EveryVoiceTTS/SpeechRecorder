@@ -1,5 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { MemoryStorageAdaptor } from '@speech-recorder/storage-adaptor';
+import {
+  ClipRecord,
+  MemoryStorageAdaptor,
+  StorageAdaptor,
+  UploadProgressCallback,
+} from '@speech-recorder/storage-adaptor';
 import { vi } from 'vitest';
 
 import { provideTestConfigService } from '../../../testing/config-service.testing';
@@ -64,6 +69,21 @@ describe('ClipService', () => {
     batchSave.mockRestore();
     await service.submitRecordings('speaker-1', [makeTake('clip-1', 1)]);
     expect(service.lastSaveError()).toBeNull();
+  });
+
+  it('shows upload progress while a batch is saving, and clears it after', async () => {
+    const seen: unknown[] = [];
+    vi.spyOn(storage as StorageAdaptor, 'batchSaveRecordings').mockImplementation(
+      async (_clips: ClipRecord[], onProgress?: UploadProgressCallback) => {
+        onProgress?.(1, 2);
+        seen.push(service.uploadProgress());
+      },
+    );
+
+    await service.submitRecordings('speaker-1', [makeTake('clip-1', 1), makeTake('clip-2', 2)]);
+
+    expect(seen).toEqual([{ saved: 1, total: 2 }]);
+    expect(service.uploadProgress()).toBeNull();
   });
 
   it('accepts a skip without Supabase', async () => {

@@ -76,6 +76,7 @@ type PageStatus = 'loading' | 'active' | 'submitting' | 'complete' | 'ended' | '
 export class RecordPage {
   private readonly promptService = inject(PromptService);
   private readonly clipService = inject(ClipService);
+  protected readonly uploadProgress = this.clipService.uploadProgress;
   private readonly configService = inject(ConfigService);
   private readonly authentication = inject(AuthenticationStateService);
   private readonly snackBar = inject(MatSnackBar);

@@ -107,6 +107,16 @@ describe('DeviceCopyStorageAdaptor', () => {
       await expect(adaptor.batchSaveRecordings([clip])).rejects.toThrow('broker down');
     });
 
+    it('starts the upload without waiting for the device copy', async () => {
+      const { adaptor, remote, deviceSave } = adaptorWith(false, false);
+      deviceSave.mockReturnValue(new Promise(() => undefined)); // never finishes
+      const upload = vi.spyOn(remote, 'batchSaveRecordings');
+
+      void adaptor.batchSaveRecordings([clip]);
+
+      expect(upload).toHaveBeenCalled();
+    });
+
     it('still succeeds when only the device copy fails', async () => {
       const { adaptor, remote } = adaptorWith(false, true);
 

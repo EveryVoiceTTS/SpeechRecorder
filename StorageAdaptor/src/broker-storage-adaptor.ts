@@ -2,7 +2,12 @@
 // (model: Claude Opus 5.5) on 2026-12-02.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { ClipRecord, HealthStatus, StorageAdaptor } from "./types";
+import type {
+  ClipRecord,
+  HealthStatus,
+  StorageAdaptor,
+  UploadProgressCallback,
+} from "./types";
 
 /** A signed link from the broker for uploading one clip's audio. */
 interface UploadLink {
@@ -30,8 +35,13 @@ export class BrokerStorageAdaptor implements StorageAdaptor {
     await this.batchSaveRecordings([clip]);
   }
 
-  async batchSaveRecordings(clips: ClipRecord[]): Promise<void> {
+  async batchSaveRecordings(
+    clips: ClipRecord[],
+    onProgress?: UploadProgressCallback,
+  ): Promise<void> {
     if (clips.length === 0) return;
+    let uploaded = 0;
+    onProgress?.(uploaded, clips.length);
 
     const { uploads } = await this.call<{ uploads: UploadLink[] }>({
       action: "upload",
@@ -57,6 +67,7 @@ export class BrokerStorageAdaptor implements StorageAdaptor {
         if (!response.ok) {
           throw new Error(`upload failed (${response.status})`);
         }
+        onProgress?.(++uploaded, clips.length);
       }),
     );
     const failed = results.filter((result) => result.status === "rejected");

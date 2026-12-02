@@ -67,6 +67,31 @@ describe("BrokerStorageAdaptor", () => {
     });
   });
 
+  it("reports progress as each clip finishes uploading", async () => {
+    const links = ["a", "b"].map((clipId) => ({
+      clipId,
+      method: "PUT",
+      url: `https://signed/${clipId}.wav`,
+      headers: {},
+    }));
+    const { client } = fakeSupabase({ data: { uploads: links } });
+    const progress = vi.fn();
+
+    await new BrokerStorageAdaptor(client).batchSaveRecordings(
+      [
+        { ...clip, clipId: "a" },
+        { ...clip, clipId: "b" },
+      ],
+      progress,
+    );
+
+    expect(progress.mock.calls).toEqual([
+      [0, 2],
+      [1, 2],
+      [2, 2],
+    ]);
+  });
+
   it("throws when an upload fails", async () => {
     const link = {
       clipId: clip.clipId,
