@@ -1,5 +1,6 @@
 import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MATERIAL_ANIMATIONS } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
@@ -30,6 +31,9 @@ type PlayerState = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error'
     MatProgressSpinnerModule,
     MatTooltipModule,
   ],
+  // The progress bar eases every change over 250 ms, so with an update each
+  // frame it would trail the audio. Its animations are off in this component.
+  providers: [{ provide: MATERIAL_ANIMATIONS, useValue: { animationsDisabled: true } }],
   template: `
     <div class="clip-player">
       @if (state() === 'loading') {
@@ -103,6 +107,8 @@ export class ClipPlayer {
   protected readonly errorMessage = signal<string | null>(null);
   private readonly position = signal(0);
   private hasLink = false;
+  /** The pending animation frame while the position is being followed. */
+  private frame = 0;
 
   protected readonly percentPlayed = computed(() => {
     const seconds = this.durationMs() / 1000;
@@ -128,14 +134,23 @@ export class ClipPlayer {
   });
 
   constructor() {
-    this.audio.addEventListener('timeupdate', () => this.position.set(this.audio.currentTime));
-    this.audio.addEventListener('ended', () => this.state.set('ended'));
+    // The audio's own `timeupdate` event fires only about four times a second,
+    // which makes the bar jump, so the position is read every frame instead.
+    this.audio.addEventListener('playing', () => this.followPosition());
+    this.audio.addEventListener('pause', () => this.stopFollowing());
+    this.audio.addEventListener('ended', () => {
+      this.stopFollowing();
+      this.position.set(this.durationMs() / 1000);
+      this.state.set('ended');
+    });
     this.audio.addEventListener('error', () => {
+      this.stopFollowing();
       // Usually an expired link: fetch a new one on the next press.
       this.hasLink = false;
       this.fail("Couldn't play it. Try again.");
     });
     inject(DestroyRef).onDestroy(() => {
+      this.stopFollowing();
       this.audio.pause();
       this.audio.removeAttribute('src');
     });
@@ -159,6 +174,20 @@ export class ClipPlayer {
       // the browser refusing to play at all.
       if (this.state() === 'playing') this.fail("Couldn't play it. Try again.");
     }
+  }
+
+  private followPosition(): void {
+    cancelAnimationFrame(this.frame);
+    const step = () => {
+      this.position.set(this.audio.currentTime);
+      this.frame = requestAnimationFrame(step);
+    };
+    step();
+  }
+
+  private stopFollowing(): void {
+    cancelAnimationFrame(this.frame);
+    this.position.set(this.audio.currentTime);
   }
 
   private async fetchLink(): Promise<boolean> {

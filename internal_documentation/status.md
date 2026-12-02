@@ -335,7 +335,11 @@ _Upload_ (`prompt-upload/`, PRD 5.2 Option A):
 
 - **Playback** (2026-12-02): a "Listen" column (`clip-player`) with a play/pause
   button, a progress bar and the time ("0:02 / 0:05"). It replaced the browser's own
-  audio controls, which were too cramped in a table row. The first press asks the
+  audio controls, which were too cramped in a table row. The bar follows the audio
+  on every animation frame (the `timeupdate` event alone made it jump), and Material
+  animations are off inside the player (`MATERIAL_ANIMATIONS`), because the bar's
+  250 ms easing made it trail the audio. That also turns off the button's ripple and
+  the tooltip's fade there. The first press asks the
   storage broker for a 5-minute signed link (`getRecordingUrl()`); an expired link is
   fetched again on the next press.
 - **Missing audio is marked invalid automatically** (decided 2026-12-02). Clips
