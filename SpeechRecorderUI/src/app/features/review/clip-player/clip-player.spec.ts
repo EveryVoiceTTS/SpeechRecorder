@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { StorageAdaptor } from '@speech-recorder/storage-adaptor';
+import { RecordingNotFoundError, StorageAdaptor } from '@speech-recorder/storage-adaptor';
 
 import { STORAGE_ADAPTOR } from '../../../core/storage/storage-adaptor.token';
 import { ClipPlayer } from './clip-player';
@@ -12,6 +12,9 @@ async function renderWith(storage: Partial<StorageAdaptor>) {
   const fixture = TestBed.createComponent(ClipPlayer);
   fixture.componentRef.setInput('clipId', 'clip-1');
   fixture.componentRef.setInput('label', '#7');
+  fixture.componentRef.setInput('durationMs', 5200);
+  const missing = vi.fn();
+  fixture.componentInstance.audioMissing.subscribe(missing);
   fixture.detectChanges();
   const element = fixture.nativeElement as HTMLElement;
   const press = async () => {
@@ -19,45 +22,60 @@ async function renderWith(storage: Partial<StorageAdaptor>) {
     await fixture.whenStable();
     fixture.detectChanges();
   };
-  return { element, press };
+  const button = () => element.querySelector('button')!;
+  return { element, press, button, missing };
 }
 
 describe('ClipPlayer', () => {
-  it('fetches the link only when play is pressed, then shows an audio player', async () => {
-    const getRecordingUrl = vi.fn().mockResolvedValue('https://signed/clip-1.wav');
-    const { element, press } = await renderWith({ getRecordingUrl });
+  let play: ReturnType<typeof vi.spyOn>;
+  beforeEach(() => {
+    // jsdom has no media playback.
+    play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('shows the length before anything is fetched', async () => {
+    const getRecordingUrl = vi.fn();
+    const { element, button } = await renderWith({ getRecordingUrl });
 
     expect(getRecordingUrl).not.toHaveBeenCalled();
-    expect(element.querySelector('button')?.getAttribute('aria-label')).toBe(
-      'Play: recording of prompt #7',
-    );
+    expect(element.textContent).toContain('0:00 / 0:05');
+    expect(button().getAttribute('aria-label')).toBe('Play the recording of prompt #7');
+  });
+
+  it('fetches the link on the first press, plays, then pauses', async () => {
+    const getRecordingUrl = vi.fn().mockResolvedValue('https://signed/clip-1.wav');
+    const { press, button } = await renderWith({ getRecordingUrl });
 
     await press();
-
     expect(getRecordingUrl).toHaveBeenCalledWith('clip-1');
-    expect(element.querySelector('audio')?.getAttribute('src')).toBe('https://signed/clip-1.wav');
+    expect(play).toHaveBeenCalled();
+    expect(button().getAttribute('aria-label')).toBe('Pause the recording of prompt #7');
+
+    await press();
+    expect(button().getAttribute('aria-label')).toBe('Play the recording of prompt #7');
+    expect(getRecordingUrl).toHaveBeenCalledTimes(1);
   });
 
-  it("shows the broker's reason when the audio can't be found, and lets the reviewer retry", async () => {
-    const getRecordingUrl = vi
-      .fn()
-      .mockRejectedValue(new Error("This clip's audio isn't in storage."));
-    const { element, press } = await renderWith({ getRecordingUrl });
+  it('says when the audio is missing, and tells the page', async () => {
+    const getRecordingUrl = vi.fn().mockRejectedValue(new RecordingNotFoundError());
+    const { element, press, missing } = await renderWith({ getRecordingUrl });
 
     await press();
 
-    const button = element.querySelector('button');
-    expect(button?.getAttribute('aria-label')).toContain("This clip's audio isn't in storage.");
-    expect(button?.textContent).toContain('error');
+    expect(element.textContent).toContain("This clip's audio isn't in storage.");
+    expect(missing).toHaveBeenCalledOnce();
+    expect(play).not.toHaveBeenCalled();
   });
 
-  it('explains when the storage has no playback', async () => {
-    const { element, press } = await renderWith({});
+  it('shows other failures without reporting missing audio', async () => {
+    const getRecordingUrl = vi.fn().mockRejectedValue(new Error('Please sign in.'));
+    const { element, press, missing } = await renderWith({ getRecordingUrl });
 
     await press();
 
-    expect(element.querySelector('button')?.getAttribute('aria-label')).toContain(
-      "can't play recordings back",
-    );
+    expect(element.textContent).toContain('Please sign in.');
+    expect(missing).not.toHaveBeenCalled();
   });
 });

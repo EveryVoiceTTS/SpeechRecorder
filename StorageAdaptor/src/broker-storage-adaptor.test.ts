@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BrokerStorageAdaptor } from "./broker-storage-adaptor";
-import type { ClipRecord } from "./types";
+import { RecordingNotFoundError, type ClipRecord } from "./types";
 
 const clip: ClipRecord = {
   clipId: "8f14e45f-ceea-4e7a-9b1e-2f0f6c3b1a11",
@@ -117,6 +117,18 @@ describe("BrokerStorageAdaptor", () => {
       ok: false,
       message: "Please sign in.",
     });
+  });
+
+  it("rejects with RecordingNotFoundError when the clip's audio isn't in storage", async () => {
+    const context = new Response(
+      JSON.stringify({ error: "This clip's audio isn't in storage." }),
+      { status: 404 },
+    );
+    const { client } = fakeSupabase({ error: { context } });
+
+    await expect(
+      new BrokerStorageAdaptor(client).getRecordingUrl(clip.clipId),
+    ).rejects.toBeInstanceOf(RecordingNotFoundError);
   });
 
   it("returns a playback link", async () => {

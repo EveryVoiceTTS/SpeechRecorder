@@ -43,6 +43,14 @@ export interface ExportResult {
   exportedAt: Date;
 }
 
+/** A clip has a record but no audio in storage (e.g. recorded before the broker). */
+export class RecordingNotFoundError extends Error {
+  constructor(message = "This clip's audio isn't in storage.") {
+    super(message);
+    this.name = "RecordingNotFoundError";
+  }
+}
+
 /** Called as clips finish uploading: how many are saved, out of how many. */
 export type UploadProgressCallback = (saved: number, total: number) => void;
 
@@ -79,7 +87,8 @@ export interface StorageAdaptor {
   // Return backend health/connectivity status
   healthCheck(): Promise<HealthStatus>;
 
-  // Return a short-lived link to play a saved clip, e.g. for review.
+  // Return a short-lived link to play a saved clip, e.g. for review. Rejects
+  // with RecordingNotFoundError when the clip has no audio in storage.
   getRecordingUrl?(clipId: string): Promise<string>;
 
   // Return the active configuration (read-only, for display purposes)

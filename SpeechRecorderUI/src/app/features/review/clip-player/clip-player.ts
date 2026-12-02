@@ -1,98 +1,193 @@
-import { Component, inject, input, signal } from '@angular/core';
+import { Component, computed, DestroyRef, inject, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { RecordingNotFoundError } from '@speech-recorder/storage-adaptor';
 
 import { STORAGE_ADAPTOR } from '../../../core/storage/storage-adaptor.token';
 
-type PlayerState =
-  | { kind: 'idle' }
-  | { kind: 'loading' }
-  | { kind: 'playing'; url: string }
-  | { kind: 'error'; message: string };
+type PlayerState = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
 
 /**
- * Plays one clip for a reviewer (PRD 6.4). The audio link is fetched only when
- * the reviewer presses play: the storage broker signs it for a few minutes, so
- * links aren't fetched for every row, and an expired one is fetched again.
+ * Plays one clip for a reviewer (PRD 6.4): a play/pause button, a progress bar
+ * and the time, instead of the browser's own audio controls, which are cramped
+ * in a table row.
  *
- * TODO: a waveform view (PRD 6.4).
+ * The audio link is fetched only when the reviewer first presses play: the
+ * storage broker signs it for a few minutes, so links aren't fetched for every
+ * row. If it has expired, the next press fetches a new one.
+ *
+ * TODO: a waveform view and seeking (PRD 6.4).
  */
 @Component({
   selector: 'app-clip-player',
-  imports: [MatButtonModule, MatIconModule, MatProgressSpinnerModule, MatTooltipModule],
+  imports: [
+    MatButtonModule,
+    MatIconModule,
+    MatProgressBarModule,
+    MatProgressSpinnerModule,
+    MatTooltipModule,
+  ],
   template: `
-    @switch (state().kind) {
-      @case ('playing') {
-        <audio
-          class="clip-player__audio"
-          controls
-          autoplay
-          [src]="playingUrl()"
-          [attr.aria-label]="'Recording of prompt ' + label()"
-          (error)="onAudioError()"
-        ></audio>
-      }
-      @case ('loading') {
-        <mat-spinner diameter="24" aria-label="Loading the recording" />
-      }
-      @default {
+    <div class="clip-player">
+      @if (state() === 'loading') {
+        <mat-spinner
+          class="clip-player__spinner"
+          diameter="24"
+          aria-label="Loading the recording"
+        />
+      } @else {
         <button
           type="button"
           matIconButton
-          [matTooltip]="errorMessage() ?? 'Play'"
-          [attr.aria-label]="(errorMessage() ?? 'Play') + ': recording of prompt ' + label()"
-          (click)="play()"
+          [matTooltip]="errorMessage() ?? ''"
+          [attr.aria-label]="buttonLabel()"
+          (click)="toggle()"
         >
-          <mat-icon>{{ errorMessage() ? 'error' : 'play_arrow' }}</mat-icon>
+          <mat-icon>{{ icon() }}</mat-icon>
         </button>
       }
-    }
+      <div class="clip-player__track">
+        <mat-progress-bar
+          mode="determinate"
+          [value]="percentPlayed()"
+          [attr.aria-label]="'Played ' + elapsed() + ' of ' + total()"
+        />
+        <span class="clip-player__time">
+          @if (errorMessage(); as message) {
+            {{ message }}
+          } @else {
+            {{ elapsed() }} / {{ total() }}
+          }
+        </span>
+      </div>
+    </div>
   `,
   styles: `
-    .clip-player__audio {
-      width: 16rem;
-      max-width: 100%;
+    .clip-player {
+      display: flex;
+      align-items: center;
+      gap: 0.25rem;
+      width: 14rem;
+    }
+    .clip-player__spinner {
+      margin: 0.75rem;
+    }
+    .clip-player__track {
+      display: flex;
+      flex: 1;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    .clip-player__time {
+      font-size: 0.875rem;
+      font-variant-numeric: tabular-nums;
+      color: var(--mat-sys-on-surface-variant);
     }
   `,
 })
 export class ClipPlayer {
   private readonly storage = inject(STORAGE_ADAPTOR);
+  private readonly audio = new Audio();
 
   readonly clipId = input.required<string>();
   /** Names the recording for screen readers, e.g. the prompt number. */
   readonly label = input.required<string>();
+  readonly durationMs = input.required<number>();
+  /** The clip has a record but no audio in storage. */
+  readonly audioMissing = output<void>();
 
-  protected readonly state = signal<PlayerState>({ kind: 'idle' });
+  protected readonly state = signal<PlayerState>('idle');
+  protected readonly errorMessage = signal<string | null>(null);
+  private readonly position = signal(0);
+  private hasLink = false;
 
-  protected playingUrl(): string {
-    const state = this.state();
-    return state.kind === 'playing' ? state.url : '';
+  protected readonly percentPlayed = computed(() => {
+    const seconds = this.durationMs() / 1000;
+    return seconds > 0 ? Math.min(100, (this.position() / seconds) * 100) : 0;
+  });
+  protected readonly elapsed = computed(() => formatTime(this.position()));
+  protected readonly total = computed(() => formatTime(this.durationMs() / 1000));
+  protected readonly icon = computed(() => {
+    switch (this.state()) {
+      case 'playing':
+        return 'pause';
+      case 'ended':
+        return 'replay';
+      case 'error':
+        return 'error';
+      default:
+        return 'play_arrow';
+    }
+  });
+  protected readonly buttonLabel = computed(() => {
+    const action = this.state() === 'playing' ? 'Pause' : 'Play';
+    return `${action} the recording of prompt ${this.label()}`;
+  });
+
+  constructor() {
+    this.audio.addEventListener('timeupdate', () => this.position.set(this.audio.currentTime));
+    this.audio.addEventListener('ended', () => this.state.set('ended'));
+    this.audio.addEventListener('error', () => {
+      // Usually an expired link: fetch a new one on the next press.
+      this.hasLink = false;
+      this.fail("Couldn't play it. Try again.");
+    });
+    inject(DestroyRef).onDestroy(() => {
+      this.audio.pause();
+      this.audio.removeAttribute('src');
+    });
   }
 
-  protected errorMessage(): string | null {
-    const state = this.state();
-    return state.kind === 'error' ? state.message : null;
-  }
-
-  protected async play(): Promise<void> {
-    if (!this.storage.getRecordingUrl) {
-      this.state.set({ kind: 'error', message: "This storage can't play recordings back" });
+  protected async toggle(): Promise<void> {
+    if (this.state() === 'playing') {
+      this.audio.pause();
+      this.state.set('paused');
       return;
     }
-    this.state.set({ kind: 'loading' });
+    if (!this.hasLink && !(await this.fetchLink())) {
+      return;
+    }
+    this.errorMessage.set(null);
+    this.state.set('playing');
     try {
-      const url = await this.storage.getRecordingUrl(this.clipId());
-      this.state.set({ kind: 'playing', url });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      this.state.set({ kind: 'error', message });
+      await this.audio.play();
+    } catch {
+      // The element's own error event explains a broken file; this covers
+      // the browser refusing to play at all.
+      if (this.state() === 'playing') this.fail("Couldn't play it. Try again.");
     }
   }
 
-  /** The link expired or the file couldn't be read: offer to try again. */
-  protected onAudioError(): void {
-    this.state.set({ kind: 'error', message: "Couldn't play the recording. Try again" });
+  private async fetchLink(): Promise<boolean> {
+    if (!this.storage.getRecordingUrl) {
+      this.fail("This storage can't play recordings back.");
+      return false;
+    }
+    this.state.set('loading');
+    try {
+      this.audio.src = await this.storage.getRecordingUrl(this.clipId());
+      this.hasLink = true;
+      return true;
+    } catch (error) {
+      this.fail(error instanceof Error ? error.message : String(error));
+      if (error instanceof RecordingNotFoundError) {
+        this.audioMissing.emit();
+      }
+      return false;
+    }
   }
+
+  private fail(message: string): void {
+    this.errorMessage.set(message);
+    this.state.set('error');
+  }
+}
+
+/** 65.2 seconds as "1:05". */
+function formatTime(seconds: number): string {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;
 }

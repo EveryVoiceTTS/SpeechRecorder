@@ -86,7 +86,12 @@
           <ng-container matColumnDef="audio">
             <th mat-header-cell *matHeaderCellDef>Listen</th>
             <td mat-cell *matCellDef="let clip">
-              <app-clip-player [clipId]="clip.clipId" [label]="'#' + clip.promptId" />
+              <app-clip-player
+                [clipId]="clip.clipId"
+                [label]="'#' + clip.promptId"
+                [durationMs]="clip.durationMs"
+                (audioMissing)="markAudioMissing(clip)"
+              />
             </td>
           </ng-container>
 

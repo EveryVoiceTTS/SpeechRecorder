@@ -8,6 +8,7 @@ import { PromptService } from '../../core/services/prompt';
 import { ReviewService } from '../../core/services/review';
 import { STORAGE_ADAPTOR } from '../../core/storage/storage-adaptor.token';
 import { ReviewPage } from './review-page';
+import { RecordingNotFoundError, StorageAdaptor } from '@speech-recorder/storage-adaptor';
 
 /** Lets pending promise callbacks run. */
 const settle = () => new Promise((resolve) => setTimeout(resolve));
@@ -16,6 +17,7 @@ describe('ReviewPage', () => {
   let fixture: ComponentFixture<ReviewPage>;
   let review: ReturnType<typeof vi.fn>;
   let dialogResult: unknown;
+  let storage: Partial<StorageAdaptor> = {};
 
   async function createPage(available = true): Promise<void> {
     review = vi.fn(async () => undefined);
@@ -54,7 +56,7 @@ describe('ReviewPage', () => {
           },
         },
         { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(dialogResult) }) } },
-        { provide: STORAGE_ADAPTOR, useValue: {} },
+        { provide: STORAGE_ADAPTOR, useValue: storage },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(ReviewPage);
@@ -131,6 +133,21 @@ describe('ReviewPage', () => {
       status: 'valid',
       reason: null,
       correctedText: 'The cat is sleeping.',
+    });
+  });
+
+  it("marks a clip invalid when its audio isn't in storage", async () => {
+    storage = { getRecordingUrl: vi.fn().mockRejectedValue(new RecordingNotFoundError()) };
+    await createPage();
+    const play = fixture.nativeElement.querySelector(
+      'tr.mat-mdc-row button[aria-label^="Play"]',
+    ) as HTMLButtonElement;
+    play.click();
+    await settle();
+    expect(review).toHaveBeenCalledWith(createReviewableClip().clipId, {
+      status: 'invalid',
+      reason: 'The audio file is missing from storage.',
+      correctedText: null,
     });
   });
 });

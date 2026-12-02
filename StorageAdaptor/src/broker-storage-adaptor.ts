@@ -2,11 +2,12 @@
 // (model: Claude Opus 5.5) on 2026-12-02.
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type {
-  ClipRecord,
-  HealthStatus,
-  StorageAdaptor,
-  UploadProgressCallback,
+import {
+  RecordingNotFoundError,
+  type ClipRecord,
+  type HealthStatus,
+  type StorageAdaptor,
+  type UploadProgressCallback,
 } from "./types";
 
 /** A signed link from the broker for uploading one clip's audio. */
@@ -87,11 +88,18 @@ export class BrokerStorageAdaptor implements StorageAdaptor {
   }
 
   async getRecordingUrl(clipId: string): Promise<string> {
-    const { url } = await this.call<{ url: string }>({
-      action: "download",
-      clipId,
-    });
-    return url;
+    try {
+      const { url } = await this.call<{ url: string }>({
+        action: "download",
+        clipId,
+      });
+      return url;
+    } catch (error) {
+      if (error instanceof BrokerCallError && error.status === 404) {
+        throw new RecordingNotFoundError(error.message);
+      }
+      throw error;
+    }
   }
 
   /** Calls the broker, turning its `{ error }` replies into thrown errors. */
@@ -103,10 +111,23 @@ export class BrokerStorageAdaptor implements StorageAdaptor {
     if (!error) return data as T;
 
     const response = (error as { context?: Response }).context;
-    const details =
-      response instanceof Response
-        ? await response.json().catch(() => null)
-        : null;
-    throw new Error(details?.error ?? "couldn't reach the storage broker");
+    if (!(response instanceof Response)) {
+      throw new Error("couldn't reach the storage broker");
+    }
+    const details = await response.json().catch(() => null);
+    throw new BrokerCallError(
+      details?.error ?? "the storage broker failed",
+      response.status,
+    );
+  }
+}
+
+/** An error reply from the broker, with its HTTP status. */
+class BrokerCallError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
   }
 }

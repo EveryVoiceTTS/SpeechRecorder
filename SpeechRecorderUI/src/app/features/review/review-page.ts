@@ -22,6 +22,9 @@ import { ClipPlayer } from './clip-player/clip-player';
 import { CorrectTextDialog } from './dialogs/correct-text-dialog';
 import { InvalidReasonDialog, InvalidReasonResult } from './dialogs/invalid-reason-dialog';
 
+/** The review reason recorded when a clip's audio isn't in storage. */
+const MISSING_AUDIO_REASON = 'The audio file is missing from storage.';
+
 /** How long to wait after typing before searching. */
 const SEARCH_DELAY_MS = 300;
 
@@ -165,6 +168,21 @@ export class ReviewPage {
       clip,
       { status: 'invalid', reason: result.reason || null, correctedText: null },
       'Marked invalid. The speaker will be asked to record it again.',
+    );
+  }
+
+  /**
+   * A clip whose audio isn't in storage can't be used, so it's marked invalid
+   * straight away (decided 2026-12-02). Its prompt goes back to the speaker.
+   */
+  protected async markAudioMissing(clip: ReviewableClip): Promise<void> {
+    if (clip.status === 'invalid') {
+      return;
+    }
+    await this.save(
+      clip,
+      { status: 'invalid', reason: MISSING_AUDIO_REASON, correctedText: null },
+      "Marked invalid: this clip's audio is missing. The speaker will be asked to record it again.",
     );
   }
 
