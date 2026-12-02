@@ -2,6 +2,7 @@ import { EnvironmentProviders, makeEnvironmentProviders, inject } from '@angular
 import { ConfigService } from '../services/config';
 
 import { STORAGE_ADAPTOR } from './storage-adaptor.token';
+import { UnavailableStorageAdaptor } from './unavailable-storage-adaptor';
 import {
   LocalStorageAdaptor,
   MemoryStorageAdaptor,
@@ -21,17 +22,28 @@ export function provideStorageAdaptor(): EnvironmentProviders {
     {
       provide: STORAGE_ADAPTOR,
       useFactory: (): StorageAdaptor => {
-        const storageConfig = inject(ConfigService).getStorageConfig();
+        const config = inject(ConfigService);
+        const storageConfig = config.getStorageConfig();
         const backendType = storageConfig.backend.type;
         switch (backendType) {
           case 'google_drive':
-            // TODO - replace with appropriate service
-            return new MemoryStorageAdaptor(!environment.production);
+            // TODO: Google Drive will go through the storage broker Edge Function,
+            // with a token the coordinator connects once (status.md §3). Until then,
+            // fail visibly rather than discarding recordings.
+            return new UnavailableStorageAdaptor('Google Drive storage is not available yet');
 
           case 'local':
             return new LocalStorageAdaptor();
 
           case 'memory':
+            if (config.getAuthConfig().type === 'supabase') {
+              // QUESTION: should production builds refuse this combination outright?
+              // Assumed a warning is enough, since it's handy for trying the UI.
+              console.warn(
+                'Storage backend is "memory": recordings are discarded on reload, ' +
+                  'but their clip records are still saved to Supabase.',
+              );
+            }
             return new MemoryStorageAdaptor(!environment.production);
 
           case 's3':
