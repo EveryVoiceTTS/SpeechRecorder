@@ -37,7 +37,7 @@ export class ConfigService {
       (parsed) => {
         this.config = { community: parsed.community, recording: parsed.recording };
         this.authConfig = parsed.authentication;
-        this.storageConfig = { backend: parsed.backend, localBackup: parsed.localBackup };
+        this.storageConfig = parsed.storage;
       },
       (err) => {
         if (err.source === 'yaml') {

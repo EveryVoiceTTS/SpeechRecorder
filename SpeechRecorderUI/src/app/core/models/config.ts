@@ -28,6 +28,8 @@ export type CommunityConfig = Pick<StorageCommunityConfig, 'community' | 'record
 export type AuthConfig = StorageCommunityConfig['authentication'];
 
 /**
- * The subset of `community-config.yaml` to configure storage services.
+ * The storage part of `community-config.yaml`: only whether speakers keep a copy
+ * on their device. Where recordings go follows from the sign-in type (Supabase
+ * means the storage broker), so it isn't configured here.
  */
-export type StorageConfig = Pick<StorageCommunityConfig, 'backend' | 'localBackup'>;
+export type StorageConfig = StorageCommunityConfig['storage'];

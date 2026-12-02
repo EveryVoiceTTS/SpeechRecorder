@@ -12,8 +12,8 @@ community:
   language_code: "en"
   contact_email: "test@test.com"
 
-backend:
-  type: local
+storage:
+  device_copy: optional
 
 recording:
   min_clip_duration_ms: 200
@@ -86,8 +86,7 @@ describe('ConfigService', () => {
     await service.load();
 
     const config = service.getStorageConfig();
-    expect(config.backend.type).toBe('local');
-    expect(config.localBackup).toBe(false);
+    expect(config.deviceCopy).toBe('optional');
   });
 
   it('throws a detailed error when fetch fails', async () => {

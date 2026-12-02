@@ -28,10 +28,5 @@ export function createTestAuthConfig(): AuthConfig {
 }
 
 export function createStorageConfig(): StorageConfig {
-  return {
-    backend: {
-      type: 'memory',
-    },
-    localBackup: false,
-  };
+  return { deviceCopy: 'off' };
 }

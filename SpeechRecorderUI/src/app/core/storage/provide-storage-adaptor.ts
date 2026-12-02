@@ -1,78 +1,37 @@
-import { EnvironmentProviders, makeEnvironmentProviders, inject } from '@angular/core';
-import { ConfigService } from '../services/config';
-
-import { STORAGE_ADAPTOR } from './storage-adaptor.token';
-import { UnavailableStorageAdaptor } from './unavailable-storage-adaptor';
+import { EnvironmentProviders, inject, makeEnvironmentProviders } from '@angular/core';
 import {
-  LocalStorageAdaptor,
+  BrokerStorageAdaptor,
   MemoryStorageAdaptor,
-  newS3Client,
-  S3StorageAdaptor,
   StorageAdaptor,
-  TeeStorageAdaptor,
-  WebDAVStorageAdaptor,
 } from '@speech-recorder/storage-adaptor';
+
 import { environment } from '@/environments/environment';
+import { ConfigService } from '../services/config';
+import { SUPABASE_CLIENT } from '../supabase/supabase-client.token';
+import { DeviceCopyService } from './device-copy';
+import { DeviceCopyStorageAdaptor } from './device-copy-storage-adaptor';
+import { STORAGE_ADAPTOR } from './storage-adaptor.token';
 
 /**
- * Provides the active storage adaptor for clip persistence.
+ * Provides the storage adaptor recordings are saved through (decided
+ * 2026-12-02, ADR-001 amendment):
+ * - With Supabase sign-in, the storage broker Edge Function. Which backend sits
+ *   behind it is set in the broker's secrets, never in the public config.
+ * - Without it (development), memory: recordings are gone on reload.
+ * Either way, a copy can also go to this device (`storage.device_copy`).
  */
 export function provideStorageAdaptor(): EnvironmentProviders {
   return makeEnvironmentProviders([
     {
       provide: STORAGE_ADAPTOR,
       useFactory: (): StorageAdaptor => {
-        const config = inject(ConfigService);
-        const storageConfig = config.getStorageConfig();
-        const backendType = storageConfig.backend.type;
-        switch (backendType) {
-          case 'google_drive':
-            // TODO: Google Drive will go through the storage broker Edge Function,
-            // with a token the coordinator connects once (status.md §3). Until then,
-            // fail visibly rather than discarding recordings.
-            return new UnavailableStorageAdaptor('Google Drive storage is not available yet');
+        const remote =
+          inject(ConfigService).getAuthConfig().type === 'supabase'
+            ? new BrokerStorageAdaptor(inject(SUPABASE_CLIENT))
+            : new MemoryStorageAdaptor(!environment.production);
 
-          case 'local':
-            return new LocalStorageAdaptor();
-
-          case 'memory':
-            if (config.getAuthConfig().type === 'supabase') {
-              // QUESTION: should production builds refuse this combination outright?
-              // Assumed a warning is enough, since it's handy for trying the UI.
-              console.warn(
-                'Storage backend is "memory": recordings are discarded on reload, ' +
-                  'but their clip records are still saved to Supabase.',
-              );
-            }
-            return new MemoryStorageAdaptor(!environment.production);
-
-          case 's3':
-            const s3Client = newS3Client(storageConfig.backend);
-            const s3Storage = new S3StorageAdaptor(
-              s3Client,
-              storageConfig.backend.bucket,
-              storageConfig.backend.prefix,
-            );
-
-            return storageConfig.localBackup
-              ? new TeeStorageAdaptor(new LocalStorageAdaptor(), s3Storage)
-              : s3Storage;
-
-          case 'webdav': {
-            const webDAVStorage = new WebDAVStorageAdaptor(
-              storageConfig.backend,
-              // Debug logs include clip metadata, so keep them out of production.
-              !environment.production,
-            );
-            return storageConfig.localBackup
-              ? new TeeStorageAdaptor(new LocalStorageAdaptor(), webDAVStorage)
-              : webDAVStorage;
-          }
-          default: {
-            const exhaustiveCheck: never = backendType;
-            throw new Error(`Unhandled backend type: ${exhaustiveCheck}`);
-          }
-        }
+        const deviceCopy = inject(DeviceCopyService);
+        return new DeviceCopyStorageAdaptor(remote, deviceCopy.active);
       },
     },
   ]);

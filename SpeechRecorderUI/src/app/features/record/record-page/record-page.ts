@@ -14,6 +14,7 @@ import { ConfigService } from '../../../core/services/config';
 import { PromptService } from '../../../core/services/prompt';
 
 import { BatchProgress, SlotStatus } from '../batch-progress/batch-progress';
+import { DeviceCopyToggle } from '../device-copy-toggle/device-copy-toggle';
 import { PromptDisplay } from '../prompt-display/prompt-display';
 import { PromptFilters } from '../prompt-filters/prompt-filters';
 import {
@@ -58,6 +59,7 @@ type PageStatus = 'loading' | 'active' | 'submitting' | 'complete' | 'ended' | '
   selector: 'app-record-page',
   imports: [
     BatchProgress,
+    DeviceCopyToggle,
     PromptDisplay,
     PromptFilters,
     RecordingControls,
