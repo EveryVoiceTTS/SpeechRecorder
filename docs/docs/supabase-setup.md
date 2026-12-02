@@ -163,6 +163,33 @@ own, even without this app.
 Recordings are large: about 5 MB per minute at 44.1 kHz and 11.5 MB per minute
 at 96 kHz. Check your Supabase plan's storage allowance.
 
+#### Daily snapshot
+
+Some of what describes the recordings lives only in the database: review
+decisions, corrected text, and the names behind speaker ids. So that the storage
+folder stays usable even if this site goes away, the broker writes a snapshot of
+it every day at 09:00 UTC to `<prefix>/metadata/snapshot-<date>/`, and keeps the
+last 30. The schedule is created by the migrations; it needs a shared secret,
+set once:
+
+1. Make up a long random secret, for example with `openssl rand -hex 32`, and
+   give it to the broker:
+
+   ```bash
+   supabase secrets set SNAPSHOT_SECRET=<the secret>
+   ```
+
+2. In the dashboard's **SQL Editor**, store the project's URL and the same
+   secret in Vault, where the scheduled job reads them:
+
+   ```sql
+   select vault.create_secret('https://<ref>.supabase.co', 'project_url');
+   select vault.create_secret('<the secret>', 'snapshot_secret');
+   ```
+
+The storage root also gets a `README.txt` describing its folders, for anyone who
+finds the files without this app.
+
 ## 7. Load prompts
 
 Sign in to the app as the coordinator and open **Prompts** in the header. It's

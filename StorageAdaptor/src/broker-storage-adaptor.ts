@@ -5,6 +5,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   RecordingNotFoundError,
   type ClipRecord,
+  type ExportOptions,
+  type ExportResult,
   type HealthStatus,
   type StorageAdaptor,
   type UploadProgressCallback,
@@ -100,6 +102,10 @@ export class BrokerStorageAdaptor implements StorageAdaptor {
       }
       throw error;
     }
+  }
+
+  async exportDataset(options: ExportOptions): Promise<ExportResult> {
+    return this.call<ExportResult>({ action: "export", filters: options });
   }
 
   /** Calls the broker, turning its `{ error }` replies into thrown errors. */

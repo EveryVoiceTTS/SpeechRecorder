@@ -23,8 +23,8 @@ is 1.05 MB, so the 500 kB warning budget still fires; the error ceiling is 1500 
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 47 files, 180 tests. `StorageAdaptor/`:
-`npm test` passes (11 files, 116 tests); `npm run typecheck`, `npm run lint` and
+adaptors now. `ng test` passes: 47 files, 184 tests. `StorageAdaptor/`:
+`npm test` passes (11 files, 117 tests); `npm run typecheck`, `npm run lint` and
 `npm run build` pass.
 
 **CI:** `.github/workflows/test.yml` runs on every push and pull request, on Node LTS
@@ -489,8 +489,41 @@ public sign-up, and coordinators never set passwords.
     rolled-back transaction. Gitxsan: 312 available, 21 recorded, 21 validated, 0 clips
     waiting. Speakers total 22 clips, matching 22 reviews. Not yet looked at in a browser.
 
-**Placeholder routes** — `ExportPage` ("Coming soon" + a `QUESTION`). `AdminPage` shows the
-community name, the coordinators' people section, and the usage dashboard.
+**Export** (`features/export/`, route `/export`, coordinators; built 2026-12-02,
+PRD 5.4 Option A and 6.5). Decisions from 2026-12-02: exports are **metadata only**,
+written to storage; formats are **EveryVoice and JSON**; **valid clips** always, with
+checkboxes to add unreviewed and invalid ones; filters for **languages, datasets and
+speakers** (none chosen means all).
+
+- "Create export" calls `exportDataset()` on the broker adaptor. The broker (coordinators
+  only) writes `exports/<time>/` with:
+  - `metadata.psv`: EveryVoice columns as in `StorageAdaptor/mock/exportExamples.ts`
+    (`basename|raw_text|speaker|id|text|language|dataset|domain|source`). `basename` is
+    the audio path from the storage root without `.wav`; `raw_text` is the text shown;
+    `text` is the corrected text if any; `domain` is the category; `source` the
+    dataset's source. `|` and line breaks inside values become spaces.
+  - `clips.json` (every field, including the review), `people.json` (speaker and
+    reviewer ids → display names), and a `README.txt` with the filters used.
+- The page lists the files with 10-minute download links. An export with no matching
+  clips writes nothing and says so.
+- Selection is the SQL function `export_clips()` (service role only,
+  `20261202130000_export_clips.sql`), fetched in pages of 1,000.
+- **QUESTION:** does EveryVoice accept basenames with folders in them
+  (`recordings/12/<clip id>`)? If not, exports need flat audio names.
+- **TODO:** list earlier exports on the page; try the page in a browser.
+
+**Daily snapshot** (2026-12-02, `20261202130100_daily_snapshot.sql`). A Supabase Cron
+job (`daily-storage-snapshot`, 09:00 UTC) calls the broker's `snapshot` action through
+`pg_net`, authenticated by the `x-snapshot-secret` header (function secret
+`SNAPSHOT_SECRET`; Vault secrets `project_url` and `snapshot_secret`). It writes
+`metadata/snapshot-<date>/` (`clips.json` with every clip and its review,
+`people.json`, `prompts.json`, `datasets.json`, `languages.json`, `categories.json`),
+deletes snapshots older than 30 days, and rewrites the storage-root `README.txt`.
+Applied to the scratch pad and run by hand and through `pg_net`: 64 clips, all files
+written; a wrong secret is refused. The setup guide covers the secrets.
+
+**Placeholder routes** — none left. `AdminPage` shows the community name, the
+coordinators' people section, and the usage dashboard.
 
 **Routing and RBAC** — `/login`, `/record`, `/prompts`, `/review`, `/export`, and
 `/admin` are lazy-loaded via `loadComponent`; `''` redirects to `/login`. Protected
@@ -717,13 +750,14 @@ justifications for the tables now in the live database.
 - **Without Supabase, prompts are mock data with no history**, so recorded and skipped
   prompts come back in later batches.
 - **Skips have no "suggested correction" field yet**, although `prompt_skip_record.suggestion` exists.
-- **Export has no real functionality** — a placeholder only.
+- **Exports are metadata only**: coordinators download the audio with their storage
+  provider's tools. There's no list of earlier exports yet.
 - **Usage statistics are basic.** They have no date-range picker or export, and refresh
   when the page is opened, not live.
 - **Review playback has no waveform yet** (PRD 6.4), and there are no keyboard
   shortcuts for review.
-- **Export rule, for when export is built:** only valid clips by default (PRD 6.5), using
-  `clip_overview.export_text`. Invalid and unreviewed clips are left out.
+- **Export rule:** only valid clips by default (PRD 6.5), using the corrected text where
+  there is one; unreviewed and invalid clips can be added.
 - **No check for uploaded prompts that repeat ones already in the database**, and no way to
   delete a prompt (prompts are retired instead).
 - **Only clip-length quality checks.** Recordings shorter than `min_clip_duration_ms` are rejected, and the Record page stops a recording automatically at `max_clip_duration_ms`. There's no silence or clipping detection (PRD 6.1), and no waveform view. Recording settings aren't shown to speakers (decided 2026-10-29).
@@ -879,6 +913,10 @@ justifications for the tables now in the live database.
 
 - **QUESTION:** PRD 6.5 also mentions "CommonVoice TSV", but only `everyvoice`/`json` are implemented (`StorageAdaptor/src/types.ts`) — implementation-plan open question 7.
 
+### `supabase/functions/storage/export.ts`
+
+- **QUESTION:** does EveryVoice accept basenames with folders in them (`recordings/12/<clip id>`)? If not, exports need flat audio names.
+
 ### `src/app/core/models/prompt.ts`
 
 - ~~**QUESTION:** the `Prompt` model doesn't match the Supabase table.~~ **Resolved:** it now mirrors a `next_prompts` row (int4 `id`, `secondaryText`, `languageId`, `datasetId`, `categoryId`, `externalId`, `previouslyRecorded`). Generated Supabase types could replace the hand-written row interfaces in `prompt.ts` later.
@@ -944,7 +982,8 @@ justifications for the tables now in the live database.
 
 ### `src/app/features/export/export-page.ts`
 
-- ~~**QUESTION:** whether export should happen inside the app at all — implementation-plan open question 6.~~ **Resolved (2026-12-02):** in the app (PRD 5.4 Option A). Now a **TODO:** build it; it needs a way to read recordings back through the StorageAdaptor.
+- ~~**QUESTION:** whether export should happen inside the app at all — implementation-plan open question 6.~~ **Resolved (2026-12-02):** in the app (PRD 5.4 Option A), now built (see §1).
+- **TODO:** list earlier exports.
 
 ### `src/app/features/record/record-page/record-page.ts`
 
@@ -1015,7 +1054,7 @@ justifications for the tables now in the live database.
 
 ### `StorageAdaptor/src/types.ts` (metadata)
 
-- **TODO:** replace the per-speaker metadata file with per-clip JSON files plus a daily snapshot (decided 2026-12-02, §3). The broker already writes per-clip JSON; the S3, WebDAV and local adaptors still write the per-speaker file, and the snapshot isn't built.
+- **TODO:** replace the per-speaker metadata file with per-clip JSON files (decided 2026-12-02, §3). The broker writes per-clip JSON and the daily snapshot is built; the S3, WebDAV and local (device copy) adaptors still write the per-speaker file.
 
 ### `supabase/functions/storage/index.ts`
 

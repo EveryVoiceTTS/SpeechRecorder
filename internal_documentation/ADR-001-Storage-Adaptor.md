@@ -284,9 +284,16 @@ also uses Supabase for sign-in.
   stay in the package for now; their code moves into the broker as it gains those
   backends. `memory` (development) and `local` (the device copy) remain browser-side.
 
-**Status.** The first version supports Supabase Storage only. S3, WebDAV, Google
-Drive, the daily snapshot and the storage-root `README.txt` are still to do; see
-`internal_documentation/status.md`.
+- **Exports and snapshots are metadata only.** They point at the audio already in
+  `recordings/` instead of copying it. An export (from the Export page) writes
+  EveryVoice `metadata.psv`, `clips.json`, `people.json` and a `README.txt` to
+  `exports/<time>/`. The daily snapshot writes every clip with its review, the
+  prompts, datasets, languages, categories and `people.json` to
+  `metadata/snapshot-<date>/`, keeping the last 30.
+
+**Status.** Built for Supabase Storage: uploads, playback, exports, the daily
+snapshot and the storage-root `README.txt`. S3, WebDAV and Google Drive are still to
+do; see `internal_documentation/status.md`.
 
 **Consequences.**
 

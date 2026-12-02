@@ -1,0 +1,111 @@
+<mat-card appearance="outlined" class="app-page-card">
+  <mat-card-header>
+    <h1 mat-card-title>Export</h1>
+    <mat-card-subtitle>
+      Write an EveryVoice-format list of recordings to your storage.
+    </mat-card-subtitle>
+  </mat-card-header>
+
+  <mat-card-content>
+    @if (!available) {
+      <p>Exporting needs a Supabase project, and this community isn't set up with one.</p>
+    } @else {
+      <p>
+        Valid clips are always included, with the reviewer's corrected text where there is one.
+        Leave a list empty to include all of them.
+      </p>
+
+      <div class="export-page__filters">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Languages</mat-label>
+          <mat-select
+            multiple
+            [value]="languageIds()"
+            (selectionChange)="languageIds.set($event.value)"
+          >
+            @for (language of options.value()?.languages ?? []; track language.id) {
+              <mat-option [value]="language.id">{{ language.displayName }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Datasets</mat-label>
+          <mat-select
+            multiple
+            [value]="datasetIds()"
+            (selectionChange)="datasetIds.set($event.value)"
+          >
+            @for (dataset of options.value()?.datasets ?? []; track dataset.id) {
+              <mat-option [value]="dataset.id">
+                {{ dataset.displayName }}{{ dataset.retired ? ' (retired)' : '' }}
+              </mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Speakers</mat-label>
+          <mat-select
+            multiple
+            [value]="speakerIds()"
+            (selectionChange)="speakerIds.set($event.value)"
+          >
+            @for (speaker of speakers.value(); track speaker.id) {
+              <mat-option [value]="speaker.id">{{ speaker.displayName }}</mat-option>
+            }
+          </mat-select>
+        </mat-form-field>
+      </div>
+
+      <div class="export-page__statuses">
+        <mat-checkbox
+          [checked]="includeUnreviewed()"
+          (change)="includeUnreviewed.set($event.checked)"
+        >
+          Also include clips not reviewed yet
+        </mat-checkbox>
+        <mat-checkbox [checked]="includeInvalid()" (change)="includeInvalid.set($event.checked)">
+          Also include clips marked invalid
+        </mat-checkbox>
+      </div>
+
+      <button type="button" matButton="filled" [disabled]="exporting()" (click)="createExport()">
+        @if (exporting()) {
+          Exporting&hellip;
+        } @else {
+          Create export
+        }
+      </button>
+
+      @if (error(); as message) {
+        <p class="export-page__error" role="alert">Couldn't create the export: {{ message }}</p>
+      }
+
+      @if (result(); as done) {
+        <section class="export-page__result" aria-live="polite">
+          @if (done.clipCount === 0) {
+            <p>No clips match these choices, so nothing was written.</p>
+          } @else {
+            <p>
+              Exported {{ done.clipCount }} {{ done.clipCount === 1 ? 'clip' : 'clips' }} to
+              <code>{{ done.folder }}/</code> in your storage. The audio stays in
+              <code>recordings/</code>; the files below point to it.
+            </p>
+            <ul class="export-page__files">
+              @for (file of done.files; track file.name) {
+                <li>
+                  <a matButton [href]="file.url" [attr.download]="file.name">
+                    <mat-icon>download</mat-icon>
+                    {{ file.name }}
+                  </a>
+                </li>
+              }
+            </ul>
+            <p class="export-page__hint">These download links work for 10 minutes.</p>
+          }
+        </section>
+      }
+    }
+  </mat-card-content>
+</mat-card>

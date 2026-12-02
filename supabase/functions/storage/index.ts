@@ -21,6 +21,11 @@
  * - download: { clipId } -- reviewers and coordinators. Returns a signed GET
  *             link to the clip's audio, valid for a few minutes.
  * - health:   {} -- any active signed-in user. Checks the bucket is reachable.
+ * - export:   { filters } -- coordinators. Writes an export (metadata only)
+ *             to `exports/<time>/` and returns short-lived links to its files.
+ * - snapshot: {} -- the daily Supabase Cron job only, identified by the
+ *             `x-snapshot-secret` header (the SNAPSHOT_SECRET function secret).
+ *             Writes `metadata/snapshot-<date>/`. See export.ts.
  *
  * Only Supabase Storage (`STORAGE_BACKEND=supabase`, the default) is supported
  * so far.
@@ -33,10 +38,18 @@ import {
   type SupabaseClient,
 } from "npm:@supabase/supabase-js@2.112.3";
 
+import {
+  type ExportFilters,
+  type ReviewFilter,
+  writeExport,
+  writeSnapshot,
+} from "./export.ts";
+
 /** Bump when the fields in the per-clip JSON change. */
 const METADATA_SCHEMA_VERSION = 1;
 const MAX_CLIPS_PER_REQUEST = 20;
 const DOWNLOAD_LINK_SECONDS = 300;
+const EXPORT_LINK_SECONDS = 600;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -94,6 +107,14 @@ Deno.serve(async (request) => {
       );
     }
     const body = await request.json();
+    const root = { admin, bucket, prefix };
+
+    // The daily job has no user session; it proves itself with a shared secret.
+    if (body.action === "snapshot") {
+      requireSnapshotSecret(request);
+      return json(await writeSnapshot(root, new Date()));
+    }
+
     const caller = await callerFor(request);
     switch (body.action) {
       case "upload":
@@ -105,6 +126,15 @@ Deno.serve(async (request) => {
       case "health":
         await requireActive(caller.client);
         return json(await health());
+      case "export": {
+        await requireAnyRole(caller.client, ["coordinator"]);
+        const result = await writeExport(
+          root,
+          parseFilters(body.filters),
+          new Date(),
+        );
+        return json({ ...result, files: await exportLinks(result) });
+      }
       default:
         throw new BrokerError("Unknown action.");
     }
@@ -236,6 +266,60 @@ async function health(): Promise<{ ok: boolean; message?: string }> {
   return error
     ? { ok: false, message: `bucket "${bucket}" isn't reachable` }
     : { ok: true };
+}
+
+/** Short-lived download links for an export's files. */
+async function exportLinks(result: { folder: string; files: string[] }) {
+  return Promise.all(
+    result.files.map(async (name) => {
+      const { data, error } = await admin.storage
+        .from(bucket)
+        .createSignedUrl(
+          `${prefix}/${result.folder}/${name}`,
+          EXPORT_LINK_SECONDS,
+          { download: name },
+        );
+      if (error) throw error;
+      return { name, url: data.signedUrl };
+    }),
+  );
+}
+
+function parseFilters(filters: unknown): ExportFilters {
+  const f = (filters ?? {}) as Record<string, unknown>;
+  const allowed: ReviewFilter[] = ["valid", "invalid", "unreviewed"];
+  const statuses = Array.isArray(f.statuses)
+    ? f.statuses.filter((s): s is ReviewFilter => allowed.includes(s))
+    : [];
+  if (statuses.length === 0) {
+    throw new BrokerError("Choose at least one review status to export.");
+  }
+  const ids = (value: unknown) =>
+    Array.isArray(value) && value.length > 0 ? value.map(String) : null;
+  return {
+    statuses,
+    languageIds: ids(f.languageIds),
+    datasetIds: ids(f.datasetIds),
+    speakerIds: ids(f.speakerIds),
+  };
+}
+
+function requireSnapshotSecret(request: Request): void {
+  const expected = Deno.env.get("SNAPSHOT_SECRET") ?? "";
+  const given = request.headers.get("x-snapshot-secret") ?? "";
+  if (!expected || !sameText(given, expected)) {
+    throw new BrokerError("Not allowed.", 401);
+  }
+}
+
+/** Compares two strings in time that doesn't depend on where they differ. */
+function sameText(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let difference = 0;
+  for (let i = 0; i < a.length; i++) {
+    difference |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return difference === 0;
 }
 
 /** Checks the request's shape; the browser is trusted only for audio facts. */

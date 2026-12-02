@@ -1,19 +1,13 @@
 /**
- * Export formats.
+ * Export options and results, defined by the StorageAdaptor package so the
+ * storage broker and the app agree on them. Every export writes EveryVoice
+ * `metadata.psv` and `clips.json` (decided 2026-12-02).
  *
- * QUESTION: PRD 6.5 also mentions "CommonVoice TSV", but only these two are
- * implemented anywhere in the codebase (StorageAdaptor/src/types.ts) -- see
- * internal_documentation/implementation-plan.md open question 7.
+ * QUESTION: PRD 6.5 also mentions "CommonVoice TSV", which isn't written --
+ * see internal_documentation/implementation-plan.md open question 7.
  */
-export type ExportFormat = 'everyvoice' | 'json';
-
-export interface ExportOptions {
-  includeUnvalidated?: boolean;
-  includeUnrecorded?: boolean;
-}
-
-export interface ExportResult {
-  format: ExportFormat;
-  clipCount: number;
-  exportedAt: Date;
-}
+export type {
+  ExportOptions,
+  ExportResult,
+  ReviewStatusFilter,
+} from '@speech-recorder/storage-adaptor';

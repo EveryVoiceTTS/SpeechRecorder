@@ -30,17 +30,26 @@ export interface ClipRecord {
 
 export type AudioMetadata = Omit<ClipRecord, "audioData">;
 
-export type ExportFormat = "everyvoice" | "json";
+/** Which clips an export includes, by review status. */
+export type ReviewStatusFilter = "valid" | "invalid" | "unreviewed";
 
+/**
+ * What to export. Empty or missing id lists mean "all". Every export writes
+ * EveryVoice `metadata.psv` and `clips.json` (decided 2026-12-02).
+ */
 export interface ExportOptions {
-  includeUnvalidated?: boolean;
-  includeUnrecorded?: boolean;
+  statuses: ReviewStatusFilter[];
+  languageIds?: string[];
+  datasetIds?: string[];
+  speakerIds?: string[];
 }
 
 export interface ExportResult {
-  format: ExportFormat;
+  /** The export's folder, relative to the storage root. */
+  folder: string;
   clipCount: number;
-  exportedAt: Date;
+  /** The export's files, with short-lived download links. */
+  files: { name: string; url: string }[];
 }
 
 /** A clip has a record but no audio in storage (e.g. recorded before the broker). */
@@ -76,13 +85,9 @@ export interface StorageAdaptor {
   // Not sure where to put it, so will leave as TODO for now.
   listPrompts?(filters?: PromptFilter): Promise<Prompt[]>;
 
-  // Export clips in the specified format from storage backend
-  // AP: I'm not sure if we want to be able to export the dataset from within the application...
-  //     We might need to discuss this.
-  exportDataset?(
-    format: ExportFormat,
-    options?: ExportOptions,
-  ): Promise<ExportResult>;
+  // Write an export (metadata only, pointing at the stored audio) to storage.
+  // Decided 2026-12-02: exports happen in the app (PRD 5.4 Option A).
+  exportDataset?(options: ExportOptions): Promise<ExportResult>;
 
   // Return backend health/connectivity status
   healthCheck(): Promise<HealthStatus>;

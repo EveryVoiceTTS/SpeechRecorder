@@ -131,6 +131,24 @@ describe("BrokerStorageAdaptor", () => {
     ).rejects.toBeInstanceOf(RecordingNotFoundError);
   });
 
+  it("asks the broker for an export with the chosen filters", async () => {
+    const result = { folder: "exports/x", clipCount: 2, files: [] };
+    const { client, invoke } = fakeSupabase({ data: result });
+
+    expect(
+      await new BrokerStorageAdaptor(client).exportDataset({
+        statuses: ["valid"],
+        languageIds: ["crk"],
+      }),
+    ).toEqual(result);
+    expect(invoke).toHaveBeenCalledWith("storage", {
+      body: {
+        action: "export",
+        filters: { statuses: ["valid"], languageIds: ["crk"] },
+      },
+    });
+  });
+
   it("returns a playback link", async () => {
     const { client } = fakeSupabase({
       data: { url: "https://signed/play.wav" },
