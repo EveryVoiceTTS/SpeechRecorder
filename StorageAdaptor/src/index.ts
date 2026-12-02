@@ -6,3 +6,4 @@ export * from "./memory-storage-adaptor";
 export * from "./tee-storage-adaptor";
 export * from "./google-drive-storage-adaptor";
 export * from "./webdav-storage-adaptor";
+export * from "./broker-storage-adaptor";

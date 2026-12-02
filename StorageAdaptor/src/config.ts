@@ -13,6 +13,15 @@ export type S3Config = v.InferOutput<typeof S3ConfigSchema>;
  * configuration. */
 export type WebDAVConfig = v.InferOutput<typeof WebDAVConfigSchema>;
 
+/**
+ * Whether speakers keep an extra copy of their recordings on their own device:
+ * - `off`: never.
+ * - `optional`: each speaker chooses, per device (browsers that support it).
+ * - `always`: every speaker on a supporting browser is asked for a folder.
+ */
+export const DEVICE_COPY_OPTIONS = ["off", "optional", "always"] as const;
+export type DeviceCopy = (typeof DEVICE_COPY_OPTIONS)[number];
+
 /** Fully inferred TypeScript type representing a validated configuration. */
 export type CommunityConfig = v.InferOutput<typeof CommunityConfigSchema>;
 
@@ -74,24 +83,14 @@ export type GoogleAuthServiceConfig = v.InferOutput<
   typeof GoogleAuthServiceSchema
 >;
 
-/** Internal schema for the "local" backend configuration. */
-const LocalSchema = v.pipe(
-  v.object({
-    type: v.literal("local"),
-  }),
-  camelCaseTransform(),
-);
-
-/** Internal schema for the "memory" backend configuration. */
-const MemorySchema = v.pipe(
-  v.object({
-    type: v.literal("memory"),
-  }),
-  camelCaseTransform(),
-);
+/*
+ * Backend settings. Since 2026-12-02 these are no longer read from the public
+ * community-config.yaml; they describe the adaptors' constructor arguments, and
+ * are exported so the storage broker can validate its own settings with them.
+ */
 
 /** Schema for the Google Drive backend configuration. */
-const GoogleDriveConfigSchema = v.pipe(
+export const GoogleDriveConfigSchema = v.pipe(
   v.object({
     type: v.literal("google_drive"),
     root_folder_id: v.pipe(v.string(), v.nonEmpty()),
@@ -101,7 +100,7 @@ const GoogleDriveConfigSchema = v.pipe(
 );
 
 /** Schema for the S3 backend configuration. */
-const S3ConfigSchema = v.pipe(
+export const S3ConfigSchema = v.pipe(
   v.object({
     type: v.literal("s3"),
     endpoint: v.optional(v.string()),
@@ -117,13 +116,10 @@ const S3ConfigSchema = v.pipe(
 /**
  * Schema for WebDav backend
  *
- * QUESTION: the community config is fetched by the browser, so a username and
- * password here can be read by every visitor, giving them full access to the
- * folder. Assumed acceptable for now (e.g. a dedicated account limited to one
- * folder); the ADR's NextCloud section is empty. Needs a decision on token-based
- * auth or a server-side proxy before real communities use private folders.
+ * The username and password are no longer read from the public community
+ * config (2026-12-02); they will be storage broker secrets.
  */
-const WebDAVConfigSchema = v.pipe(
+export const WebDAVConfigSchema = v.pipe(
   v.object({
     type: v.literal("webdav"),
     end_point: v.pipe(v.string(), v.nonEmpty()),
@@ -182,15 +178,34 @@ const CommunityConfigSchema = v.pipe(
       camelCaseTransform(),
     ),
 
-    local_backup: v.optional(v.boolean(), false),
+    /**
+     * Where recordings go is decided by the sign-in type, not configured here
+     * (decided 2026-12-02): with Supabase, always through the storage broker,
+     * whose secrets choose the backend; without it (development), in memory.
+     * Only an extra copy on the speaker's device is configurable.
+     */
+    storage: v.optional(
+      v.pipe(
+        v.object({
+          device_copy: v.optional(
+            v.picklist(DEVICE_COPY_OPTIONS),
+            "off" as DeviceCopy,
+          ),
+        }),
+        camelCaseTransform(),
+      ),
+      { device_copy: "off" as DeviceCopy },
+    ),
 
-    backend: v.variant("type", [
-      GoogleDriveConfigSchema,
-      S3ConfigSchema,
-      LocalSchema,
-      MemorySchema,
-      WebDAVConfigSchema,
-    ]),
+    // Removed settings, refused with a pointer to their replacement.
+    backend: v.optional(
+      v.never(
+        "`backend` was removed: storage is set up in the storage broker's secrets, not in this public file (see the Supabase setup guide).",
+      ),
+    ),
+    local_backup: v.optional(
+      v.never("`local_backup` was replaced by `storage.device_copy`."),
+    ),
 
     authentication: v.optional(
       v.variant("type", [
@@ -223,17 +238,6 @@ const CommunityConfigSchema = v.pipe(
     ),
   }),
 
-  // Validate Google Drive storage solution uses Google authentication services.
-  v.forward(
-    v.check((val) => {
-      return (
-        val.backend.type !== "google_drive" ||
-        (val.backend.type === "google_drive" &&
-          val.authentication.type === "google")
-      );
-    }, "Google Authentication Services must be used when saving recordings to Google Drive."),
-    ["authentication"],
-  ),
   camelCaseTransform(),
 );
 

@@ -1,0 +1,101 @@
+// AI-assisted: Code generated with help from Claude Code
+// (model: Claude Opus 5.5) on 2026-12-02.
+
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { ClipRecord, HealthStatus, StorageAdaptor } from "./types";
+
+/** A signed link from the broker for uploading one clip's audio. */
+interface UploadLink {
+  clipId: string;
+  method: string;
+  url: string;
+  headers: Record<string, string>;
+}
+
+/**
+ * Saves recordings through the storage broker, a Supabase Edge Function
+ * (`supabase/functions/storage`) that holds the real storage credentials.
+ *
+ * For each batch the broker writes every clip's metadata file, then hands back
+ * signed links; this adaptor only uploads the audio bytes to those links. It
+ * never sees a storage key, and doesn't know which backend is behind the broker.
+ */
+export class BrokerStorageAdaptor implements StorageAdaptor {
+  constructor(
+    private readonly supabase: SupabaseClient,
+    private readonly functionName = "storage",
+  ) {}
+
+  async saveRecording(clip: ClipRecord): Promise<void> {
+    await this.batchSaveRecordings([clip]);
+  }
+
+  async batchSaveRecordings(clips: ClipRecord[]): Promise<void> {
+    if (clips.length === 0) return;
+
+    const { uploads } = await this.call<{ uploads: UploadLink[] }>({
+      action: "upload",
+      clips: clips.map((clip) => ({
+        clipId: clip.clipId,
+        promptId: Number(clip.promptId),
+        durationMs: Math.round(clip.durationMs),
+        sampleRate: clip.sampleRate,
+        recordedAt: clip.recordedAt.toISOString(),
+      })),
+    });
+
+    const audioById = new Map(
+      clips.map((clip) => [clip.clipId, clip.audioData]),
+    );
+    const results = await Promise.allSettled(
+      uploads.map(async (link) => {
+        const response = await fetch(link.url, {
+          method: link.method,
+          headers: link.headers,
+          body: audioById.get(link.clipId),
+        });
+        if (!response.ok) {
+          throw new Error(`upload failed (${response.status})`);
+        }
+      }),
+    );
+    const failed = results.filter((result) => result.status === "rejected");
+    if (failed.length > 0) {
+      throw new Error(
+        `${failed.length} of ${clips.length} recordings couldn't be uploaded`,
+      );
+    }
+  }
+
+  async healthCheck(): Promise<HealthStatus> {
+    try {
+      return await this.call<HealthStatus>({ action: "health" });
+    } catch (error) {
+      return { ok: false, message: (error as Error).message };
+    }
+  }
+
+  async getRecordingUrl(clipId: string): Promise<string> {
+    const { url } = await this.call<{ url: string }>({
+      action: "download",
+      clipId,
+    });
+    return url;
+  }
+
+  /** Calls the broker, turning its `{ error }` replies into thrown errors. */
+  private async call<T>(body: object): Promise<T> {
+    const { data, error } = await this.supabase.functions.invoke(
+      this.functionName,
+      { body },
+    );
+    if (!error) return data as T;
+
+    const response = (error as { context?: Response }).context;
+    const details =
+      response instanceof Response
+        ? await response.json().catch(() => null)
+        : null;
+    throw new Error(details?.error ?? "couldn't reach the storage broker");
+  }
+}

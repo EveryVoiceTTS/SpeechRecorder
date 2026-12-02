@@ -72,6 +72,9 @@ export interface StorageAdaptor {
   // Return backend health/connectivity status
   healthCheck(): Promise<HealthStatus>;
 
+  // Return a short-lived link to play a saved clip, e.g. for review.
+  getRecordingUrl?(clipId: string): Promise<string>;
+
   // Return the active configuration (read-only, for display purposes)
   getConfig?(): CommunityConfig;
 }
