@@ -5,16 +5,6 @@
   padding: 2rem 1rem;
 }
 
-.review-page__notice {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 1rem;
-  border-radius: var(--mat-sys-corner-medium);
-  background: var(--mat-sys-surface-container-high);
-  color: var(--mat-sys-on-surface-variant);
-}
-
 .review-page__filters {
   display: flex;
   flex-wrap: wrap;

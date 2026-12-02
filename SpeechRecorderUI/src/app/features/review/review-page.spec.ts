@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 import { createReviewableClip } from '../../../testing/reviewable-clip.fixture';
 import { PromptService } from '../../core/services/prompt';
 import { ReviewService } from '../../core/services/review';
+import { STORAGE_ADAPTOR } from '../../core/storage/storage-adaptor.token';
 import { ReviewPage } from './review-page';
 
 /** Lets pending promise callbacks run. */
@@ -53,6 +54,7 @@ describe('ReviewPage', () => {
           },
         },
         { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(dialogResult) }) } },
+        { provide: STORAGE_ADAPTOR, useValue: {} },
       ],
     }).compileComponents();
     fixture = TestBed.createComponent(ReviewPage);

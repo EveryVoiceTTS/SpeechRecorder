@@ -222,7 +222,12 @@ async function downloadLink(clipId: unknown): Promise<string> {
   const { data, error } = await admin.storage
     .from(bucket)
     .createSignedUrl(`${prefix}/${clip.storage_path}`, DOWNLOAD_LINK_SECONDS);
-  if (error) throw error;
+  if (error) {
+    // Clips recorded before the broker (in memory, or another bucket) have a
+    // row but no audio here.
+    console.error(error);
+    throw new BrokerError("This clip's audio isn't in storage.", 404);
+  }
   return data.signedUrl;
 }
 

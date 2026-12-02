@@ -23,7 +23,7 @@ is 1.05 MB, so the 500 kB warning budget still fires; the error ceiling is 1500 
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 46 files, 174 tests. `StorageAdaptor/`:
+adaptors now. `ng test` passes: 47 files, 177 tests. `StorageAdaptor/`:
 `npm test` passes (11 files, 115 tests); `npm run typecheck`, `npm run lint` and
 `npm run build` pass.
 
@@ -333,6 +333,13 @@ _Upload_ (`prompt-upload/`, PRD 5.2 Option A):
 
 **Review** (`src/app/features/review/`, route `/review`, reviewers only) — PRD 5.3, 6.4:
 
+- **Playback** (2026-12-02): a "Listen" column with a play button per clip
+  (`clip-player`). Pressing it asks the storage broker for a 5-minute signed link
+  (`getRecordingUrl()`), then shows the browser's audio player. Links are fetched only
+  on demand; if one has expired, the reviewer just presses play again. Clips recorded
+  before the broker (in memory or the S3 test) have no audio in the bucket, so the
+  broker answers "This clip's audio isn't in storage." and the button shows that.
+  **TODO:** a waveform (PRD 6.4). **TODO:** try it in a browser.
 - A paginated table of clips from the `clip_overview` view, oldest first. Filters: status
   (not reviewed yet by default, valid, invalid, or all), language, speaker, text search,
   and recorded date range (`mat-date-range-picker`).
@@ -349,7 +356,7 @@ _Upload_ (`prompt-upload/`, PRD 5.2 Option A):
   where it's made. Correct text follows as a text button. The actions never wrap (narrow
   screens scroll the table), and status pills don't wrap either (2026-10-30).
 - An invalid clip sends its prompt back to the speaker (`next_prompts`). A corrected clip
-  counts as valid and done. A notice says audio playback isn't available yet.
+  counts as valid and done.
 
 **Accounts without email** (decided 2026-10-29). Supabase never sends email, there's no
 public sign-up, and coordinators never set passwords.
@@ -702,9 +709,7 @@ justifications for the tables now in the live database.
 - **Export has no real functionality** — a placeholder only.
 - **Usage statistics are basic.** They have no date-range picker or export, and refresh
   when the page is opened, not live.
-- **Review has no audio playback or waveform yet** (PRD 6.4), so reviewers judge from the
-  text. Playback needs a StorageAdaptor method to read recordings back, from shared storage
-  such as S3. There are no keyboard shortcuts for review yet.
+- **Review has playback but no waveform yet** (PRD 6.4), and no keyboard shortcuts.
 - **Export rule, for when export is built:** only valid clips by default (PRD 6.5), using
   `clip_overview.export_text`. Invalid and unreviewed clips are left out.
 - **No check for uploaded prompts that repeat ones already in the database**, and no way to
@@ -941,7 +946,8 @@ justifications for the tables now in the live database.
 ### `src/app/features/review/review-page.ts`
 
 - ~~**TODO:** single-click valid/invalid, filters by prompt/status/date.~~ **Resolved:** built (see §1).
-- **TODO:** audio playback and a waveform (PRD 6.4). These need a way to read recordings back through the StorageAdaptor, from shared storage such as S3.
+- ~~**TODO:** audio playback~~ **Resolved (2026-12-02):** played through the storage broker (`clip-player`).
+- **TODO:** a waveform (PRD 6.4), in `clip-player/clip-player.ts`.
 - **TODO:** keyboard shortcuts for faster review.
 - ~~**QUESTION:** where does PRD 6.4's "filter by contributor" go?~~ **Resolved (2026-10-29):** on the Review page. Reviewers now see who recorded each clip and can filter by speaker.
 

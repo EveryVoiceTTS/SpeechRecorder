@@ -10,11 +10,6 @@
     @if (!available) {
       <p>Reviewing clips needs a Supabase project, and this community isn't set up with one.</p>
     } @else {
-      <p class="review-page__notice" role="note">
-        <mat-icon aria-hidden="true">info</mat-icon>
-        Audio playback isn't available yet, so review from the text for now.
-      </p>
-
       <div class="review-page__filters">
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Status</mat-label>
@@ -88,6 +83,13 @@
 
       <div class="review-page__scroll">
         <table mat-table [dataSource]="page.value().clips">
+          <ng-container matColumnDef="audio">
+            <th mat-header-cell *matHeaderCellDef>Listen</th>
+            <td mat-cell *matCellDef="let clip">
+              <app-clip-player [clipId]="clip.clipId" [label]="'#' + clip.promptId" />
+            </td>
+          </ng-container>
+
           <ng-container matColumnDef="prompt">
             <th mat-header-cell *matHeaderCellDef>Prompt</th>
             <td mat-cell *matCellDef="let clip">

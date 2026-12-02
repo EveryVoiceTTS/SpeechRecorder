@@ -18,6 +18,7 @@ import { firstValueFrom } from 'rxjs';
 import { ReviewableClip, ReviewInput, ReviewQuery } from '../../core/models/review';
 import { PromptService } from '../../core/services/prompt';
 import { ReviewService } from '../../core/services/review';
+import { ClipPlayer } from './clip-player/clip-player';
 import { CorrectTextDialog } from './dialogs/correct-text-dialog';
 import { InvalidReasonDialog, InvalidReasonResult } from './dialogs/invalid-reason-dialog';
 
@@ -29,14 +30,14 @@ const SEARCH_DELAY_MS = 300;
  * text to match what was said (PRD 5.3, 6.4). An invalid clip sends its prompt
  * back to the speaker and isn't exported; a corrected clip counts as valid.
  *
- * Each clip shows who recorded it and, once reviewed, who reviewed it.
- * TODO: audio playback and a waveform (PRD 6.4). These need a way to read
- * recordings back through the StorageAdaptor, from shared storage such as S3.
+ * Each clip shows who recorded it and, once reviewed, who reviewed it, and can
+ * be played (`ClipPlayer`, through the storage broker).
  * TODO: keyboard shortcuts for faster review.
  */
 @Component({
   selector: 'app-review-page',
   imports: [
+    ClipPlayer,
     DatePipe,
     DecimalPipe,
     MatButtonModule,
@@ -61,7 +62,7 @@ export class ReviewPage {
   private readonly snackBar = inject(MatSnackBar);
 
   protected readonly available = this.reviewService.available;
-  protected readonly columns = ['prompt', 'speaker', 'details', 'status', 'actions'];
+  protected readonly columns = ['audio', 'prompt', 'speaker', 'details', 'status', 'actions'];
 
   protected readonly status = signal<ReviewQuery['status']>('unreviewed');
   /** What's typed in the search box; `search` follows it after a short pause. */
