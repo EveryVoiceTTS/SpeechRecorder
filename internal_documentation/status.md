@@ -19,11 +19,12 @@ installed. The CLI's direct Postgres connection (ports 5432/6543) is blocked on 
 VPN, but `supabase db query --linked` still works there because it goes over HTTPS.
 
 **Build health (2026-12-02, `SpeechRecorderUI/`):** `ng build` passes. The initial bundle
-is 1.29 MB, so the 500 kB warning budget still fires; the error ceiling is 1500 kB. Most of the growth since 2026-10-28 comes
-from the StorageAdaptor package (WebDAV/S3 clients) being bundled eagerly via
-`provideStorageAdaptor()`. **TODO:** lazy-load the adaptor backends so only the configured
-one is downloaded. `ng test` passes: 45 files, 162 tests. `StorageAdaptor/`:
-`npm test` passes (10 files, 109 tests); `npm run typecheck`, `npm run lint` and
+is 1.05 MB, so the 500 kB warning budget still fires; the error ceiling is 1500 kB. It was
+1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
+the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
+backends.~~ No longer needed: the browser only has the broker, memory and device-copy
+adaptors now. `ng test` passes: 46 files, 168 tests. `StorageAdaptor/`:
+`npm test` passes (11 files, 114 tests); `npm run typecheck`, `npm run lint` and
 `npm run build` pass.
 
 **CI:** `.github/workflows/test.yml` runs on every push and pull request, on Node LTS
@@ -141,13 +142,47 @@ fetches `community-config.yaml` at startup and validates it with
 authentication, and storage sections separately. QAT builds (`NG_BUILD_CONFIG=qat`) can
 override the config path via a `?communityConfig=` query parameter.
 
-**Storage adaptor composition** (`src/app/core/storage/provide-storage-adaptor.ts`) —
-`STORAGE_ADAPTOR` is selected from the config's `backend.type`: `memory`, `local`, `s3`
-or `webdav` (each optionally teed with a local backup when `local_backup` is set).
-`google_drive` gives an `UnavailableStorageAdaptor` (2026-12-02): saves fail and the
-storage status icon says "Google Drive storage is not available yet", instead of the
-recordings silently going to memory as before. Using `memory` with Supabase sign-in
-logs a console warning, since the clip records are saved but the audio isn't.
+**Storage adaptor composition** (`src/app/core/storage/provide-storage-adaptor.ts`;
+changed 2026-12-02). `community-config.yaml` no longer chooses a storage backend, and
+holds no storage credentials:
+
+- With Supabase sign-in, recordings always go through the storage broker
+  (`BrokerStorageAdaptor`). The broker's secrets choose where they're kept.
+- Without it (`authentication: none`, development only), they go to memory and are
+  gone on reload.
+- The old `backend` and `local_backup` keys are refused at startup, with a message
+  pointing to their replacements.
+- **Device copy** (`storage.device_copy`): `off` (default), `optional` or `always`.
+  `DeviceCopyStorageAdaptor` also saves each batch to a folder on the speaker's
+  computer (the existing `LocalStorageAdaptor` through `TeeStorageAdaptor`) whenever
+  `DeviceCopyService.active()` says so, checked on every save. With `optional`, the
+  Record page footer shows "Also save a copy on this computer" (`device-copy-toggle`),
+  remembered per device in `localStorage`. Browsers without folder access (Firefox,
+  Safari) get a note instead of a failure. The status icon reports the remote storage.
+  - **TODO:** the device copy still writes the old per-speaker metadata file; it should
+    write the same per-clip JSON as the broker (the broker could return the JSON it
+    wrote).
+  - **TODO:** not yet tried in a browser.
+
+**Storage broker, first version** (2026-12-02; ADR-001 amendment):
+
+- `supabase/functions/storage` (Edge Function, service-role key) with three actions:
+  - `upload`, for active speakers: writes each clip's
+    `{prefix}/recordings/{prompt_id}/{clip_id}.json` first, then returns a signed PUT
+    link for the `.wav`. Prompt details come from the database, the speaker id from
+    the session; the browser supplies only the clip id, duration, sample rate and time.
+    Clips that already have a `clip_record` row are refused.
+  - `download`, for reviewers and coordinators: a 5-minute signed link to a clip's audio.
+  - `health`: checks the bucket is reachable.
+- Configured with the function secrets `STORAGE_BACKEND` (`supabase`, the default and
+  only value so far), `STORAGE_BUCKET` and `STORAGE_PREFIX`. `verify_jwt = false` in `config.toml`, because
+  the function checks the session itself.
+- `BrokerStorageAdaptor` (StorageAdaptor package), used whenever the app signs in with
+  Supabase. It uploads the audio to
+  the signed links and reports broker errors to the storage status icon. Its
+  `getRecordingUrl()` is ready for review playback, but nothing calls it yet.
+- The setup guide (`docs/docs/supabase-setup.md`, "Recording storage") covers the
+  bucket, the secrets and the deploy.
 
 **S3 backend tested live against Supabase Storage** (2026-12-02), through its
 S3-compatible endpoint (`https://<ref>.storage.supabase.co/storage/v1/s3`,
@@ -165,8 +200,9 @@ S3-compatible endpoint (`https://<ref>.storage.supabase.co/storage/v1/s3`,
 - **Browser run passed** (2026-12-02): a speaker recorded and submitted a batch, the
   files and `clip_record.storage_path` matched, and the status icon showed bad keys and
   offline correctly.
-  The keys in the config are the temporary, full-access S3 keys that the broker will
-  replace; see §5 question 1.
+  This used temporary, full-access S3 keys in the git-ignored local config. The app no
+  longer reads them, so they should be deleted from the config and revoked in the
+  dashboard.
 
 **WebDAV backend** (`StorageAdaptor/src/webdav-storage-adaptor.ts`) — saves audio to
 `{root_folder}/recordings/{prompt_id}/{clip_id}.wav` and appends metadata to
@@ -628,8 +664,8 @@ justifications for the tables now in the live database.
 - **Auth0 and Google are not supported by Angular provider composition.** The no-op
   provider grants every role; what a production deployment with auth disabled should do
   still needs a human decision.
-- **Audio upload still uses the community config's S3 keys in the browser** (see §5). With
-  the memory backend, `clip_record` rows point at audio that isn't kept anywhere.
+- **The storage broker only supports Supabase Storage so far** (S3, WebDAV and Google
+  Drive are TODOs), and it hasn't been deployed and tried in a browser yet.
 - **Without Supabase, prompts are mock data with no history**, so recorded and skipped
   prompts come back in later batches.
 - **Skips have no "suggested correction" field yet**, although `prompt_skip_record.suggestion` exists.
@@ -660,8 +696,8 @@ justifications for the tables now in the live database.
     Supabase session and role, then hands out a signed upload/download link (Supabase
     Storage, S3) or passes the bytes through (WebDAV, Google Drive, using the
     coordinator's server-held token). The browser gets one small adaptor that talks to
-    the broker. ADR-001 needs an amendment, since the provider-specific adaptors move to
-    the server. Not built yet.
+    the broker. ADR-001 has an amendment saying so. The first version (Supabase Storage
+    only) is built; see §1.
   - **Archival metadata lives in storage, not only in Supabase**, so audio is never
     stored without metadata and the folder stays usable if the site goes away before
     anyone exports:
@@ -810,8 +846,12 @@ justifications for the tables now in the live database.
 
 ### `src/app/core/storage/provide-storage-adaptor.ts`
 
-- ~~**TODO:** `google_drive` backend falls back to the memory adaptor.~~ **Changed (2026-12-02):** it now fails visibly (`UnavailableStorageAdaptor`). Still a **TODO:** Google Drive through the storage broker, with the coordinator's server-held token (§3).
-- **QUESTION:** should production builds refuse `memory` storage with Supabase sign-in? Assumed a console warning is enough, since it's handy for trying the UI.
+- ~~**TODO:** `google_drive` backend falls back to the memory adaptor.~~ **Resolved (2026-12-02):** backends are no longer chosen in the browser. Google Drive will sit behind the storage broker (see `supabase/functions/storage/index.ts`).
+- ~~**QUESTION:** should production builds refuse `memory` storage with Supabase sign-in?~~ **Resolved (2026-12-02):** that combination no longer exists. Memory is used only without Supabase.
+
+### `src/app/core/storage/device-copy-storage-adaptor.ts`
+
+- **TODO:** write the same per-clip JSON as the broker, instead of the per-speaker metadata file.
 
 ### `src/app/core/services/clip.ts`
 
@@ -927,7 +967,11 @@ justifications for the tables now in the live database.
 
 ### `StorageAdaptor/src/types.ts` (metadata)
 
-- **TODO:** replace the per-speaker metadata file with per-clip JSON files plus a daily snapshot (decided 2026-12-02, §3).
+- **TODO:** replace the per-speaker metadata file with per-clip JSON files plus a daily snapshot (decided 2026-12-02, §3). The broker already writes per-clip JSON; the S3, WebDAV and local adaptors still write the per-speaker file, and the snapshot isn't built.
+
+### `supabase/functions/storage/index.ts`
+
+- **TODO:** S3 (presigned links), WebDAV (pass the bytes through) and Google Drive (the coordinator's server-held token) backends in the broker.
 
 ### `StorageAdaptor/src/webdav-storage-adaptor.ts`
 
@@ -937,7 +981,7 @@ justifications for the tables now in the live database.
 
 ### `StorageAdaptor/src/config.ts`
 
-- **QUESTION:** the WebDAV username/password are read from the public community config, so every visitor can read them (same problem as S3, §5 question 1). Assumed acceptable for a dedicated account limited to one folder; needs token auth or a server-side proxy before real communities use private folders.
+- ~~**QUESTION:** the WebDAV username/password are read from the public community config.~~ **Resolved (2026-12-02):** no storage settings are read from the public config any more; WebDAV will sit behind the storage broker, with its credentials as broker secrets.
 
 ### Previously listed, no longer tagged in code
 

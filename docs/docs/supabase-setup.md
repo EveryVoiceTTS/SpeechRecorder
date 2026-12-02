@@ -127,7 +127,41 @@ database.
 
 :::
 
-Then start the app and sign in as the coordinator.
+### Recording storage
+
+Recordings are saved through a second function, the **storage broker**
+(`supabase/functions/storage`). It holds the storage credentials, so they never
+reach the browser, and it only hands out upload links to signed-in speakers.
+For now it saves to Supabase Storage in the same project:
+
+1. In the dashboard, go to **Storage → New bucket** and create a **private**
+   bucket, for example `recordings`.
+2. Tell the broker which bucket to use, and the folder (prefix) inside it that
+   holds this community's recordings:
+
+   ```bash
+   supabase secrets set STORAGE_BACKEND=supabase STORAGE_BUCKET=recordings STORAGE_PREFIX=my-community
+   supabase functions deploy storage --use-api
+   ```
+
+There's nothing to add to `community-config.yaml`: with Supabase sign-in, the app
+always saves through the broker. Storage credentials never go in that file, since
+it's public. Its only storage setting is whether speakers also keep a copy on their
+own computer (Chrome and Edge only):
+
+```yaml
+storage:
+  device_copy: optional # off (default), optional (speakers choose), or always
+```
+
+Each recording is saved as `<prefix>/recordings/<prompt id>/<clip id>.wav`, with a
+`<clip id>.json` file beside it describing what was recorded (the prompt text, its
+language, dataset and category, the speaker's id, the date, and the audio format).
+The JSON file is always written before the audio, so the folder makes sense on its
+own, even without this app.
+
+Recordings are large: about 5 MB per minute at 44.1 kHz and 11.5 MB per minute
+at 96 kHz. Check your Supabase plan's storage allowance.
 
 ## 7. Load prompts
 

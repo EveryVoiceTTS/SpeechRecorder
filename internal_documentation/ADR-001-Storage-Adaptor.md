@@ -16,7 +16,7 @@ This resolves the styling gap this ADR previously left open (component-scoped SC
 
 ## Application DB
 
-*Decision to make*: do we want to use a cloud-storage based Sqlite db or just use flat file db of prompts and a user-based session json flat file as well. 
+_Decision to make_: do we want to use a cloud-storage based Sqlite db or just use flat file db of prompts and a user-based session json flat file as well.
 
 ## Storage Adaptor System — NRC/HL Recording App
 
@@ -53,7 +53,10 @@ interface StorageAdaptor {
   // Export clips in the specified format from storage backend
   // AP: I'm not sure if we want to be able to export the dataset from within the application...
   //     We might need to discuss this.
-  exportDataset(format: ExportFormat, options?: ExportOptions): Promise<ExportResult>;
+  exportDataset(
+    format: ExportFormat,
+    options?: ExportOptions,
+  ): Promise<ExportResult>;
 
   // Return backend health/connectivity status
   healthCheck(): Promise<HealthStatus>;
@@ -70,7 +73,7 @@ interface PromptFilter {
   languageId: string; // In the UI, this should be selectable in the top-right by the Speaker
   datasetId: string; // In the UI, this should be selectable in the middle of the screen by the Speaker
   randomized: boolean; // In the UI, this should be selectable, but only in the settings (somewhat hidden)
-  pattern: string; // In the UI, if we need to filter for a particular pattern, this should be in the settings (somewhat hidden) 
+  pattern: string; // In the UI, if we need to filter for a particular pattern, this should be in the settings (somewhat hidden)
 }
 
 interface ClipRecord {
@@ -83,7 +86,7 @@ interface ClipRecord {
   recordedAt: Date;
 }
 
-type ExportFormat = 'everyvoice' | 'json' | 'speech-recorder'; // We can talk about these formats
+type ExportFormat = "everyvoice" | "json" | "speech-recorder"; // We can talk about these formats
 
 interface HealthStatus {
   ok: boolean;
@@ -102,6 +105,7 @@ interface HealthStatus {
 **Authentication:** OAuth 2.0 via Google. The coordinator authenticates once (i.e. speakers don't have to authenticate); the token is stored locally. The app uses the Google Drive API to read/write files in a designated folder.
 
 **Folder structure:**
+
 ```
 /<community-name>/
   prompts/
@@ -116,16 +120,18 @@ interface HealthStatus {
 ```
 
 **Limitations:**
-- Google Drive API has rate limits (we should look into these, but I think most communities will be ok). 
+
+- Google Drive API has rate limits (we should look into these, but I think most communities will be ok).
 - Might require a paid Google account.
 - I'm not totally sure how to save the Google credentials safely for our deployment pipeline. We'll have to look into storing the google-creds.json as a secret or something wherever we deploy.
 
 **Config example:**
+
 ```yaml
 storage_backend: google_drive
 google_drive:
   folder_name: my-community-recordings
-  credentials_file: ./google-credentials.json 
+  credentials_file: ./google-credentials.json
 ```
 
 ---
@@ -137,6 +143,7 @@ google_drive:
 **Authentication:** Access key + secret key, set via environment variables or config file.
 
 **Object key structure:**
+
 ```
 <prefix>/prompts/prompts.csv
 <prefix>/recordings/<prompt-id>/<clip-id>.wav
@@ -145,14 +152,16 @@ google_drive:
 ```
 
 **Limitations:**
+
 - Requires an account with an S3-compatible provider.
 - Egress costs vary
 
 **Config example:**
+
 ```yaml
 storage_backend: s3
 s3:
-  endpoint: https://s3.us-west-002.backblazeb2.com  # omit for AWS
+  endpoint: https://s3.us-west-002.backblazeb2.com # omit for AWS
   bucket: my-community-recordings
   prefix: recordings/
   region: us-west-002
@@ -164,17 +173,15 @@ s3:
 
 #### Backend 3: NextCloud (Del To Add)
 
-**Use case:** 
+**Use case:**
 
-**Authentication:** 
+**Authentication:**
 
 **Object key structure:**
 
 **Limitations:**
 
-
 **Config example:**
-
 
 ---
 
@@ -197,7 +204,7 @@ recording:
   # no allow_anonymous_contributors flag -- registration is mandatory, not
   # configurable per community.
 
-storage_backend: google_drive  # or: s3
+storage_backend: google_drive # or: s3
 
 google_drive:
   folder_name: kwakwala-recordings
@@ -236,6 +243,57 @@ To add a new storage backend (e.g., a local filesystem adaptor, or a personal se
 5. Document the config options in the operator guide
 
 No changes to the application core are required.
+
+---
+
+### Amendment (2026-12-02): the storage broker
+
+**Context.** The adaptors above run in the browser, so their credentials (S3 keys, a
+WebDAV password, a Google token) have to be in the browser too, which means they're
+in the public `community-config.yaml`. Every deployment that holds real recordings
+also uses Supabase for sign-in.
+
+**Decision.**
+
+- Real deployments save audio through a **storage broker**, a Supabase Edge Function
+  (`supabase/functions/storage`). It holds the storage credentials as function
+  secrets. It checks the caller's Supabase session and role, then returns a signed
+  link to upload or play one clip (Supabase Storage, S3), or passes the bytes
+  through (WebDAV, Google Drive).
+- The browser uses one small `BrokerStorageAdaptor`, which works the same whichever
+  backend sits behind the broker.
+- **`community-config.yaml` no longer chooses a backend.** Supabase sign-in means the
+  broker; no sign-in (development only) means memory. The broker's secrets
+  (`STORAGE_BACKEND`, `STORAGE_BUCKET`, `STORAGE_PREFIX`, and each backend's own
+  settings) choose where recordings go, so no storage credential is ever in the
+  public file. The old `backend` and `local_backup` keys are refused with a pointer
+  to their replacements.
+- **A copy on the speaker's device is additive** (`storage.device_copy`: `off`,
+  `optional` (a toggle on the Record page, remembered per device), or `always`). It
+  is written alongside the remote copy, in browsers that support saving to a folder
+  (Chrome, Edge).
+- **Google Drive** is connected once by the coordinator. The long-lived token is kept
+  on the server; speakers never sign in to Google.
+- **Archival metadata is stored beside the audio.** The broker writes
+  `recordings/{prompt_id}/{clip_id}.json` before it issues the audio's upload link,
+  so audio is never stored without its metadata. A daily snapshot in storage records
+  what changes later: review results, corrected text, prompt and dataset state, and
+  the speaker id → display name mapping. This replaces the per-speaker metadata file
+  (`metadata/clips-{speaker_id}.json`).
+- The app no longer uses the browser-side S3, WebDAV and Google Drive adaptors. They
+  stay in the package for now; their code moves into the broker as it gains those
+  backends. `memory` (development) and `local` (the device copy) remain browser-side.
+
+**Status.** The first version supports Supabase Storage only. S3, WebDAV, Google
+Drive, the daily snapshot and the storage-root `README.txt` are still to do; see
+`internal_documentation/status.md`.
+
+**Consequences.**
+
+- The provider-specific code moves from the browser to the server (Deno), so adding a
+  backend now means adding it to the broker.
+- Storage access follows the same roles as the database: speakers upload, and
+  reviewers and coordinators play clips back.
 
 ---
 

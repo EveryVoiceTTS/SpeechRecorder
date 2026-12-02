@@ -2,8 +2,8 @@
 # Copy this file to community-config.yaml and customize it before deployment.
 #
 # Loaded by default via environment.communityConfigPath (see
-# src/environments/environment.ts). Uses the in-memory storage backend so the
-# app runs with zero external setup (no Google Drive / S3 credentials needed).
+# src/environments/environment.ts). Storage credentials never go in this file;
+# see the `storage` section.
 
 community:
   name: 'Test Community'
@@ -23,56 +23,22 @@ recording:
   max_clip_duration_ms: 15000
   sampling_rate: 44100
 
-## Also write recordings and metadata to the user's local drive. Can be used in
-## conjunction with a different backend implementation.
+## Storage. Where recordings go isn't set here: this file is public, so it
+## must never hold storage credentials.
 ##
-## Note: not supported by Firefox and Safari, and that failure is not yet
-## handled gracefully.
+##   - With Supabase sign-in (below), recordings go through the storage broker,
+##     a Supabase Edge Function whose secrets choose the bucket or service.
+##     See "Setting up Supabase" in the docs site (docs/).
+##   - Without it (`authentication: { type: none }`, development only),
+##     recordings are kept in memory and gone on reload.
 ##
-local_backup: false
-
-## Backend: memory configuration. Persists recordings and metadata in memory
-## only, for development or unit-testing purposes.
-##
-backend:
-  type: memory
-
-## Backend: local configuration. Persists recordings on the speaker's local
-## drive. Firefox and Safari are not supported, and that failure is not yet
-## handled gracefully.
-##
-# backend:
-#   type: local
-
-## Backend: S3 configuration. Persists recordings in S3 API-compatible storage.
-## Confirmed to work with the following providers:
-##
-##   - Supabase Storage
-##   - CloudFlare R2
-##   - DigitalOcean Spaces
-##   - Garage (open source)
-##
-## `bucket` is the name of your bucket, often user-generated during the creation
-## process.
-##
-## `prefix` acts as the root folder name.
-##
-## `force_path_style` uses URLs like `endpoint/bucket/key` instead of
-## `bucket.endpoint/key`; enable it for S3-compatible providers that require
-## path-style requests.
-##
-##  `endpoint`, `region`, `access_key_id` and `secret_access_key` are available
-##  from the S3 service provider.
-##
-# backend:
-#   type: s3
-#   endpoint: https://nbgfcfkvyxomazghboia.storage.supabase.co/storage/v1/s3
-#   bucket: default
-#   prefix: community-name
-#   region: ca-central-1
-#   access_key_id:
-#   secret_access_key:
-#   force_path_style: true
+## device_copy: also save each recording to a folder on the speaker's computer.
+##   off      - never (the default).
+##   optional - speakers choose, with a toggle on the Record page.
+##   always   - every speaker is asked to pick a folder.
+##   Only Chrome and Edge support this; other browsers explain that they can't.
+storage:
+  device_copy: off
 
 ## Authentication: Supabase configuration. Provides user authentication services.
 ##
