@@ -243,7 +243,7 @@ holds no storage credentials:
     sign-in address; Google sends the coordinator back to the broker's
     `/drive-callback`, which swaps the code for a refresh token, creates the folder
     (or keeps it, for the same account), saves the connection and returns to the Admin
-    page with `?drive=connected|cancelled|failed`. Scope `drive.file` (only files the
+    page with `?drive=connected|cancelled|not_allowed|failed`. Before saving, it checks the person who started the sign-in is still an active coordinator. Scope `drive.file` (only files the
     app creates) plus `openid email` for the account name. The sign-in `state` is a
     signed, 10-minute token (`backends/signed.ts`, now shared with transfer links;
     each token names its purpose). The refresh token is kept in **Supabase Vault**;
@@ -1193,7 +1193,7 @@ justifications for the tables now in the live database.
 
 ### `supabase/functions/storage/backends/google-drive-connection.ts`
 
-- **QUESTION:** finishing the sign-in doesn't re-check that the person is still a coordinator; the signed state only proves a coordinator started it within the last 10 minutes. Assumed that's enough.
+- ~~**QUESTION:** finishing the sign-in doesn't re-check that the person is still a coordinator.~~ **Resolved (2026-12-02):** it now does. Google's redirect doesn't carry the app sign-in, so the broker looks up the person named in the signed state and only saves the connection if they're still an active coordinator; otherwise the Admin page says "Only coordinators can connect Google Drive." (`?drive=not_allowed`).
 
 ### `StorageAdaptor/src/google-drive-folder.ts`
 

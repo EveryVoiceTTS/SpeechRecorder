@@ -90,7 +90,7 @@ export async function startDriveConnection(
 /**
  * Step 2: Google has sent the coordinator back. Saves the connection and
  * sends them on to the Admin page, with `?drive=connected` (or `cancelled`,
- * or `failed`) for it to show.
+ * `not_allowed` or `failed`) for it to show.
  */
 export async function finishDriveConnection(
   admin: SupabaseClient,
@@ -114,6 +114,13 @@ export async function finishDriveConnection(
   if (!code) return backTo("cancelled"); // e.g. they pressed Cancel at Google
 
   try {
+    // Google's redirect doesn't carry the app sign-in, so check the person
+    // who started this (named in the signed state) is still an active
+    // coordinator: their role could have been removed in the meantime.
+    if (!(await isActiveCoordinator(admin, signIn.userId))) {
+      return backTo("not_allowed");
+    }
+
     const tokens = await googleTokens({
       grant_type: "authorization_code",
       code,
@@ -136,8 +143,6 @@ export async function finishDriveConnection(
       );
     }
 
-    // QUESTION: should this check the person is still a coordinator? The
-    // state proves a coordinator started this within the last 10 minutes.
     const { error } = await admin.rpc("save_drive_connection", {
       p_refresh_token: tokens.refresh_token,
       p_root_folder_id: rootFolderId,
@@ -155,6 +160,20 @@ export async function finishDriveConnection(
     console.error(error);
     return backTo("failed");
   }
+}
+
+/** Whether this account is active and has the coordinator role. */
+async function isActiveCoordinator(
+  admin: SupabaseClient,
+  userId: string,
+): Promise<boolean> {
+  const { data, error } = await admin
+    .from("profile")
+    .select("status, roles")
+    .eq("id", userId)
+    .maybeSingle();
+  if (error) throw error;
+  return data?.status === "active" && data.roles.includes("coordinator");
 }
 
 /** The saved connection, or null if nobody has connected Google Drive. */

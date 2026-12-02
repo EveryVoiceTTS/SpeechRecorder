@@ -11,6 +11,7 @@ import { StorageConnectionService } from '../../../core/services/storage-connect
 const RETURN_MESSAGES: Record<string, string> = {
   connected: 'Google Drive is connected.',
   cancelled: 'Connecting Google Drive was cancelled.',
+  not_allowed: 'Only coordinators can connect Google Drive.',
   failed: "Google Drive couldn't be connected. Please try again.",
 };
 
