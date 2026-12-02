@@ -3,33 +3,72 @@ import {
   HealthStatus,
   LocalStorageAdaptor,
   StorageAdaptor,
-  TeeStorageAdaptor,
 } from '@speech-recorder/storage-adaptor';
+
+/**
+ * The upload failed, but the recordings were saved on this computer. The batch
+ * still counts as not saved (no clip records are written), so the speaker can
+ * submit it again.
+ */
+export class SavedOnDeviceOnlyError extends Error {
+  constructor(uploadError: unknown) {
+    const reason = uploadError instanceof Error ? uploadError.message : String(uploadError);
+    super(
+      `Couldn't upload your recordings (${reason}), but a copy was saved on this computer. ` +
+        'Try submitting again.',
+      { cause: uploadError },
+    );
+    this.name = 'SavedOnDeviceOnlyError';
+  }
+}
 
 /**
  * Saves to the remote adaptor, and also to a folder on this device whenever
  * `copyToDevice()` says so. The check happens on every save, so a speaker can
  * switch the copy on or off without reloading.
  *
- * TODO: the device copy still writes the old per-speaker metadata file. It
- * should write the same per-clip JSON the storage broker writes (status.md §3).
+ * A save only succeeds once the upload does: the device copy is extra, never a
+ * replacement. (It doesn't use TeeStorageAdaptor, which reports success when
+ * only the local copy was written and retries the upload later.)
+ *
+ * TODO: the device copy still writes the old per-speaker metadata file, and a
+ * resubmitted batch adds its entries again. It should write the same per-clip
+ * JSON the storage broker writes (status.md §3).
+ * TODO: tell the speaker when the device copy fails but the upload works; for
+ * now that is only logged.
  */
 export class DeviceCopyStorageAdaptor implements StorageAdaptor {
-  private readonly withDeviceCopy: StorageAdaptor;
+  private readonly device = new LocalStorageAdaptor();
 
   constructor(
     private readonly remote: StorageAdaptor,
     private readonly copyToDevice: () => boolean,
-  ) {
-    this.withDeviceCopy = new TeeStorageAdaptor(new LocalStorageAdaptor(), remote);
-  }
+  ) {}
 
   saveRecording(clip: ClipRecord): Promise<void> {
-    return this.current().saveRecording(clip);
+    return this.batchSaveRecordings([clip]);
   }
 
-  batchSaveRecordings(clips: ClipRecord[]): Promise<void> {
-    return this.current().batchSaveRecordings(clips);
+  async batchSaveRecordings(clips: ClipRecord[]): Promise<void> {
+    if (!this.copyToDevice()) {
+      return this.remote.batchSaveRecordings(clips);
+    }
+
+    // The device copy goes first: choosing a folder must happen right after the
+    // speaker's click, before any network wait.
+    const savedOnDevice = await this.device.batchSaveRecordings(clips).then(
+      () => true,
+      (error: unknown) => {
+        console.warn("Couldn't save a copy on this device:", error);
+        return false;
+      },
+    );
+
+    try {
+      await this.remote.batchSaveRecordings(clips);
+    } catch (error) {
+      throw savedOnDevice ? new SavedOnDeviceOnlyError(error) : error;
+    }
   }
 
   /** The status icon reports the remote storage, which every save depends on. */
@@ -42,9 +81,5 @@ export class DeviceCopyStorageAdaptor implements StorageAdaptor {
       return Promise.reject(new Error('This storage cannot play recordings back.'));
     }
     return this.remote.getRecordingUrl(clipId);
-  }
-
-  private current(): StorageAdaptor {
-    return this.copyToDevice() ? this.withDeviceCopy : this.remote;
   }
 }

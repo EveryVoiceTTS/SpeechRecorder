@@ -9,7 +9,7 @@ import { SupabaseClient } from '@supabase/supabase-js';
 
 import { ConfigService } from '../services/config';
 import { SUPABASE_CLIENT } from '../supabase/supabase-client.token';
-import { DeviceCopyStorageAdaptor } from './device-copy-storage-adaptor';
+import { DeviceCopyStorageAdaptor, SavedOnDeviceOnlyError } from './device-copy-storage-adaptor';
 import { provideStorageAdaptor } from './provide-storage-adaptor';
 import { STORAGE_ADAPTOR } from './storage-adaptor.token';
 
@@ -62,6 +62,57 @@ describe('DeviceCopyStorageAdaptor', () => {
     expect(await new DeviceCopyStorageAdaptor(remote, () => true).healthCheck()).toEqual({
       ok: false,
       message: 'offline',
+    });
+  });
+
+  describe('with the device copy on', () => {
+    function adaptorWith(remoteFails: boolean, deviceFails: boolean) {
+      const remote = new MemoryStorageAdaptor();
+      if (remoteFails) {
+        vi.spyOn(remote, 'batchSaveRecordings').mockRejectedValue(new Error('broker down'));
+      }
+      const adaptor = new DeviceCopyStorageAdaptor(remote, () => true);
+      const device = (adaptor as unknown as { device: StorageAdaptor }).device;
+      const deviceSave = vi.spyOn(device, 'batchSaveRecordings');
+      if (deviceFails) {
+        deviceSave.mockRejectedValue(new Error('no folder'));
+      } else {
+        deviceSave.mockResolvedValue();
+      }
+      vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+      return { adaptor, remote, deviceSave };
+    }
+
+    it('saves to the device and the remote storage', async () => {
+      const { adaptor, remote, deviceSave } = adaptorWith(false, false);
+
+      await adaptor.batchSaveRecordings([clip]);
+
+      expect(deviceSave).toHaveBeenCalledWith([clip]);
+      expect(remote.recordings.get('c1')).toBe(clip);
+    });
+
+    it('fails, saying the copy is on the device, when only the upload fails', async () => {
+      const { adaptor } = adaptorWith(true, false);
+
+      const failure = adaptor.batchSaveRecordings([clip]);
+
+      await expect(failure).rejects.toBeInstanceOf(SavedOnDeviceOnlyError);
+      await expect(failure).rejects.toThrow('saved on this computer');
+    });
+
+    it('reports the upload error as is when the device copy failed too', async () => {
+      const { adaptor } = adaptorWith(true, true);
+
+      await expect(adaptor.batchSaveRecordings([clip])).rejects.toThrow('broker down');
+    });
+
+    it('still succeeds when only the device copy fails', async () => {
+      const { adaptor, remote } = adaptorWith(false, true);
+
+      await adaptor.batchSaveRecordings([clip]);
+
+      expect(remote.recordings.get('c1')).toBe(clip);
     });
   });
 });

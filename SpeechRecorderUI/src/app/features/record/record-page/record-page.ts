@@ -12,6 +12,7 @@ import { AudioRecorderService } from '../../../core/services/audio-recorder';
 import { ClipService } from '../../../core/services/clip';
 import { ConfigService } from '../../../core/services/config';
 import { PromptService } from '../../../core/services/prompt';
+import { SavedOnDeviceOnlyError } from '../../../core/storage/device-copy-storage-adaptor';
 
 import { BatchProgress, SlotStatus } from '../batch-progress/batch-progress';
 import { DeviceCopyToggle } from '../device-copy-toggle/device-copy-toggle';
@@ -240,7 +241,12 @@ export class RecordPage {
       await this.clipService.submitRecordings(speakerId, takes);
     } catch (error) {
       this.status.set('active');
-      this.snackBar.open(`Couldn't save your recordings: ${messageOf(error)}`, 'Dismiss');
+      this.snackBar.open(
+        error instanceof SavedOnDeviceOnlyError
+          ? error.message
+          : `Couldn't save your recordings: ${messageOf(error)}`,
+        'Dismiss',
+      );
       return;
     }
 
