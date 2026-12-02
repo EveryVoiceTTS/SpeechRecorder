@@ -23,7 +23,7 @@ is 1.05 MB, so the 500 kB warning budget still fires; the error ceiling is 1500 
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 48 files, 186 tests. `StorageAdaptor/`:
+adaptors now. `ng test` passes: 50 files, 192 tests. `StorageAdaptor/`:
 `npm test` passes (11 files, 117 tests); `npm run typecheck`, `npm run lint` and
 `npm run build` pass.
 
@@ -490,31 +490,56 @@ public sign-up, and coordinators never set passwords.
     waiting. Speakers total 22 clips, matching 22 reviews. Not yet looked at in a browser.
 
 **Export** (`features/export/`, route `/export`, coordinators; built 2026-12-02,
-PRD 5.4 Option A and 6.5). Decisions from 2026-12-02: exports are **metadata only**,
-written to storage; formats are **EveryVoice and JSON**; **valid clips** always, with
-checkboxes to add unreviewed and invalid ones; filters for **languages, datasets and
-speakers** (none chosen means all).
+PRD 5.4 Option A and 6.5). Decisions from 2026-12-02: formats are **EveryVoice and JSON**;
+**valid clips** always, with checkboxes to add unreviewed and invalid ones; filters for
+**languages, datasets, speakers and a recording date range** (none chosen means all); a
+**zip download built in the browser**, with a **flat layout** option (`wavs/<clip id>.wav`
+instead of `recordings/<prompt id>/<clip id>.wav`); **every export also logs its metadata
+to storage, naming who made it**; **Chrome/Edge stream big zips to disk; Firefox/Safari
+are capped at 1 GB**.
 
-- "Create export" calls `exportDataset()` on the broker adaptor. The broker (coordinators
-  only) writes `exports/<time>/` with:
+- Two buttons: "Prepare zip" and "Save list to storage only". Both call `exportDataset()`
+  on the broker adaptor; the broker (coordinators only) writes `exports/<time>/` with:
   - `metadata.psv`: EveryVoice columns as in `StorageAdaptor/mock/exportExamples.ts`
     (`basename|raw_text|speaker|id|text|language|dataset|domain|source`). `basename` is
-    the audio path from the storage root without `.wav`; `raw_text` is the text shown;
-    `text` is the corrected text if any; `domain` is the category; `source` the
+    relative to the audio folder without `.wav`: the root for the nested layout
+    (`recordings/12/<clip id>`), `wavs/` for the flat one (`<clip id>`). `raw_text` is the
+    text shown; `text` the corrected text if any; `domain` the category; `source` the
     dataset's source. `|` and line breaks inside values become spaces.
-  - `clips.json` (every field, including the review), `people.json` (speaker and
-    reviewer ids → display names), and a `README.txt` with the filters used.
+  - `clips.json` (every field, including the review), `people.json` (speaker, reviewer and
+    exporter ids → display names), `export.json` (who made it, when, the filters, the zip
+    layout if any), and a `README.txt`.
+- With a zip, the reply also carries a **zip plan**: the same metadata laid out for the
+  zip, a signed link (1 hour) to each clip's audio, and the estimated size (from duration
+  and sample rate). `features/export/export-zip.ts` builds the zip with `client-zip`
+  (stored, not compressed), downloading clips one at a time; if a link has expired it asks
+  for a fresh one (`getRecordingUrl`). Clips without audio are listed in
+  `missing-audio.txt`. Chrome/Edge write to a file chosen with `showSaveFilePicker`;
+  other browsers build a Blob in memory and refuse zips over 1 GB.
+- `ZipDownload` (`features/export/zip-download/`) shows the size and the barriers before
+  saving: egress allowance, disk space, keeping the tab open, the browser limit, with a
+  link to the "Exporting recordings" docs page (`docs/docs/exporting.md`). It shows
+  progress ("Adding recording 41 of 230…").
+- Dates are days in the coordinator's time zone (`core/dates.ts`, shared with Review),
+  sent as instants; the upper bound is the start of the day after the end date.
 - Fixed 2026-12-02: the page said "Exporting needs a Supabase project" even with Supabase,
   because the device-copy wrapper (`DeviceCopyStorageAdaptor`) didn't pass
   `exportDataset()` on to the broker. It does now, and the page's availability depends
   only on Supabase being configured.
-- The page lists the files with 10-minute download links. An export with no matching
-  clips writes nothing and says so.
-- Selection is the SQL function `export_clips()` (service role only,
-  `20261202130000_export_clips.sql`), fetched in pages of 1,000.
-- **QUESTION:** does EveryVoice accept basenames with folders in them
-  (`recordings/12/<clip id>`)? If not, exports need flat audio names.
-- **TODO:** list earlier exports on the page; try the page in a browser.
+- The page lists the logged files with 10-minute download links. An export with no
+  matching clips writes nothing and says so.
+- Selection is the SQL function `export_clips()` (service role only; date range added in
+  `20261202140000_export_date_range.sql`), fetched in pages of 1,000. Applied to the
+  scratch pad; the date filter checked in SQL. **Not yet tried in a browser.**
+- ~~**QUESTION:** does EveryVoice accept basenames with folders in them?~~ **Resolved
+  (2026-12-02):** yes, it handles nested layouts; the flat layout is an option anyway.
+- **QUESTION:** the app can't see how much egress allowance is left (that needs the
+  provider's account access), so it only warns. Should it also count what it has exported
+  this month (e.g. an export log table)?
+- **TODO:** list earlier exports on the page.
+- **TODO:** download the next clip while the current one is written into the zip (faster).
+- **TODO:** zip downloads for S3/WebDAV/Google Drive need the broker's read path for those
+  backends (presigned links for S3; pass-through for WebDAV and Drive).
 
 **Daily snapshot** (2026-12-02, `20261202130100_daily_snapshot.sql`). A Supabase Cron
 job (`daily-storage-snapshot`, 09:00 UTC) calls the broker's `snapshot` action through
@@ -759,8 +784,8 @@ justifications for the tables now in the live database.
 - **Without Supabase, prompts are mock data with no history**, so recorded and skipped
   prompts come back in later batches.
 - **Skips have no "suggested correction" field yet**, although `prompt_skip_record.suggestion` exists.
-- **Exports are metadata only**: coordinators download the audio with their storage
-  provider's tools. There's no list of earlier exports yet.
+- **Export zips are built in the browser**, one clip at a time; Firefox and Safari are
+  limited to 1 GB. There's no list of earlier exports yet, and no count of egress used.
 - **Usage statistics are basic.** They have no date-range picker or export, and refresh
   when the page is opened, not live.
 - **Review playback has no waveform yet** (PRD 6.4), and there are no keyboard
@@ -924,7 +949,15 @@ justifications for the tables now in the live database.
 
 ### `supabase/functions/storage/export.ts`
 
-- **QUESTION:** does EveryVoice accept basenames with folders in them (`recordings/12/<clip id>`)? If not, exports need flat audio names.
+- ~~**QUESTION:** does EveryVoice accept basenames with folders in them (`recordings/12/<clip id>`)?~~ **Resolved (2026-12-02):** yes; a flat `wavs/` layout is offered for zips too.
+
+### `src/app/features/export/export-zip.ts`
+
+- **TODO:** download the next clip while the current one is written, to go faster.
+
+### `src/app/features/export/zip-download/zip-download.ts`
+
+- **QUESTION:** the app can't see how much of the egress allowance is left, so it only warns. Should the app also count what it has exported this month?
 
 ### `src/app/core/models/prompt.ts`
 

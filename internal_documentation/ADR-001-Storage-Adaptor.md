@@ -284,10 +284,15 @@ also uses Supabase for sign-in.
   stay in the package for now; their code moves into the broker as it gains those
   backends. `memory` (development) and `local` (the device copy) remain browser-side.
 
-- **Exports and snapshots are metadata only.** They point at the audio already in
-  `recordings/` instead of copying it. An export (from the Export page) writes
-  EveryVoice `metadata.psv`, `clips.json`, `people.json` and a `README.txt` to
-  `exports/<time>/`. The daily snapshot writes every clip with its review, the
+- **Exports and snapshots in storage are metadata only.** They point at the audio
+  already in `recordings/` instead of copying it. An export (from the Export page)
+  writes EveryVoice `metadata.psv`, `clips.json`, `people.json`, `export.json` (who
+  made it) and a `README.txt` to `exports/<time>/`, as a log.
+- **Export zips are built in the coordinator's browser.** The broker returns the
+  metadata and a short-lived read link per clip; the browser downloads each clip and
+  streams it into a zip (to disk in Chrome/Edge; in memory, up to 1 GB, elsewhere).
+  This avoids Edge Function time and memory limits and works with any backend that the
+  broker can read from (signed links, or passing bytes through for WebDAV and Drive). The daily snapshot writes every clip with its review, the
   prompts, datasets, languages, categories and `people.json` to
   `metadata/snapshot-<date>/`, keeping the last 30.
 

@@ -21,8 +21,11 @@
  * - download: { clipId } -- reviewers and coordinators. Returns a signed GET
  *             link to the clip's audio, valid for a few minutes.
  * - health:   {} -- any active signed-in user. Checks the bucket is reachable.
- * - export:   { filters } -- coordinators. Writes an export (metadata only)
- *             to `exports/<time>/` and returns short-lived links to its files.
+ * - export:   { filters } -- coordinators. Writes an export's metadata to
+ *             `exports/<time>/` (a log, naming who made it) and returns
+ *             short-lived links to its files. With `filters.zipLayout`, also
+ *             returns a zip plan: the metadata for the zip and a link to each
+ *             clip's audio, for the browser to build the zip.
  * - snapshot: {} -- the daily Supabase Cron job only, identified by the
  *             `x-snapshot-secret` header (the SNAPSHOT_SECRET function secret).
  *             Writes `metadata/snapshot-<date>/`. See export.ts.
@@ -39,8 +42,10 @@ import {
 } from "npm:@supabase/supabase-js@2.112.3";
 
 import {
-  type ExportFilters,
+  type ExportRequest,
+  type Person,
   type ReviewFilter,
+  type ZipLayout,
   writeExport,
   writeSnapshot,
 } from "./export.ts";
@@ -130,7 +135,8 @@ Deno.serve(async (request) => {
         await requireAnyRole(caller.client, ["coordinator"]);
         const result = await writeExport(
           root,
-          parseFilters(body.filters),
+          parseExportRequest(body.filters),
+          await personFor(caller.id),
           new Date(),
         );
         return json({ ...result, files: await exportLinks(result) });
@@ -285,7 +291,18 @@ async function exportLinks(result: { folder: string; files: string[] }) {
   );
 }
 
-function parseFilters(filters: unknown): ExportFilters {
+/** The caller's id and display name, for the export log. */
+async function personFor(id: string): Promise<Person> {
+  const { data, error } = await admin
+    .from("profile")
+    .select("id, display_name")
+    .eq("id", id)
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+function parseExportRequest(filters: unknown): ExportRequest {
   const f = (filters ?? {}) as Record<string, unknown>;
   const allowed: ReviewFilter[] = ["valid", "invalid", "unreviewed"];
   const statuses = Array.isArray(f.statuses)
@@ -296,11 +313,31 @@ function parseFilters(filters: unknown): ExportFilters {
   }
   const ids = (value: unknown) =>
     Array.isArray(value) && value.length > 0 ? value.map(String) : null;
+  const instant = (value: unknown) => {
+    if (value === undefined || value === null || value === "") return null;
+    const time = new Date(String(value));
+    if (Number.isNaN(time.getTime())) {
+      throw new BrokerError("The date range isn't valid.");
+    }
+    return time.toISOString();
+  };
+  const layouts: ZipLayout[] = ["nested", "flat"];
+  if (
+    f.zipLayout !== undefined &&
+    !layouts.includes(f.zipLayout as ZipLayout)
+  ) {
+    throw new BrokerError("Unknown zip layout.");
+  }
   return {
-    statuses,
-    languageIds: ids(f.languageIds),
-    datasetIds: ids(f.datasetIds),
-    speakerIds: ids(f.speakerIds),
+    filters: {
+      statuses,
+      languageIds: ids(f.languageIds),
+      datasetIds: ids(f.datasetIds),
+      speakerIds: ids(f.speakerIds),
+      recordedFrom: instant(f.recordedFrom),
+      recordedBefore: instant(f.recordedBefore),
+    },
+    zipLayout: (f.zipLayout as ZipLayout | undefined) ?? null,
   };
 }
 

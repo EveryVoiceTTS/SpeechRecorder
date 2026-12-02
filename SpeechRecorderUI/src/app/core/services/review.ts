@@ -2,6 +2,7 @@ import { inject, Service } from '@angular/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { AuthenticationStateService } from '../auth/authentication-state.service';
+import { startOfDay, startOfNextDay } from '../dates';
 import {
   ClipSpeaker,
   ReviewableClip,
@@ -142,12 +143,4 @@ function toReviewableClip(row: ClipOverviewRow): ReviewableClip {
     speakerName: row.speaker_name,
     reviewerName: row.reviewer_name,
   };
-}
-
-function startOfDay(day: Date): Date {
-  return new Date(day.getFullYear(), day.getMonth(), day.getDate());
-}
-
-function startOfNextDay(day: Date): Date {
-  return new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
 }

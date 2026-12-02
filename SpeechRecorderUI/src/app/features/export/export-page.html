@@ -2,7 +2,7 @@
   <mat-card-header>
     <h1 mat-card-title>Export</h1>
     <mat-card-subtitle>
-      Write an EveryVoice-format list of recordings to your storage.
+      Make an EveryVoice-format dataset, as a zip to download or as a list in your storage.
     </mat-card-subtitle>
   </mat-card-header>
 
@@ -56,9 +56,29 @@
             }
           </mat-select>
         </mat-form-field>
+
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
+          <mat-label>Recorded between</mat-label>
+          <mat-date-range-input [rangePicker]="picker">
+            <input
+              matStartDate
+              placeholder="Start date"
+              [value]="from()"
+              (dateChange)="from.set($event.value)"
+            />
+            <input
+              matEndDate
+              placeholder="End date"
+              [value]="to()"
+              (dateChange)="to.set($event.value)"
+            />
+          </mat-date-range-input>
+          <mat-datepicker-toggle matIconSuffix [for]="picker" />
+          <mat-date-range-picker #picker />
+        </mat-form-field>
       </div>
 
-      <div class="export-page__statuses">
+      <div class="export-page__checkboxes">
         <mat-checkbox
           [checked]="includeUnreviewed()"
           (change)="includeUnreviewed.set($event.checked)"
@@ -68,15 +88,36 @@
         <mat-checkbox [checked]="includeInvalid()" (change)="includeInvalid.set($event.checked)">
           Also include clips marked invalid
         </mat-checkbox>
+        <mat-checkbox [checked]="flatLayout()" (change)="flatLayout.set($event.checked)">
+          Zip: put all audio in one <code>wavs/</code> folder
+        </mat-checkbox>
       </div>
 
-      <button type="button" matButton="filled" [disabled]="exporting()" (click)="createExport()">
+      <div class="export-page__actions">
+        <button
+          type="button"
+          matButton="filled"
+          [disabled]="exporting()"
+          (click)="createExport(true)"
+        >
+          Prepare zip
+        </button>
+        <button
+          type="button"
+          matButton="outlined"
+          [disabled]="exporting()"
+          (click)="createExport(false)"
+        >
+          Save list to storage only
+        </button>
         @if (exporting()) {
-          Exporting&hellip;
-        } @else {
-          Create export
+          <span aria-live="polite">Exporting&hellip;</span>
         }
-      </button>
+      </div>
+      <p class="export-page__hint">
+        Either way, the export's metadata and who made it are saved to <code>exports/</code> in your
+        storage, as a log.
+      </p>
 
       @if (error(); as message) {
         <p class="export-page__error" role="alert">Couldn't create the export: {{ message }}</p>
@@ -88,9 +129,8 @@
             <p>No clips match these choices, so nothing was written.</p>
           } @else {
             <p>
-              Exported {{ done.clipCount }} {{ done.clipCount === 1 ? 'clip' : 'clips' }} to
-              <code>{{ done.folder }}/</code> in your storage. The audio stays in
-              <code>recordings/</code>; the files below point to it.
+              Exported {{ done.clipCount }} {{ done.clipCount === 1 ? 'clip' : 'clips' }}. The list
+              is saved in <code>{{ done.folder }}/</code> in your storage:
             </p>
             <ul class="export-page__files">
               @for (file of done.files; track file.name) {
@@ -103,6 +143,10 @@
               }
             </ul>
             <p class="export-page__hint">These download links work for 10 minutes.</p>
+
+            @if (done.zip; as zip) {
+              <app-zip-download [plan]="zip" [fileName]="zipName(done.folder)" />
+            }
           }
         </section>
       }

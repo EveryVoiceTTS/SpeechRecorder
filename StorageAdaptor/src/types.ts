@@ -34,6 +34,13 @@ export type AudioMetadata = Omit<ClipRecord, "audioData">;
 export type ReviewStatusFilter = "valid" | "invalid" | "unreviewed";
 
 /**
+ * Where an export zip puts the audio:
+ * - nested: as in storage, `recordings/<prompt id>/<clip id>.wav`;
+ * - flat: all in `wavs/<clip id>.wav`.
+ */
+export type ZipLayout = "nested" | "flat";
+
+/**
  * What to export. Empty or missing id lists mean "all". Every export writes
  * EveryVoice `metadata.psv` and `clips.json` (decided 2026-12-02).
  */
@@ -42,14 +49,33 @@ export interface ExportOptions {
   languageIds?: string[];
   datasetIds?: string[];
   speakerIds?: string[];
+  /** Clips recorded at or after this instant (ISO 8601). */
+  recordedFrom?: string;
+  /** Clips recorded before this instant (ISO 8601). */
+  recordedBefore?: string;
+  /** Also plan a zip download with the audio, laid out this way. */
+  zipLayout?: ZipLayout;
+}
+
+/** What the browser needs to build an export zip. */
+export interface ExportZipPlan {
+  layout: ZipLayout;
+  /** Metadata files, laid out to match the audio. */
+  files: { name: string; content: string }[];
+  /** Each clip's place in the zip, and a short-lived link to its audio (null if it's missing). */
+  audio: { clipId: string; path: string; url: string | null }[];
+  /** The audio's total size, estimated from durations and sample rates. */
+  estimatedBytes: number;
 }
 
 export interface ExportResult {
   /** The export's folder, relative to the storage root. */
   folder: string;
   clipCount: number;
-  /** The export's files, with short-lived download links. */
+  /** The metadata files written to storage, with short-lived download links. */
   files: { name: string; url: string }[];
+  /** Present when `zipLayout` was given and some clips matched. */
+  zip?: ExportZipPlan;
 }
 
 /** A clip has a record but no audio in storage (e.g. recorded before the broker). */

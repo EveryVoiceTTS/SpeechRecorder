@@ -1,0 +1,73 @@
+<section class="zip-download" aria-labelledby="zip-download-title">
+  <h2 id="zip-download-title" class="zip-download__title">Zip download</h2>
+  <p>
+    {{ plan().audio.length | number }} recordings, about <strong>{{ size() }}</strong
+    >, with the audio in
+    @if (plan().layout === 'flat') {
+      one <code>wavs/</code> folder.
+    } @else {
+      <code>recordings/</code> folders, as in storage.
+    }
+  </p>
+
+  @if (tooBigForThisBrowser()) {
+    <p class="zip-download__blocked" role="alert">
+      This browser builds zips in memory, so it can't make one this big (over 1 GB). Use Chrome or
+      Edge, which save the zip to disk as it's built, or choose fewer clips.
+    </p>
+  } @else {
+    <ul class="zip-download__notes">
+      <li>
+        Downloading it uses about {{ size() }} of your storage's data transfer allowance (often
+        called "egress"). Most plans include a monthly amount and charge or slow down beyond it, so
+        check your usage before large or repeated downloads.
+      </li>
+      <li>You'll need about {{ size() }} free on this computer.</li>
+      <li>
+        Keep this tab open and the computer awake until it finishes. On a slow connection this can
+        take a while.
+      </li>
+      @if (!streamsToDisk) {
+        <li>
+          This browser builds the zip in memory, which limits it to 1 GB. Chrome and Edge save it to
+          disk as it's built.
+        </li>
+      }
+    </ul>
+    <p>
+      <a [href]="docsUrl">More about exports and their limits</a>
+    </p>
+
+    <button type="button" matButton="filled" [disabled]="state() === 'saving'" (click)="save()">
+      <mat-icon>download</mat-icon>
+      Save zip
+    </button>
+  }
+
+  @if (state() === 'saving') {
+    <div class="zip-download__progress">
+      <mat-progress-bar
+        mode="determinate"
+        [value]="(done() / plan().audio.length) * 100"
+        aria-label="Zip progress"
+      />
+      <p aria-live="polite">
+        Adding recording {{ done() | number }} of {{ plan().audio.length | number }}&hellip;
+      </p>
+    </div>
+  }
+  @if (state() === 'saved') {
+    <p aria-live="polite">
+      Saved {{ fileName() }}.
+      @if (missing() > 0) {
+        {{ missing() }} {{ missing() === 1 ? "recording's" : "recordings'" }} audio wasn't in
+        storage; they're listed in <code>missing-audio.txt</code> in the zip.
+      }
+    </p>
+  }
+  @if (error(); as message) {
+    <p class="zip-download__blocked" role="alert">
+      The zip couldn't be finished: {{ message }} Any partly written file is incomplete; try again.
+    </p>
+  }
+</section>

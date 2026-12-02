@@ -3,11 +3,16 @@
 
 /**
  * Exports and daily snapshots (decided 2026-12-02; see the ADR-001 amendment).
- * Both write metadata only: they point at the audio already in
- * `recordings/{prompt_id}/{clip_id}.wav` instead of copying it.
  *
- * - An export (`exports/<time>/`) is what a coordinator asks for on the Export
- *   page: EveryVoice `metadata.psv`, `clips.json`, `people.json`, `README.txt`.
+ * - An export is what a coordinator asks for on the Export page. Its metadata
+ *   (EveryVoice `metadata.psv`, `clips.json`, `people.json`, `export.json`,
+ *   `README.txt`) is always written to `exports/<time>/` in storage, as a log
+ *   of who exported what and when. It points at the audio already in
+ *   `recordings/{prompt_id}/{clip_id}.wav` instead of copying it.
+ * - If the coordinator asked for a zip, the reply also carries a "zip plan":
+ *   the same metadata laid out for the zip, and a link to each clip's audio.
+ *   The browser downloads the audio and builds the zip itself, so its size
+ *   isn't limited by this function's time and memory limits.
  * - A snapshot (`metadata/snapshot-<date>/`) is written every day, so the
  *   storage keeps a recent copy of everything that lives only in the database:
  *   every clip with its review, the prompts, datasets, languages, categories,
@@ -18,11 +23,43 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2.112.3";
 
 export type ReviewFilter = "valid" | "invalid" | "unreviewed";
 
+/**
+ * Where a zip puts the audio:
+ * - nested: as in storage, `recordings/<prompt id>/<clip id>.wav`;
+ * - flat: all in `wavs/<clip id>.wav`.
+ */
+export type ZipLayout = "nested" | "flat";
+
 export interface ExportFilters {
   statuses: ReviewFilter[];
   languageIds: string[] | null;
   datasetIds: string[] | null;
   speakerIds: string[] | null;
+  /** Instants (ISO 8601); `recordedBefore` is exclusive. */
+  recordedFrom: string | null;
+  recordedBefore: string | null;
+}
+
+export interface ExportRequest {
+  filters: ExportFilters;
+  /** Prepare a zip with this layout, or null for the storage log only. */
+  zipLayout: ZipLayout | null;
+}
+
+export interface Person {
+  id: string;
+  display_name: string;
+}
+
+/** What the browser needs to build the zip. */
+export interface ZipPlan {
+  layout: ZipLayout;
+  /** Metadata files, laid out to match the audio. */
+  files: { name: string; content: string }[];
+  /** `url` is null when the audio isn't in storage. */
+  audio: { clipId: string; path: string; url: string | null }[];
+  /** From each clip's duration and sample rate (16-bit mono WAV). */
+  estimatedBytes: number;
 }
 
 /** One row of `export_clips()`. */
@@ -48,6 +85,23 @@ interface ExportRow {
   reviewed_at: string | null;
 }
 
+/** `export.json`: who exported what, and when. */
+interface Manifest {
+  created_at: string;
+  initiated_by: Person;
+  clip_count: number;
+  storage_folder: string;
+  zip_layout: ZipLayout | null;
+  filters: {
+    review_statuses: ReviewFilter[];
+    language_ids: string[] | null;
+    dataset_ids: string[] | null;
+    speaker_ids: string[] | null;
+    recorded_from: string | null;
+    recorded_before: string | null;
+  };
+}
+
 /** Where the broker writes: a bucket and the community's folder in it. */
 export interface StorageRoot {
   admin: SupabaseClient;
@@ -58,28 +112,60 @@ export interface StorageRoot {
 const SNAPSHOTS_KEPT = 30;
 /** PostgREST returns at most this many rows per request by default. */
 const PAGE_SIZE = 1000;
+/**
+ * How long a zip's audio links work. If one expires during a long download,
+ * the browser asks for a fresh link for that clip.
+ */
+const ZIP_LINK_SECONDS = 3600;
+const WAV_HEADER_BYTES = 44;
 
-/** Writes an export; returns its folder (relative to the root) and file names. */
+/**
+ * Writes an export's metadata to storage and, if asked, plans its zip.
+ * Returns the folder (relative to the root) and the names of the files written.
+ */
 export async function writeExport(
   root: StorageRoot,
-  filters: ExportFilters,
+  request: ExportRequest,
+  initiator: Person,
   now: Date,
-): Promise<{ folder: string; clipCount: number; files: string[] }> {
-  const rows = await exportRows(root.admin, filters);
+): Promise<{
+  folder: string;
+  clipCount: number;
+  files: string[];
+  zip?: ZipPlan;
+}> {
+  const rows = await exportRows(root.admin, request.filters);
   const folder = `exports/${now.toISOString().replace(/[:.]/g, "-")}`;
   if (rows.length === 0) {
     return { folder, clipCount: 0, files: [] };
   }
 
-  const files: Record<string, string> = {
-    "metadata.psv": everyVoicePsv(rows),
-    "clips.json": json(rows.map(clipJson)),
-    "people.json": json(await people(root.admin, rows)),
-    "README.txt": exportReadme(filters, rows.length, now),
-  };
-  await writeFiles(root, folder, files);
+  const people = await peopleFor(root.admin, rows, initiator);
+  const manifest = exportManifest(request, initiator, rows.length, now, folder);
+
+  // The log in storage points at the stored audio, which is laid out "nested".
+  const log = metadataFiles(rows, people, manifest, "nested", "storage");
+  await writeFiles(root, folder, log);
   await writeRootReadme(root);
-  return { folder, clipCount: rows.length, files: Object.keys(files) };
+
+  const result = { folder, clipCount: rows.length, files: Object.keys(log) };
+  if (!request.zipLayout) {
+    return result;
+  }
+  const layout = request.zipLayout;
+  const zipFiles = metadataFiles(rows, people, manifest, layout, "zip");
+  return {
+    ...result,
+    zip: {
+      layout,
+      files: Object.entries(zipFiles).map(([name, content]) => ({
+        name,
+        content,
+      })),
+      audio: await audioLinks(root, rows, layout),
+      estimatedBytes: rows.reduce((sum, row) => sum + wavBytes(row), 0),
+    },
+  };
 }
 
 /** Writes today's snapshot and deletes snapshots older than 30 days. */
@@ -92,11 +178,13 @@ export async function writeSnapshot(
     languageIds: null,
     datasetIds: null,
     speakerIds: null,
+    recordedFrom: null,
+    recordedBefore: null,
   });
   const folder = `metadata/snapshot-${now.toISOString().slice(0, 10)}`;
   await writeFiles(root, folder, {
-    "clips.json": json(rows.map(clipJson)),
-    "people.json": json(await people(root.admin, rows)),
+    "clips.json": json(rows.map((row) => clipJson(row, "nested"))),
+    "people.json": json(await peopleFor(root.admin, rows)),
     "prompts.json": json(await allRows(root.admin, "prompt")),
     "datasets.json": json(await allRows(root.admin, "dataset")),
     "languages.json": json(await allRows(root.admin, "language")),
@@ -105,6 +193,48 @@ export async function writeSnapshot(
   await writeRootReadme(root);
   await deleteOldSnapshots(root, now);
   return { folder, clipCount: rows.length };
+}
+
+/** The files describing an export, for the storage log or for a zip. */
+function metadataFiles(
+  rows: ExportRow[],
+  people: Person[],
+  manifest: Manifest,
+  layout: ZipLayout,
+  destination: "storage" | "zip",
+): Record<string, string> {
+  return {
+    "metadata.psv": everyVoicePsv(rows, layout),
+    "clips.json": json(rows.map((row) => clipJson(row, layout))),
+    "people.json": json(people),
+    "export.json": json(manifest),
+    "README.txt": exportReadme(manifest, layout, destination),
+  };
+}
+
+function exportManifest(
+  request: ExportRequest,
+  initiator: Person,
+  clipCount: number,
+  now: Date,
+  folder: string,
+): Manifest {
+  const { filters } = request;
+  return {
+    created_at: now.toISOString(),
+    initiated_by: initiator,
+    clip_count: clipCount,
+    storage_folder: folder,
+    zip_layout: request.zipLayout,
+    filters: {
+      review_statuses: filters.statuses,
+      language_ids: filters.languageIds,
+      dataset_ids: filters.datasetIds,
+      speaker_ids: filters.speakerIds,
+      recorded_from: filters.recordedFrom,
+      recorded_before: filters.recordedBefore,
+    },
+  };
 }
 
 async function exportRows(
@@ -119,6 +249,8 @@ async function exportRows(
         p_language_ids: filters.languageIds,
         p_dataset_ids: filters.datasetIds,
         p_speaker_ids: filters.speakerIds,
+        p_recorded_from: filters.recordedFrom,
+        p_recorded_before: filters.recordedBefore,
       })
       .range(from, from + PAGE_SIZE - 1);
     if (error) throw error;
@@ -141,41 +273,50 @@ async function allRows(admin: SupabaseClient, table: string) {
   }
 }
 
-/** Display names for everyone who recorded or reviewed one of these clips. */
-async function people(admin: SupabaseClient, rows: ExportRow[]) {
-  const ids = [
-    ...new Set(
-      rows.flatMap((row) =>
-        row.reviewer_id ? [row.speaker_id, row.reviewer_id] : [row.speaker_id],
-      ),
-    ),
-  ];
-  const names: { id: string; display_name: string }[] = [];
-  for (let i = 0; i < ids.length; i += PAGE_SIZE) {
+/**
+ * Display names for everyone who recorded or reviewed one of these clips, and
+ * for whoever made the export.
+ */
+async function peopleFor(
+  admin: SupabaseClient,
+  rows: ExportRow[],
+  initiator?: Person,
+): Promise<Person[]> {
+  const ids = new Set<string>(initiator ? [initiator.id] : []);
+  for (const row of rows) {
+    ids.add(row.speaker_id);
+    if (row.reviewer_id) ids.add(row.reviewer_id);
+  }
+  const all = [...ids];
+  const names: Person[] = [];
+  for (let i = 0; i < all.length; i += PAGE_SIZE) {
     const { data, error } = await admin
       .from("profile")
       .select("id, display_name")
-      .in("id", ids.slice(i, i + PAGE_SIZE));
+      .in("id", all.slice(i, i + PAGE_SIZE));
     if (error) throw error;
     names.push(...data);
   }
   return names;
 }
 
+/** Where a clip's audio is, from the root of the storage or the zip. */
+function audioPath(row: ExportRow, layout: ZipLayout): string {
+  return layout === "flat" ? `wavs/${row.clip_id}.wav` : row.storage_path;
+}
+
 /**
  * EveryVoice's metadata file, with the columns of the team's example
- * (StorageAdaptor/mock/exportExamples.ts). `basename` is the audio's path from
- * the storage root without `.wav`, so EveryVoice's audio folder is that root.
- *
- * QUESTION: does EveryVoice accept basenames with folders in them
- * (`recordings/12/<clip id>`)? If not, the export needs flat audio names.
+ * (StorageAdaptor/mock/exportExamples.ts). `basename` is relative to the audio
+ * folder, without `.wav`: for the nested layout that folder is the root (so
+ * basenames are `recordings/12/<clip id>`); for the flat one it is `wavs/`.
  */
-function everyVoicePsv(rows: ExportRow[]): string {
+function everyVoicePsv(rows: ExportRow[], layout: ZipLayout): string {
   const header =
     "basename|raw_text|speaker|id|text|language|dataset|domain|source";
   const lines = rows.map((row) =>
     [
-      row.storage_path.replace(/\.wav$/, ""),
+      layout === "flat" ? row.clip_id : row.storage_path.replace(/\.wav$/, ""),
       row.text_recorded,
       row.speaker_id,
       row.prompt_id,
@@ -192,31 +333,59 @@ function everyVoicePsv(rows: ExportRow[]): string {
   return [header, ...lines].join("\n") + "\n";
 }
 
-function clipJson(row: ExportRow) {
-  return { ...row, audio_file: row.storage_path };
+function clipJson(row: ExportRow, layout: ZipLayout) {
+  return { ...row, audio_file: audioPath(row, layout) };
 }
 
 function exportReadme(
-  filters: ExportFilters,
-  count: number,
-  now: Date,
+  manifest: Manifest,
+  layout: ZipLayout,
+  destination: "storage" | "zip",
 ): string {
+  const { filters, initiated_by: who } = manifest;
   const list = (values: string[] | null) =>
     values ? values.join(", ") : "all";
-  return `Speech Recorder export, created ${now.toISOString()}
+  const range =
+    filters.recorded_from || filters.recorded_before
+      ? `from ${filters.recorded_from ?? "the start"} until (not including) ${filters.recorded_before ?? "now"}`
+      : "any time";
 
-${count} clips. Review status: ${filters.statuses.join(", ")}.
-Languages: ${list(filters.languageIds)}. Datasets: ${list(filters.datasetIds)}.
-Speakers: ${list(filters.speakerIds)}.
-
-The audio isn't copied here. Each clip's audio is in the storage root, at the
+  let audio: string;
+  if (destination === "storage") {
+    audio = `The audio isn't copied here. Each clip's audio is in the storage root, at the
 path given by "basename" (plus ".wav") in metadata.psv, or "audio_file" in
-clips.json.
+clips.json.`;
+    if (manifest.zip_layout) {
+      audio += `\nA zip download (${manifest.zip_layout} layout) was prepared with the same clips.`;
+    }
+  } else if (layout === "flat") {
+    audio = `The audio is in wavs/<clip id>.wav. In metadata.psv, "basename" is relative
+to the wavs/ folder.`;
+  } else {
+    audio = `The audio is in recordings/<prompt id>/<clip id>.wav, as in storage. In
+metadata.psv, "basename" is relative to this folder.`;
+  }
+
+  const missingNote =
+    destination === "zip"
+      ? `\n- missing-audio.txt (only if needed): clips whose audio wasn't in storage,
+  so they have no WAV file here.`
+      : "";
+
+  return `Speech Recorder export, created ${manifest.created_at}
+by ${who.display_name} (${who.id}).
+
+${manifest.clip_count} clips. Review status: ${filters.review_statuses.join(", ")}.
+Languages: ${list(filters.language_ids)}. Datasets: ${list(filters.dataset_ids)}.
+Speakers: ${list(filters.speaker_ids)}. Recorded: ${range}.
+
+${audio}
 
 - metadata.psv: EveryVoice metadata. "raw_text" is the text the speaker was
   shown; "text" is what they said (a reviewer's correction, if any).
 - clips.json: every field for each clip, including its review.
-- people.json: speaker and reviewer ids with their display names.
+- people.json: ids of the speakers, reviewers and exporter, with display names.
+- export.json: who made this export, when, and with which choices.${missingNote}
 `;
 }
 
@@ -235,11 +404,46 @@ metadata/snapshot-<date>/
   review (clips.json), the prompts, datasets, languages and categories, and
   the speaker and reviewer display names (people.json). The last ${SNAPSHOTS_KEPT} are kept.
 exports/<time>/
-  Exports made from the app's Export page (see the README.txt inside each).
+  A log of each export made from the app's Export page: its metadata, and who
+  made it (see the README.txt inside each).
 
 Speakers are identified by an id; people.json maps ids to display names.
 `,
   });
+}
+
+/** Short-lived links to each clip's audio, for the browser to put in the zip. */
+async function audioLinks(
+  root: StorageRoot,
+  rows: ExportRow[],
+  layout: ZipLayout,
+): Promise<ZipPlan["audio"]> {
+  const links = new Map<string, string>();
+  for (let i = 0; i < rows.length; i += PAGE_SIZE) {
+    const paths = rows
+      .slice(i, i + PAGE_SIZE)
+      .map((row) => `${root.prefix}/${row.storage_path}`);
+    const { data, error } = await root.admin.storage
+      .from(root.bucket)
+      .createSignedUrls(paths, ZIP_LINK_SECONDS);
+    if (error) throw error;
+    for (const link of data) {
+      // A missing file comes back with its own error and no link.
+      if (link.path && link.signedUrl && !link.error) {
+        links.set(link.path, link.signedUrl);
+      }
+    }
+  }
+  return rows.map((row) => ({
+    clipId: row.clip_id,
+    path: audioPath(row, layout),
+    url: links.get(`${root.prefix}/${row.storage_path}`) ?? null,
+  }));
+}
+
+function wavBytes(row: ExportRow): number {
+  const samples = Math.round((row.duration_ms / 1000) * row.sample_rate);
+  return WAV_HEADER_BYTES + samples * 2;
 }
 
 async function deleteOldSnapshots(root: StorageRoot, now: Date): Promise<void> {
@@ -249,9 +453,7 @@ async function deleteOldSnapshots(root: StorageRoot, now: Date): Promise<void> {
   const storage = root.admin.storage.from(root.bucket);
   const { data: entries, error } = await storage.list(
     `${root.prefix}/metadata`,
-    {
-      limit: 1000,
-    },
+    { limit: 1000 },
   );
   if (error) throw error;
 

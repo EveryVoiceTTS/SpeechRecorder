@@ -1,0 +1,27 @@
+.zip-download {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--mat-sys-outline-variant);
+}
+
+.zip-download__title {
+  font: var(--mat-sys-title-medium);
+  margin: 0 0 0.5rem;
+}
+
+.zip-download__notes {
+  padding-left: 1.25rem;
+  color: var(--mat-sys-on-surface-variant);
+
+  li {
+    margin-bottom: 0.25rem;
+  }
+}
+
+.zip-download__blocked {
+  color: var(--mat-sys-error);
+}
+
+.zip-download__progress {
+  margin-top: 1rem;
+}

@@ -36,9 +36,9 @@ async function render(result: ExportResult | Error, available = true) {
   await settle();
   fixture.detectChanges();
   const element = fixture.nativeElement as HTMLElement;
-  const clickCreate = async () => {
+  const clickCreate = async (label = 'Save list to storage only') => {
     Array.from(element.querySelectorAll('button'))
-      .find((b) => b.textContent?.includes('Create export'))!
+      .find((b) => b.textContent?.includes(label))!
       .click();
     await settle();
     fixture.detectChanges();
@@ -77,6 +77,26 @@ describe('ExportPage', () => {
     expect(element.textContent).toContain('Exported 3 clips');
     const link = element.querySelector('a[href="https://signed/metadata.psv"]');
     expect(link?.textContent).toContain('metadata.psv');
+  });
+
+  it('prepares a zip, with the flat layout when ticked', async () => {
+    const { element, exportDataset, clickCreate, tick } = await render({
+      folder: 'exports/2026-12-02T10-00-00-000Z',
+      clipCount: 1,
+      files: [],
+      zip: {
+        layout: 'flat',
+        files: [],
+        audio: [{ clipId: 'c1', path: 'wavs/c1.wav', url: 'https://signed/c1.wav' }],
+        estimatedBytes: 5 * 1024 ** 2,
+      },
+    });
+
+    tick('wavs/');
+    await clickCreate('Prepare zip');
+
+    expect(exportDataset.mock.calls[0][0].zipLayout).toBe('flat');
+    expect(element.querySelector('app-zip-download')?.textContent).toContain('about 5 MB');
   });
 
   it('adds unreviewed and invalid clips when ticked', async () => {
