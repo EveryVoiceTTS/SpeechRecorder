@@ -93,6 +93,9 @@ export function toAudioMetadata(clip: ClipRecord): AudioMetadata {
  * @param clip
  * @returns speaker filename based on clip record
  */
+// TODO: replace the per-speaker metadata file with one write-once JSON file per
+// clip (`recordings/{promptId}/{clipId}.json`, written by the storage broker before
+// the audio), plus a daily snapshot. Decided 2026-12-02; see status.md §3.
 export const speakerMetadataFilename = (clip: ClipRecord) =>
   `clips-${clip.speakerId}.json`;
 

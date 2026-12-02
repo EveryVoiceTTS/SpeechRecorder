@@ -4,8 +4,8 @@ import { MatCardModule } from '@angular/material/card';
 /**
  * Placeholder for dataset export (PRD 5.4, 6.5). Deferred for this first
  * pass -- see internal_documentation/implementation-plan.md section 3.
- * QUESTION: whether export should happen inside the app at all is still
- * unresolved -- see internal_documentation/implementation-plan.md open question 6.
+ * Decided 2026-12-02: export happens in the app (PRD 5.4 Option A).
+ * TODO: build it. It needs a way to read recordings back through the StorageAdaptor.
  */
 @Component({
   selector: 'app-export-page',

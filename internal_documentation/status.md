@@ -18,12 +18,12 @@ the hosted project. `supabase start` (a local stack) needs Docker, which isn't
 installed. The CLI's direct Postgres connection (ports 5432/6543) is blocked on the
 VPN, but `supabase db query --linked` still works there because it goes over HTTPS.
 
-**Build health (2026-12-01, `SpeechRecorderUI/`):** `ng build` passes. The initial bundle
+**Build health (2026-12-02, `SpeechRecorderUI/`):** `ng build` passes. The initial bundle
 is 1.29 MB, so the 500 kB warning budget still fires; the error ceiling is 1500 kB. Most of the growth since 2026-10-28 comes
 from the StorageAdaptor package (WebDAV/S3 clients) being bundled eagerly via
 `provideStorageAdaptor()`. **TODO:** lazy-load the adaptor backends so only the configured
-one is downloaded. `ng test` passes: 44 files, 160 tests. `StorageAdaptor/`:
-`npm test` passes (10 files, 108 tests); `npm run typecheck`, `npm run lint` and
+one is downloaded. `ng test` passes: 45 files, 162 tests. `StorageAdaptor/`:
+`npm test` passes (10 files, 109 tests); `npm run typecheck`, `npm run lint` and
 `npm run build` pass.
 
 **CI:** `.github/workflows/test.yml` runs on every push and pull request, on Node LTS
@@ -143,8 +143,30 @@ override the config path via a `?communityConfig=` query parameter.
 
 **Storage adaptor composition** (`src/app/core/storage/provide-storage-adaptor.ts`) —
 `STORAGE_ADAPTOR` is selected from the config's `backend.type`: `memory`, `local`, `s3`
-or `webdav` (each optionally teed with a local backup when `local_backup` is set), and
-`google_drive`, which currently falls back to the memory adaptor.
+or `webdav` (each optionally teed with a local backup when `local_backup` is set).
+`google_drive` gives an `UnavailableStorageAdaptor` (2026-12-02): saves fail and the
+storage status icon says "Google Drive storage is not available yet", instead of the
+recordings silently going to memory as before. Using `memory` with Supabase sign-in
+logs a console warning, since the clip records are saved but the audio isn't.
+
+**S3 backend tested live against Supabase Storage** (2026-12-02), through its
+S3-compatible endpoint (`https://<ref>.storage.supabase.co/storage/v1/s3`,
+`force_path_style: true`), bucket `recordings-test`, from Node with the real adaptor:
+
+- The health check passes.
+- Two batches wrote `{prefix}/recordings/{prompt_id}/{clip_id}.wav` and one
+  `{prefix}/metadata/clips-{speaker_id}.json`, and the second batch appended to it.
+- The WAV came back byte-for-byte identical.
+- The endpoint's CORS preflight allows the browser's PUT/HEAD/GET (`*` origin).
+- Wrong credentials used to report `Unknown: UnknownError` (HEAD responses have no
+  body); the S3 health check now says "authentication failed: check the access key,
+  secret and region", or that the bucket wasn't found.
+- The test objects were deleted afterwards.
+- **Browser run passed** (2026-12-02): a speaker recorded and submitted a batch, the
+  files and `clip_record.storage_path` matched, and the status icon showed bad keys and
+  offline correctly.
+  The keys in the config are the temporary, full-access S3 keys that the broker will
+  replace; see §5 question 1.
 
 **WebDAV backend** (`StorageAdaptor/src/webdav-storage-adaptor.ts`) — saves audio to
 `{root_folder}/recordings/{prompt_id}/{clip_id}.wav` and appends metadata to
@@ -632,6 +654,43 @@ justifications for the tables now in the live database.
 
 ## 3. Recently resolved
 
+- **Storage decisions** (2026-12-02):
+  - **Audio goes through a "storage broker" Edge Function** (§5 question 1). Real storage
+    credentials live only as Edge Function secrets. The function checks the caller's
+    Supabase session and role, then hands out a signed upload/download link (Supabase
+    Storage, S3) or passes the bytes through (WebDAV, Google Drive, using the
+    coordinator's server-held token). The browser gets one small adaptor that talks to
+    the broker. ADR-001 needs an amendment, since the provider-specific adaptors move to
+    the server. Not built yet.
+  - **Archival metadata lives in storage, not only in Supabase**, so audio is never
+    stored without metadata and the folder stays usable if the site goes away before
+    anyone exports:
+    - **One write-once JSON file per clip**, `recordings/{prompt_id}/{clip_id}.json`,
+      next to the `.wav`. It holds the facts fixed at recording time (clip, prompt and
+      speaker ids, the text shown, language, dataset, category, recorded time, sample
+      rate, duration, schema version). The broker writes it _before_ issuing the upload
+      link, so audio can't exist without it. It replaces the per-speaker
+      `metadata/clips-{speaker_id}.json` file, along with its read-modify-write and the
+      WebDAV locking.
+    - **Speakers appear only as UUIDs** in the per-clip files.
+    - **A daily snapshot** (`metadata/snapshot-YYYY-MM-DD.*`, written by a scheduled
+      job through the broker) holds what changes later: review status, reasons,
+      corrected text, prompt and dataset state, **and the speaker UUID → display name
+      mapping**. It shares code with the in-app Export.
+    - A `README.txt` at the storage root describes the layout and fields.
+    - **No metadata embedded in the WAV files** for now.
+  - **Only speakers record**, as the Record route already allows. This resolves §5
+    question 2.
+  - **Export happens in the app** (PRD 5.4 Option A), which resolves §5 question 3 and
+    implementation-plan open question 6.
+  - **Google Drive is back in scope** for testing, reversing the 2026-10-28 parking
+    below. **Only the coordinator connects Google Drive, once** (as ADR-001 says);
+    speakers never sign in to Google. So the per-user implicit-grant sign-in in
+    `google-drive-storage-adaptor.ts` will be replaced by a coordinator-held token kept
+    on the server.
+  - **Live storage testing starts with Supabase Storage's S3-compatible endpoint**
+    through the existing S3 adaptor. Note: both community configs still use
+    `backend: memory`, so audio from the Supabase testing so far wasn't kept anywhere.
 - **Accounts without email** (decided 2026-10-29): invite links with coordinator
   approval, usernames instead of emails, and coordinator-issued reset links, all through
   the `accounts` Edge Function. This resolves the provisioning question. See §1.
@@ -751,7 +810,8 @@ justifications for the tables now in the live database.
 
 ### `src/app/core/storage/provide-storage-adaptor.ts`
 
-- **TODO:** `google_drive` backend falls back to the memory adaptor. Parked along with the Drive adaptor (§3).
+- ~~**TODO:** `google_drive` backend falls back to the memory adaptor.~~ **Changed (2026-12-02):** it now fails visibly (`UnavailableStorageAdaptor`). Still a **TODO:** Google Drive through the storage broker, with the coordinator's server-held token (§3).
+- **QUESTION:** should production builds refuse `memory` storage with Supabase sign-in? Assumed a console warning is enough, since it's handy for trying the UI.
 
 ### `src/app/core/services/clip.ts`
 
@@ -797,7 +857,7 @@ justifications for the tables now in the live database.
 
 ### `src/app/features/export/export-page.ts`
 
-- **QUESTION:** whether export should happen inside the app at all is still unresolved — implementation-plan open question 6.
+- ~~**QUESTION:** whether export should happen inside the app at all — implementation-plan open question 6.~~ **Resolved (2026-12-02):** in the app (PRD 5.4 Option A). Now a **TODO:** build it; it needs a way to read recordings back through the StorageAdaptor.
 
 ### `src/app/features/record/record-page/record-page.ts`
 
@@ -865,11 +925,15 @@ justifications for the tables now in the live database.
 
 - **TODO:** save state before re-load. Parked with the Drive adaptor.
 
+### `StorageAdaptor/src/types.ts` (metadata)
+
+- **TODO:** replace the per-speaker metadata file with per-clip JSON files plus a daily snapshot (decided 2026-12-02, §3).
+
 ### `StorageAdaptor/src/webdav-storage-adaptor.ts`
 
 - ~~**TODO:** should constructor errors be thrown or handled by the caller?~~ **Resolved:** neither. Failures become an error status that saves and `healthCheck()` report (shown by the storage status indicator), and `healthCheck()` re-checks so the adaptor can recover. Unknown failures (network/CORS, 5xx) now map to `connection_failed` instead of leaving saves waiting forever.
 - ~~**TODO:** get the token (token auth).~~ **Removed for now:** the stub sent an empty bearer token. Replaced by a TODO in the constructor to add token auth, so passwords needn't sit in the public config.
-- **FIXME:** servers without LOCK support get no protection against a metadata write from another tab or device. An ETag `If-Match` write with a retry would cover them.
+- **FIXME:** servers without LOCK support get no protection against a metadata write from another tab or device. An ETag `If-Match` write with a retry would cover them. (Goes away once per-clip metadata files replace the shared per-speaker file, §3.)
 
 ### `StorageAdaptor/src/config.ts`
 
@@ -880,7 +944,7 @@ justifications for the tables now in the live database.
 These items appeared in the previous version of this list, but their comments are no longer in the code. They're kept here so they aren't lost, since the work is still outstanding:
 
 - Data APIs and Supabase RLS must enforce the same authorization as the route guards (was `authentication-state.service.ts`).
-- Should coordinators, reviewers, or operators also be allowed to record? The PRD doesn't define a route-to-role matrix (was `route-permissions.ts`; the roles now live in `authorization-policy.ts`).
+- ~~Should coordinators, reviewers, or operators also be allowed to record?~~ **Resolved (2026-12-02):** only speakers record, which is what `authorization-policy.ts` already enforces. Someone who needs to record as well gets the speaker role too.
 - ~~Password reset and OAuth on the login page.~~ **Resolved:** coordinator reset links replace email resets. OAuth remains a possible add-on (see §2).
 - Browser clients must only use a Supabase anon/publishable key, and coordinator user administration needs a server-side/Edge Function path with the service-role key (was `StorageAdaptor/src/auth/types.ts`).
 - `ConfigService` config was hardcoded (was `config.ts`). **Resolved:** config is now fetched at runtime.
@@ -902,12 +966,12 @@ These items appeared in the previous version of this list, but their comments ar
 
 Ranked by how much they block the Supabase + S3 MVP:
 
-1. **S3 (and WebDAV) credentials are exposed to the browser.** The S3 adaptor runs client-side with
+1. **Direction decided (2026-12-02): a storage broker Edge Function (§3); not built yet.** **S3 (and WebDAV) credentials are exposed to the browser.** The S3 adaptor runs client-side with
    `access_key_id`/`secret_access_key` read from `community-config.yaml`, which the app
    fetches publicly. Any visitor could read the bucket keys. Before the MVP ships, audio
    uploads need per-user credentials. Options: Supabase Storage's S3-compatible endpoint
    authenticated with the user's session (needs verifying against the current Supabase
    docs), presigned upload URLs from an Edge Function, or short-lived scoped credentials.
    This choice also determines how RLS ties clip objects to `auth.users.id`.
-2. **Role matrix for recording.** Can non-speaker roles record?
-3. **Export flow: in-app vs. external (Q6).** Shapes whether `ExportPage` gets built at all.
+2. ~~**Role matrix for recording.** Can non-speaker roles record?~~ **Resolved (2026-12-02):** no, only speakers record (§3).
+3. ~~**Export flow: in-app vs. external (Q6).**~~ **Resolved (2026-12-02):** in the app (§3).
