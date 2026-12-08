@@ -164,6 +164,7 @@ links, so the audio doesn't pass through the broker.
    ```bash
    supabase secrets set STORAGE_BACKEND=s3 STORAGE_BUCKET=recordings STORAGE_PREFIX=my-community \
      S3_REGION=<region> S3_ACCESS_KEY_ID=<key id> S3_SECRET_ACCESS_KEY=<secret>
+   # STORAGE_PREFIX may use letters, digits, - _ . and /; anything else becomes _.
    # Leave S3_ENDPOINT out for AWS; set it for other providers, for example
    # https://<ref>.storage.supabase.co/storage/v1/s3 for Supabase's S3 endpoint.
    supabase secrets set S3_ENDPOINT=<endpoint>
@@ -186,8 +187,6 @@ way in and out; the server doesn't need any browser (CORS) settings.
      WEBDAV_USERNAME=<user> WEBDAV_PASSWORD=<app password>
    supabase functions deploy storage --use-api
    ```
-
-WebDAV support hasn't been tried against a live server yet.
 
 #### Google Drive
 
@@ -245,8 +244,6 @@ can't save recordings.
   Connecting the same account again keeps its folder.
 - If access is removed (in the account's Google settings, or because the account
   wasn't used for six months), the Admin page says so; connect again.
-
-Google Drive support hasn't been tried end to end yet.
 
 #### The app's settings
 
