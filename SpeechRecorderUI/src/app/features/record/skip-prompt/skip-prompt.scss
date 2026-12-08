@@ -1,0 +1,25 @@
+.skip-prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.skip-prompt__title {
+  margin: 0;
+}
+
+.skip-prompt__reasons {
+  display: flex;
+  flex-direction: column;
+}
+
+.skip-prompt__other {
+  width: 20rem;
+  max-width: 100%;
+}
+
+.skip-prompt__actions {
+  display: flex;
+  gap: 0.5rem;
+}

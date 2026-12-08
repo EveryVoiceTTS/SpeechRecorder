@@ -61,6 +61,38 @@ export interface PromptUpload {
   categoryId: string | null;
   newCategoryName: string | null;
   prompts: NewPrompt[];
+  /**
+   * Whether prompts whose external id is already in the dataset, with
+   * different text, are updated to the file's text. Otherwise they're kept
+   * as they are.
+   */
+  updateChanged: boolean;
+}
+
+/** An uploaded prompt whose external id is already used in the dataset. */
+export interface MatchedPrompt {
+  externalId: string;
+  /** The active prompt's current text. */
+  existing: { text: string; secondaryText: string | null };
+  /** The text in the uploaded file. */
+  uploaded: { text: string; secondaryText: string | null };
+}
+
+/** How an upload's prompts compare with what's already in the dataset. */
+export interface UploadMatches {
+  /** Same external id and same text: left as they are. */
+  unchanged: MatchedPrompt[];
+  /** Same external id, different text: updated if the coordinator chooses. */
+  changed: MatchedPrompt[];
+}
+
+/** What an upload did, prompt by prompt. */
+export interface PromptUploadResult {
+  added: number;
+  updated: number;
+  unchanged: number;
+  /** Prompts with new text that were kept as they were, because updating wasn't chosen. */
+  kept: number;
 }
 
 /**

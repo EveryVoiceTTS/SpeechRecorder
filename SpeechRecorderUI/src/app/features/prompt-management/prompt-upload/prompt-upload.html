@@ -167,20 +167,97 @@
     </div>
   </section>
 
+  @if (matches.isLoading()) {
+    <mat-progress-bar mode="indeterminate" aria-label="Comparing with the dataset's prompts" />
+  } @else if (matches.error(); as error) {
+    <p class="prompt-upload__error" role="alert">{{ error.message }}</p>
+  }
+
+  @if (unchangedCount() > 0) {
+    <section class="prompt-upload__matches" aria-labelledby="unchanged-heading">
+      <h2 id="unchanged-heading">
+        {{ unchangedCount() }} {{ unchangedCount() === 1 ? 'prompt is' : 'prompts are' }} already
+        there
+      </h2>
+      <p class="prompt-upload__hint">
+        The dataset already has these external ids with the same text. They'll be left as they are.
+        For example:
+      </p>
+      <ul>
+        @for (match of unchangedExamples(); track match.externalId) {
+          <li>
+            <code>{{ match.externalId }}</code
+            >: <span class="prompt-text">{{ match.existing.text }}</span>
+          </li>
+        }
+      </ul>
+      @if (unchangedCount() > unchangedExamples().length) {
+        <p class="prompt-upload__hint">
+          &hellip;and {{ unchangedCount() - unchangedExamples().length }} more.
+        </p>
+      }
+    </section>
+  }
+
+  @if (changedCount() > 0) {
+    <section class="prompt-upload__matches" aria-labelledby="changed-heading">
+      <h2 id="changed-heading">
+        {{ changedCount() }} {{ changedCount() === 1 ? 'prompt has' : 'prompts have' }} new text
+      </h2>
+      <p class="prompt-upload__hint">
+        The dataset already has these external ids, with different text. For example:
+      </p>
+      <ul>
+        @for (match of changedExamples(); track match.externalId) {
+          <li>
+            <code>{{ match.externalId }}</code
+            >: <span class="prompt-text">{{ match.existing.text }}</span>
+            @if (match.existing.secondaryText; as secondaryText) {
+              <span class="prompt-upload__hint">
+                (<span class="prompt-text">{{ secondaryText }}</span
+                >)</span
+              >
+            }
+            <span class="prompt-upload__hint"> will become </span>
+            <span class="prompt-text">{{ match.uploaded.text }}</span>
+            @if (match.uploaded.secondaryText; as secondaryText) {
+              <span class="prompt-upload__hint">
+                (<span class="prompt-text">{{ secondaryText }}</span
+                >)</span
+              >
+            }
+          </li>
+        }
+      </ul>
+      @if (changedCount() > changedExamples().length) {
+        <p class="prompt-upload__hint">
+          &hellip;and {{ changedCount() - changedExamples().length }} more.
+        </p>
+      }
+      <mat-checkbox [checked]="updateChanged()" (change)="updateChanged.set($event.checked)">
+        Update {{ changedCount() === 1 ? 'this prompt' : 'these ' + changedCount() + ' prompts' }}
+        to the file's text
+      </mat-checkbox>
+      <p class="prompt-upload__hint">
+        Recordings of a prompt keep the text that was read, and the new text is offered to speakers
+        again. If you leave this unticked, these prompts are left as they are.
+      </p>
+    </section>
+  }
+
   @for (error of uploadForm().errors(); track error.kind) {
     <p class="prompt-upload__error" role="alert">{{ error.message }}</p>
   }
 
   <div>
-    <button
-      type="submit"
-      matButton="filled"
-      [disabled]="!fileIsReady() || uploadForm().submitting()"
-    >
+    <button type="submit" matButton="filled" [disabled]="!canUpload() || uploadForm().submitting()">
       @if (uploadForm().submitting()) {
         Uploading&hellip;
-      } @else if (fileIsReady()) {
-        Add {{ promptCount() }} prompt{{ promptCount() === 1 ? '' : 's' }}
+      } @else if (canUpload()) {
+        Add {{ newCount() }} prompt{{ newCount() === 1 ? '' : 's' }}
+        @if (updateCount() > 0) {
+          and update {{ updateCount() }}
+        }
       } @else {
         Add prompts
       }

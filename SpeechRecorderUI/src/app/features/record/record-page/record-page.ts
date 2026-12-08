@@ -27,6 +27,7 @@ import {
   LeaveRecordingsDialog,
   LeaveRecordingsDialogData,
 } from '../leave-recordings-dialog/leave-recordings-dialog';
+import { isActivatable, isTextEntry } from '../../../shared/keyboard';
 import { RecordingControls } from '../recording-controls/recording-controls';
 import { ConfirmsLeaving } from './leave-guard';
 
@@ -106,6 +107,11 @@ export class RecordPage implements ConfirmsLeaving {
   private skipInProgress = false;
   /** Stops a recording automatically at `max_clip_duration_ms`. */
   private maxLengthTimer: ReturnType<typeof setTimeout> | undefined;
+
+  /** The community's skip reasons (`recording.skip_reasons`). */
+  protected readonly skipReasons = this.configService.getConfig().recording.skipReasons;
+  protected readonly allowOtherSkipReason =
+    this.configService.getConfig().recording.allowOtherSkipReason;
 
   protected readonly currentSlot = computed(() => this.slots()[this.currentIndex()] ?? null);
   protected readonly isRecording = computed(() => this.recorder.state() === 'recording');
@@ -334,13 +340,9 @@ export class RecordPage implements ConfirmsLeaving {
   private async initialize(): Promise<void> {
     this.status.set('loading');
     try {
-      const options = await this.promptService.filterOptions();
+      const options = await this.promptService.recordableFilterOptions();
       const communityLanguage = this.configService.getConfig().community.languageCode;
-      // Retired datasets have nothing to record.
-      this.filterOptions.set({
-        ...options,
-        datasets: options.datasets.filter((dataset) => !dataset.retired),
-      });
+      this.filterOptions.set(options);
       this.filter.update((filter) => ({
         ...filter,
         languageId: options.languages.some((l) => l.id === communityLanguage)
@@ -459,20 +461,4 @@ function recordingCount(count: number): string {
 
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-/** Elements where typing should never trigger a shortcut. */
-function isTextEntry(element: HTMLElement): boolean {
-  return (
-    element.isContentEditable ||
-    ['INPUT', 'TEXTAREA', 'SELECT'].includes(element.tagName) ||
-    element.getAttribute('role') === 'combobox'
-  );
-}
-
-/** Elements that already do something when Space or Enter is pressed on them. */
-function isActivatable(element: HTMLElement): boolean {
-  return (
-    ['BUTTON', 'A', 'AUDIO'].includes(element.tagName) || element.getAttribute('role') === 'button'
-  );
 }

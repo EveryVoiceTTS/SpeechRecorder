@@ -73,3 +73,25 @@
 .review-page__error {
   color: var(--mat-sys-error);
 }
+
+.review-page__shortcuts kbd {
+  font-family: inherit;
+  padding: 0 0.3rem;
+  border: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 4px;
+}
+
+// The row keyboard shortcuts act on.
+.review-page__row--current {
+  background: var(--mat-sys-surface-container);
+  box-shadow: inset 4px 0 0 var(--mat-sys-primary);
+}
+
+.review-page__waveform-button {
+  margin-top: 0.25rem;
+}
+
+// Waveform rows take no space until opened.
+.review-page__waveform-row:not(.review-page__waveform-row--open) {
+  display: none;
+}

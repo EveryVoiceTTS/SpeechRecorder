@@ -21,7 +21,7 @@ type PlayerState = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error'
  * storage broker signs it for a few minutes, so links aren't fetched for every
  * row. If it has expired, the next press fetches a new one.
  *
- * TODO: a waveform view (PRD 6.4).
+ * The waveform is shown separately, in a row under the clip (`ClipWaveform`).
  */
 @Component({
   selector: 'app-clip-player',
@@ -169,7 +169,8 @@ export class ClipPlayer {
     });
   }
 
-  protected async toggle(): Promise<void> {
+  /** Plays or pauses; also the Review page's Space shortcut. */
+  async toggle(): Promise<void> {
     if (this.state() === 'playing') {
       this.audio.pause();
       this.state.set('paused');

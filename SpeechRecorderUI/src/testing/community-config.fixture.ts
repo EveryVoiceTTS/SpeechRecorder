@@ -17,6 +17,8 @@ export function createTestCommunityConfig(): CommunityConfig {
       minClipDurationMs: 100,
       maxClipDurationMs: 10000,
       samplingRate: 48000,
+      skipReasons: [],
+      allowOtherSkipReason: true,
     },
   };
 }

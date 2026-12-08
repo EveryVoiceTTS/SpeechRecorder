@@ -84,7 +84,7 @@ const MAX_CLIP_MS = 31_000;
 const DOWNLOAD_LINK_SECONDS = 300;
 const EXPORT_LINK_SECONDS = 600;
 /** How many earlier exports the Export page lists. */
-const PAST_EXPORTS_SHOWN = 20;
+const PAST_EXPORTS_SHOWN = 10;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

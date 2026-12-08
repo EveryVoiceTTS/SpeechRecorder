@@ -5,6 +5,7 @@ import {
   inject,
   input,
   output,
+  resource,
   signal,
   viewChild,
 } from '@angular/core';
@@ -18,19 +19,28 @@ import {
   type ValidationError,
 } from '@angular/forms/signals';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
+import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 
-import { PromptFilterOptions, PromptUpload } from '../../../core/models/prompt';
+import {
+  PromptFilterOptions,
+  PromptUpload,
+  PromptUploadResult,
+  UploadMatches,
+} from '../../../core/models/prompt';
 import { PromptImportService } from '../../../core/services/prompt-import';
 import { ACCEPTED_FILE_TYPES, ParsedPromptFile, parsePromptFile } from '../parse-prompt-file';
 import { alreadyExistsError, CREATE_NEW, ID_PATTERN, ID_PATTERN_MESSAGE } from '../reference-ids';
 
 /** How many prompts the preview shows. */
 const PREVIEW_COUNT = 5;
+/** How many examples the preview shows of prompts that are already in the dataset. */
+const MATCH_EXAMPLE_COUNT = 3;
 
 interface UploadFormModel {
   languageId: string;
@@ -70,9 +80,11 @@ const EMPTY_FORM: UploadFormModel = {
     FormField,
     FormRoot,
     MatButtonModule,
+    MatCheckboxModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
+    MatProgressBarModule,
     MatSelectModule,
   ],
   templateUrl: './prompt-upload.html',
@@ -85,7 +97,7 @@ export class PromptUploadForm {
 
   protected readonly createNew = CREATE_NEW;
   readonly options = input.required<PromptFilterOptions>();
-  /** Emits how many prompts were added. */
+  /** Emits how many prompts were added or updated. */
   readonly uploaded = output<number>();
   protected readonly acceptedFileTypes = ACCEPTED_FILE_TYPES;
   /** Prompts can't be added to a retired dataset. */
@@ -104,6 +116,46 @@ export class PromptUploadForm {
   );
 
   private readonly model = signal<UploadFormModel>({ ...EMPTY_FORM });
+
+  /**
+   * The file's prompts whose external id is already in the chosen dataset
+   * (decided 2026-12-08): unchanged ones are left alone, changed ones are
+   * updated only if the coordinator ticks the box. A new dataset has none.
+   */
+  protected readonly matches = resource({
+    params: () => {
+      const datasetId = this.model().datasetId;
+      const prompts = this.parsedFile()?.prompts;
+      if (!this.fileIsReady() || !prompts || !datasetId || datasetId === CREATE_NEW) {
+        return undefined;
+      }
+      return { datasetId, prompts };
+    },
+    loader: ({ params }) => this.importService.matchExisting(params.datasetId, params.prompts),
+  });
+  protected readonly unchangedCount = computed(() => this.currentMatches().unchanged.length);
+  protected readonly changedCount = computed(() => this.currentMatches().changed.length);
+  protected readonly unchangedExamples = computed(() =>
+    this.currentMatches().unchanged.slice(0, MATCH_EXAMPLE_COUNT),
+  );
+  protected readonly changedExamples = computed(() =>
+    this.currentMatches().changed.slice(0, MATCH_EXAMPLE_COUNT),
+  );
+  /** Whether changed prompts are updated to the file's text. */
+  protected readonly updateChanged = signal(false);
+  /** Prompts the upload adds: those not already in the dataset. */
+  protected readonly newCount = computed(
+    () => this.promptCount() - this.unchangedCount() - this.changedCount(),
+  );
+  protected readonly updateCount = computed(() => (this.updateChanged() ? this.changedCount() : 0));
+  /** Ready to upload: the file is fine, compared with the dataset, and there's something to save. */
+  protected readonly canUpload = computed(
+    () =>
+      this.fileIsReady() &&
+      !this.matches.isLoading() &&
+      !this.matches.error() &&
+      this.newCount() + this.updateCount() > 0,
+  );
 
   protected readonly uploadForm = form(
     this.model,
@@ -172,9 +224,11 @@ export class PromptUploadForm {
       return { kind: 'noFile', message: 'Choose a file of prompts first.' };
     }
 
-    let count: number;
+    let result: PromptUploadResult;
     try {
-      count = await this.importService.importPrompts(toUpload(this.model(), parsedFile));
+      result = await this.importService.importPrompts(
+        toUpload(this.model(), parsedFile, this.updateChanged()),
+      );
     } catch (error) {
       return {
         kind: 'saveFailed',
@@ -182,12 +236,11 @@ export class PromptUploadForm {
       };
     }
 
-    this.snackBar.open(`Added ${count} prompt${count === 1 ? '' : 's'}`, undefined, {
-      duration: 4000,
-    });
+    this.snackBar.open(describeResult(result), undefined, { duration: 6000 });
     this.clearFile();
     this.uploadForm().reset({ ...EMPTY_FORM });
-    this.uploaded.emit(count);
+    this.updateChanged.set(false);
+    this.uploaded.emit(result.added + result.updated);
     return undefined;
   }
 
@@ -197,6 +250,11 @@ export class PromptUploadForm {
     label: string,
   ): ValidationError | null {
     return alreadyExistsError(this.options()[list], id, label);
+  }
+
+  /** The matches for the chosen file and dataset, or none while they load. */
+  private currentMatches(): UploadMatches {
+    return (this.matches.hasValue() ? this.matches.value() : undefined) ?? NO_MATCHES;
   }
 
   private clearFile(): void {
@@ -209,8 +267,14 @@ export class PromptUploadForm {
   }
 }
 
+const NO_MATCHES: UploadMatches = { unchanged: [], changed: [] };
+
 /** Turns the form's choices into what PromptImportService saves. */
-function toUpload(model: UploadFormModel, parsedFile: ParsedPromptFile): PromptUpload {
+function toUpload(
+  model: UploadFormModel,
+  parsedFile: ParsedPromptFile,
+  updateChanged: boolean,
+): PromptUpload {
   const newLanguage = model.languageId === CREATE_NEW;
   const newDataset = model.datasetId === CREATE_NEW;
   const newCategory = model.categoryId === CREATE_NEW;
@@ -227,5 +291,20 @@ function toUpload(model: UploadFormModel, parsedFile: ParsedPromptFile): PromptU
     categoryId: newCategory ? model.newCategoryId.trim() : model.categoryId || null,
     newCategoryName: newCategory ? model.newCategoryName.trim() : null,
     prompts: parsedFile.prompts,
+    updateChanged,
   };
+}
+
+/** For example "Added 3 prompts and updated 1. 5 were already there." */
+export function describeResult(result: PromptUploadResult): string {
+  const plural = (count: number) => `${count} prompt${count === 1 ? '' : 's'}`;
+  const done =
+    result.updated > 0
+      ? `Added ${plural(result.added)} and updated ${result.updated}.`
+      : `Added ${plural(result.added)}.`;
+  const untouched = result.unchanged + result.kept;
+  if (untouched === 0) {
+    return done;
+  }
+  return `${done} ${untouched} ${untouched === 1 ? 'was' : 'were'} already there and left as ${untouched === 1 ? 'it was' : 'they were'}.`;
 }

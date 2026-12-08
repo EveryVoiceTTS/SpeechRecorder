@@ -311,6 +311,18 @@ only shown to coordinators. Open the **Upload** tab, then:
    prompt, such as "numbers"). Each dropdown lets you create a new entry.
 3. Select **Add prompts**. Speakers can record them straight away.
 
+An `external_id` can only be used once in a dataset, so a corrected file can be
+uploaded again into the same dataset. The page lists, with a few examples, the
+prompts that are already there:
+
+- **Same `external_id` and same text:** left as they are.
+- **Same `external_id`, different text:** updated to the file's text if you
+  tick **Update these prompts**, and otherwise left as they are. Updating works
+  like editing a prompt (see below): recordings keep the text that was read.
+
+Prompts without an `external_id` are always added. A file that repeats an
+`external_id` is refused.
+
 The **Browse and edit** tab lists existing prompts, and can show only prompts speakers have skipped. Coordinators can edit a prompt's text
 and metadata, retire prompts with a reason or make them active again (one at a time, or
 several at once with one reason for all), change the language,

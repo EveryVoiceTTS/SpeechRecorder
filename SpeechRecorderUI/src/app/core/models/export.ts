@@ -3,8 +3,8 @@
  * storage broker and the app agree on them. Every export writes EveryVoice
  * `metadata.psv` and `clips.json` (decided 2026-12-02).
  *
- * QUESTION: PRD 6.5 also mentions "CommonVoice TSV", which isn't written --
- * see internal_documentation/implementation-plan.md open question 7.
+ * PRD 6.5 also mentions "CommonVoice TSV". Decided 2026-12-08 not to write
+ * it: `metadata.psv` and `clips.json` already cover what's needed.
  */
 export type {
   ExportManifest,

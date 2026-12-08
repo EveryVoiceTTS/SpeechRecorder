@@ -29,6 +29,55 @@ describe("parseCommunityConfig()", () => {
       expect(config.recording.maxClipDurationMs).toBe(15000);
     });
 
+    it("offers only a free-text skip reason unless the config lists some", () => {
+      const config = parseCommunityConfig(base)._unsafeUnwrap();
+
+      expect(config.recording.skipReasons).toEqual([]);
+      expect(config.recording.allowOtherSkipReason).toBe(true);
+    });
+
+    it("reads the skip reasons, and whether to allow another", () => {
+      const config = parseCommunityConfig(
+        base.replace(
+          "      sampling_rate: 48000\n",
+          `      sampling_rate: 48000
+      skip_reasons:
+        - The prompt has a mistake in it
+        - "  I don't know how to say it  "
+      allow_other_skip_reason: false
+`,
+        ),
+      )._unsafeUnwrap();
+
+      expect(config.recording.skipReasons).toEqual([
+        "The prompt has a mistake in it",
+        "I don't know how to say it",
+      ]);
+      expect(config.recording.allowOtherSkipReason).toBe(false);
+    });
+
+    it("reads an optional prompt font, and leaves it out by default", () => {
+      expect(
+        parseCommunityConfig(base)._unsafeUnwrap().community.promptFont,
+      ).toBeUndefined();
+
+      const config = parseCommunityConfig(
+        base.replace(
+          "      contact_email: email@test.com\n",
+          `      contact_email: email@test.com
+      prompt_font:
+        family: Noto Sans Canadian Aboriginal
+        url: fonts/NotoSansCanadianAboriginal.woff2
+`,
+        ),
+      )._unsafeUnwrap();
+
+      expect(config.community.promptFont).toEqual({
+        family: "Noto Sans Canadian Aboriginal",
+        url: "fonts/NotoSansCanadianAboriginal.woff2",
+      });
+    });
+
     it.each(["off", "optional", "always"])(
       "accepts storage.device_copy: %s",
       (deviceCopy) => {
