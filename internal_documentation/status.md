@@ -19,13 +19,13 @@ installed. The CLI's direct Postgres connection (ports 5432/6543) is blocked on 
 VPN, but `supabase db query --linked` still works there because it goes over HTTPS.
 
 **Build health (2026-12-08, `SpeechRecorderUI/`):** `ng build` passes. The initial bundle
-is 910 kB (910.5 kB after the 2026-12-08 record/export polish; 1.05 MB until the unused browser adaptors were removed, 2026-12-08), so the
+is 910 kB (912.3 kB after the 2026-12-08 review shortcuts, skip reasons, prompt font and upload matching; 1.05 MB until the unused browser adaptors were removed, 2026-12-08), so the
 500 kB warning budget still fires; the error ceiling is 1500 kB. It was
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 55 files, 223 tests (2026-12-08). `StorageAdaptor/`:
-`npm test` passes (11 files, 111 tests, 2026-12-08); `npm run typecheck`, `npm run lint` and
+adaptors now. `ng test` passes: 58 files, 239 tests (2026-12-08). `StorageAdaptor/`:
+`npm test` passes (11 files, 114 tests, 2026-12-08); `npm run typecheck`, `npm run lint` and
 `npm run build` pass. `supabase/functions/storage/` (2026-12-02): `deno check` passes and
 `deno test` passes (3 tests), run from the repo root without installing Deno via
 `npx -y deno check --no-lock --node-modules-dir=none --config supabase/functions/storage/deno.json supabase/functions/storage/index.ts`
@@ -370,7 +370,7 @@ S3-compatible endpoint (`https://<ref>.storage.supabase.co/storage/v1/s3`,
 
 **Core services** (`src/app/core/services/`):
 
-- `PromptService` — `nextPrompts(filter, count, excludeIds)` calls Supabase's `next_prompts` (so recorded, skipped, and retired prompts are left out server-side), and `filterOptions()` reads the `language`, `dataset`, and `category` tables. Without Supabase (`authentication: { type: none }`) it serves 10 mock prompts from `mock-prompts.ts`.
+- `PromptService` — `nextPrompts(filter, count, excludeIds)` calls Supabase's `next_prompts` (so recorded, skipped, and retired prompts are left out server-side), and `filterOptions()` reads the `language`, `dataset`, and `category` tables. `recordableFilterOptions()`, for the Record page, keeps only those used by an active prompt in an active dataset (Supabase's `recordable_prompt_groups`, decided 2026-12-08), so languages and categories left empty, by a typo, a failed upload or prompts moved elsewhere, don't lead speakers to "no prompts left". Coordinator and reviewer pages still list them all. Without Supabase (`authentication: { type: none }`) it serves 10 mock prompts from `mock-prompts.ts`.
 - `ClipService` — `submitRecordings()` saves a batch's audio through the configured `StorageAdaptor`, then inserts one `clip_record` row per take. `skipPrompt()` inserts a `prompt_skip_record` row, trimming the reason to 150 characters. Without Supabase, only the audio is saved.
 - `AudioRecorderService` — records **lossless 16-bit mono WAV at the configured `recording.sampling_rate`** (decided 2026-10-29). It captures raw samples through an `AudioWorklet` at the device's own rate, then resamples with an `OfflineAudioContext` when recording stops, and encodes with `core/audio/wav.ts` (`encodeWav`). Converting afterwards avoids Firefox's refusal to connect a microphone to a context at a different rate. The browser's echo cancellation, noise suppression, and automatic gain are turned off, so the voice is recorded unprocessed for TTS data. It replaced `MediaRecorder`, which produced compressed WebM/Opus or MP4 audio at the device's rate, saved under a `.wav` name. There's also an `AnalyserNode`-based level meter, and the duration comes from the sample count.
   - **Never upsamples** (decided 2026-10-29). The capture context runs at the microphone's own rate (`getSettings().sampleRate`), not the output device's, so the browser doesn't convert the input. That falls back to the default rate if the browser doesn't report it. Files are saved at the lower of that rate and the configured one, and each clip stores its true rate. The microphone and its rate are re-read for every recording, so a newly connected audio interface or a changed system rate is picked up on the next take. The browser uses the system's default input device; there's no microphone picker.
@@ -384,9 +384,10 @@ S3-compatible endpoint (`https://<ref>.storage.supabase.co/storage/v1/s3`,
 - Filters for language (defaulting to the community's language), dataset, and category, plus a "Random order" toggle that's on by default (step 3). Filters lock while the batch has recordings.
 - A batch of up to 5 prompts, shown as CommonVoice-style rounded status boxes: outlined when not recorded, tonal when recorded but not accepted, and filled with a check once accepted. Clicking a box goes to that prompt.
 - Large prompt text, with secondary text if there is any, and a note when an earlier recording was rejected in review (`previouslyRecorded`). Prompt text is set in **BC Sans** (`@bcgov/bc-sans` 2.1.2, added 2026-10-29), which supports the characters of Indigenous languages in British Columbia. It's loaded globally in `angular.json`, and only the regular weight is downloaded, when prompt text is shown. A global `prompt-text` class (`src/styles.scss`) applies it everywhere prompt text appears: the Record page; the Prompts table, upload preview, edit dialog, skips, and history; and the Review page with its correct-text and invalid dialogs.
+  - **Community prompt font** (2026-12-08): `community.prompt_font` in `community-config.yaml` (`family`, and `url`: a font file relative to the config file) replaces BC Sans, for writing systems it doesn't cover, such as syllabics. `core/prompt-font.ts` registers it with the `FontFace` API (downloaded only once prompt text is shown) and sets `--app-prompt-font`; BC Sans stays the fallback. One font for the whole site: a per-language font was left out until a community needs one (decided 2026-12-08).
   - ~~**TODO:** add a third-party notices file to the built app.~~ **Resolved:** production and QAT builds now serve `third-party-notices.txt` (from the `postbuild` script, `scripts/write-third-party-notices.mjs`). It's Angular's generated `3rdpartylicenses.txt` (normally written outside the served `browser/` folder) plus the license files it misses, notably BC Sans's SIL Open Font License.
 - Record → stop → listen back → **Accept** or **Re-record**, then the next unaccepted prompt appears automatically (steps 5-8). There's a live level meter, and recordings under the minimum duration are rejected.
-- Skip with an optional reason (up to 150 characters). The skipped prompt is replaced with a new one, so the batch stays full while prompts remain (step 4).
+- Skip with an optional reason (up to 150 characters), in its own `skip-prompt` component. Since 2026-12-08 the reasons come from the community config: `recording.skip_reasons` (a list, shown as radio buttons; none by default) and `recording.allow_other_skip_reason` (adds "Other" with a text box; on by default, so a config without reasons keeps the plain text box). The keyboard shortcut S skips without a reason. The skipped prompt is replaced with a new one, so the batch stays full while prompts remain (step 4).
 - **Submit recordings** saves the whole batch, shows a snackbar confirming it, and then shows a congratulations screen with "Record another batch" and "I'm done for now". There's also a message when no prompts are left (steps 9-10).
 - Keyboard shortcuts: Space starts/stops recording, Enter accepts the current recording (or submits once all are accepted), S skips, and 1-5 go to that prompt. Shortcuts are ignored while typing, and Space/Enter on a focused button keep their normal behaviour.
 - **A picture of each take** (added 2026-12-08, `shared/audio-view/`), under the player
@@ -453,13 +454,25 @@ _Upload_ (`prompt-upload/`, PRD 5.2 Option A):
   with no text, a missing `text` column, repeated external ids, an empty file, or an
   unsupported file type.
 - Preview of the prompt count and the first five prompts.
+- **Prompts already in the dataset** (decided 2026-12-08), matched by `external_id`, which
+  is unique among a dataset's active prompts. When an existing dataset is chosen, the
+  preview asks Supabase (`match_uploaded_prompts`, in migration `20261208120000_prompt_upload_matching.sql`) and lists, with up to three examples
+  each, the prompts with the same text ("already there", left as they are) and those
+  with new text ("a2: old text will become new text"). Prompts with new text are
+  updated only if the coordinator ticks "Update these prompts to the file's text"; an
+  update works like an edit from the Prompts page (`edit_prompt`), so a recorded or
+  skipped prompt gets a new version. Prompts without an external id are always added.
+  The button says how many are added and updated, and is disabled when there's nothing
+  to do.
 - Choose the language, dataset, and (optional) category from the existing ones, or
   create new ones. A new dataset's id, name, and source are suggested from the file name.
 - A Signal Forms form (`form()`, `[formField]`, `[formRoot]`) with required, id-pattern,
   and "already exists" validation shown through `mat-error`.
-- `PromptImportService` creates any new language, category, or dataset, then inserts all
-  the prompts in one insert, so they're all added or none are. A snackbar confirms the
-  count.
+- `PromptImportService` creates any new language, category, or dataset, then saves the
+  prompts with Supabase's `import_prompts`, in one transaction, so they're all saved or
+  none are. The database matches external ids again itself, so the result is right even
+  if the dataset changed since the preview. A snackbar says what was added, updated, and
+  left alone.
 - Without Supabase, the page explains that managing prompts needs it.
 
 **Review** (`src/app/features/review/`, route `/review`, reviewers only) — PRD 5.3, 6.4:
@@ -481,8 +494,16 @@ _Upload_ (`prompt-upload/`, PRD 5.2 Option A):
   saves an invalid decision with the reason "The audio file is missing from storage."
   (attributed to the reviewer who pressed play), which sends the prompt back to the
   speaker.
-- **TODO:** a waveform (PRD 6.4). The Record page's `AudioView` (`shared/audio-view/`) is
-  built to be reused here.
+- **Waveform** (PRD 6.4, added 2026-12-08): "Waveform" under each player opens a full-width
+  row under that clip (one at a time) with the Record page's `AudioView`: waveform,
+  loudness note and spectrogram toggle (`clip-waveform/`). The audio is downloaded only
+  when the row is opened, through the same short-lived link as playback.
+- **Keyboard shortcuts** (added 2026-12-08), on the current clip, which is highlighted:
+  J / K next / previous (clicking a row also chooses it), Space play or pause, V valid,
+  I invalid, C correct text, W waveform. Listed above the table. Ignored while typing or
+  with a dialog open; Space on a focused button keeps its normal behaviour. After a
+  decision takes a clip out of the list, the clip that moves into its place is current.
+  `isTextEntry` / `isActivatable` moved to `shared/keyboard.ts`, shared with the Record page.
 - A paginated table of clips from the `clip_overview` view, oldest first. Filters: status
   (not reviewed yet by default, valid, invalid, or all), language, speaker, text search,
   and recorded date range (`mat-date-range-picker`).
@@ -673,7 +694,7 @@ are capped at 1 GB**.
   Should it also count what it has exported this month?~~ **Resolved (2026-12-02):** the
   warning is enough for now.
 - ~~**TODO:** list earlier exports on the page.~~ **Done (2026-12-08):** "Earlier exports"
-  below the form (`export-history/`) lists the last 20, newest first: when, how many clips,
+  below the form (`export-history/`) lists the last 10 (decided 2026-12-08; it was 20), newest first: when, how many clips,
   who made it, and the choices (with names for languages, datasets and speakers). Each
   has "Download metadata (zip)" and "Use these choices", which fills in the form (old
   audio isn't downloaded again; exporting again gets the clips' current reviews). The
@@ -932,16 +953,15 @@ justifications for the tables now in the live database.
   prompts come back in later batches.
 - **Skips have no "suggested correction" field yet**, although `prompt_skip_record.suggestion` exists.
 - **Export zips are built in the browser**, downloading up to 3 clips ahead; Firefox and
-  Safari are limited to 1 GB. Only the last 20 exports are listed, and there's no count
+  Safari are limited to 1 GB. Only the last 10 exports are listed, and there's no count
   of egress used.
 - **Usage statistics are basic.** They have no date-range picker or export, and refresh
   when the page is opened, not live.
-- **Review playback has no waveform yet** (PRD 6.4), and there are no keyboard
-  shortcuts for review.
 - **Export rule:** only valid clips by default (PRD 6.5), using the corrected text where
   there is one; unreviewed and invalid clips can be added.
-- **No check for uploaded prompts that repeat ones already in the database**, and no way to
-  delete a prompt (prompts are retired instead).
+- Uploaded prompts are only matched with existing ones by `external_id` (2026-12-08):
+  a file without external ids can add the same text twice. There's no way to delete a
+  prompt (prompts are retired instead).
 - **Only clip-length quality checks.** Recordings shorter than `min_clip_duration_ms` are rejected, and the Record page stops a recording automatically at `max_clip_duration_ms` (decided 2026-12-08: optional, 15 s by default, at most 30 s; the storage broker also refuses clips that report more than 31 s). Clipping and very quiet recordings are pointed out under each take (2026-12-08, see the Record feature), but not blocked; there's no silence detection (PRD 6.1). Recording settings aren't shown to speakers (decided 2026-10-29).
 - **Page layout is still set per page.** Each page sets its own `max-width` and
   padding (48rem for Record, 72rem for the data pages, 40rem for messages), and some
@@ -1094,7 +1114,7 @@ justifications for the tables now in the live database.
 
 ### `src/app/core/models/export.ts`
 
-- **QUESTION:** PRD 6.5 also mentions "CommonVoice TSV", but only `everyvoice`/`json` are implemented (`StorageAdaptor/src/types.ts`) — implementation-plan open question 7.
+- ~~**QUESTION:** PRD 6.5 also mentions "CommonVoice TSV", but only `everyvoice`/`json` are implemented (`StorageAdaptor/src/types.ts`) — implementation-plan open question 7.~~ **Resolved (2026-12-08):** not written. `metadata.psv` and `clips.json` already cover what's needed.
 
 ### `supabase/functions/storage/export.ts`
 
@@ -1178,7 +1198,7 @@ justifications for the tables now in the live database.
 
 ### `src/app/features/export/export-history/export-history.ts`
 
-- **QUESTION:** only the last 20 exports are listed, and older ones can't be reached from the page. Enough, or should older exports be pageable?
+- ~~**QUESTION:** only the last 20 exports are listed, and older ones can't be reached from the page. Enough, or should older exports be pageable?~~ **Resolved (2026-12-08):** list the last 10 for now; older ones stay in storage under `exports/`.
 
 ### `src/app/shared/audio-view/audio-view.ts`
 
@@ -1197,8 +1217,12 @@ justifications for the tables now in the live database.
 
 - ~~**TODO:** single-click valid/invalid, filters by prompt/status/date.~~ **Resolved:** built (see §1).
 - ~~**TODO:** audio playback~~ **Resolved (2026-12-02):** played through the storage broker (`clip-player`).
-- **TODO:** a waveform (PRD 6.4), in `clip-player/clip-player.ts`.
-- **TODO:** keyboard shortcuts for faster review.
+- ~~**TODO:** a waveform (PRD 6.4), in `clip-player/clip-player.ts`.~~ **Done (2026-12-08):** a row under the clip (`clip-waveform/`), see §1.
+- ~~**TODO:** keyboard shortcuts for faster review.~~ **Done (2026-12-08):** see §1.
+
+### `src/app/features/record/skip-prompt/skip-prompt.ts`
+
+- **QUESTION:** a skip reason stays optional. Should choosing one be required when the config lists reasons?
 - ~~**QUESTION:** where does PRD 6.4's "filter by contributor" go?~~ **Resolved (2026-10-29):** on the Review page. Reviewers now see who recorded each clip and can filter by speaker.
 
 ### `supabase/migrations/20261103120000_review_people.sql`
@@ -1211,7 +1235,7 @@ justifications for the tables now in the live database.
 
 ### `supabase/migrations/20261031120000_dataset_management.sql`
 
-- **QUESTION:** moving a dataset's prompts to a new language or category leaves the old one in place, even if nothing uses it any more. Should unused languages and categories be cleaned up, or hidden from the dropdowns?
+- ~~**QUESTION:** moving a dataset's prompts to a new language or category leaves the old one in place, even if nothing uses it any more. Should unused languages and categories be cleaned up, or hidden from the dropdowns?~~ **Resolved (2026-12-08):** hidden from the Record page's filters only (`recordableFilterOptions()`), since they'd only lead speakers to "no prompts left". Coordinators still see them, so they can be reused.
 
 ### `src/app/core/services/prompt-import.ts`
 
@@ -1223,7 +1247,7 @@ justifications for the tables now in the live database.
 
 ### `src/styles.scss`
 
-- **QUESTION:** prompts are set in BC Sans for every community. It covers BC's Indigenous orthographies, but not syllabics or every other writing system. Should `community-config.yaml` be able to name a different prompt font?
+- ~~**QUESTION:** prompts are set in BC Sans for every community. It covers BC's Indigenous orthographies, but not syllabics or every other writing system. Should `community-config.yaml` be able to name a different prompt font?~~ **Resolved (2026-12-08):** yes, `community.prompt_font` (family and font file), with BC Sans as the default. No per-language fonts until a community needs them.
 
 ### `src/index.html`
 
@@ -1304,12 +1328,12 @@ These items appeared in the previous version of this list, but their comments ar
 ### `supabase/migrations/20261028120100_create_prompt_and_clip_tables.sql`
 
 - ~~**TODO:** add a `review_decision` table.~~ **Resolved:** added, one decision per clip.
-- **QUESTION:** is `prompt.external_id` unique within a dataset? Assumed yes.
+- ~~**QUESTION:** is `prompt.external_id` unique within a dataset? Assumed yes.~~ **Resolved (2026-12-08):** yes, among active prompts. Re-uploading an external id leaves an unchanged prompt alone and, if the coordinator chooses, updates one with new text (see the Upload tab).
 - ~~**QUESTION:** what was the hosted draft's `prompt.text_id` for?~~ **Resolved:** dropped. `external_id` covers linking prompts to other systems, and nothing else needed grouping.
 - ~~**TODO:** index `clip_record (prompt_id)`.~~ **Resolved:** added in `20261030120000_prompt_editing.sql` for the Prompts page's usage counts. The Supabase performance advisor lists it, along with other unindexed foreign keys, as INFO. Those others are on columns that are rarely deleted or joined on (prompts are retired, not deleted), so they're deliberately left unindexed.
 - ~~**QUESTION:** when are `speaker_prompt` rows written, and how does an invalid clip return its prompt to the pool?~~ **Resolved:** `speaker_prompt` was replaced by `prompt_skip_record`, and availability is derived in `next_prompts` (see §3). Its `previously_recorded` flag supports the "you've recorded this before, re-recording is fine" note.
 - ~~**QUESTION:** should reviewers be prevented from reviewing their own clips?~~ **Resolved (2026-10-29):** no. Reviewers may review their own clips, to suit small communities.
-- **TODO:** allowed skip reasons should come from the community configuration (the Record page collects one free-text reason today).
+- ~~**TODO:** allowed skip reasons should come from the community configuration (the Record page collects one free-text reason today).~~ **Done (2026-12-08):** `recording.skip_reasons` and `recording.allow_other_skip_reason` (see §1).
 - ~~**TODO:** coordinator write access to reference data and prompts.~~ **Resolved:** uploading, editing, and retiring prompts and datasets are done, along with renaming datasets and moving a dataset's prompts to a new language or category. Renaming a language or category for every dataset at once, or deleting one, isn't built.
 
 ---

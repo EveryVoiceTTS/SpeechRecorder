@@ -20,8 +20,8 @@ interface ListedExport extends PastExport {
  * or its choices copied into the form above to export the same clips again,
  * with their current reviews and audio.
  *
- * QUESTION: only the last 20 are listed, and older ones aren't reachable
- * here. Enough, or should older exports be pageable?
+ * Only the last 10 are listed (decided 2026-12-08); older ones stay in
+ * storage, under `exports/`.
  */
 @Component({
   selector: 'app-export-history',

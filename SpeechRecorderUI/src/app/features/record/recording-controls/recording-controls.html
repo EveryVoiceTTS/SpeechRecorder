@@ -47,25 +47,11 @@
       </button>
     }
 
-    <div class="recording-controls__skip">
-      @if (showSkipReason()) {
-        <mat-form-field appearance="outline" class="recording-controls__skip-reason">
-          <mat-label>Reason (optional)</mat-label>
-          <input
-            matInput
-            #reasonInput
-            type="text"
-            [attr.maxlength]="maxSkipReasonLength"
-            (keydown.enter)="confirmSkip(reasonInput.value)"
-          />
-        </mat-form-field>
-        <button type="button" matButton (click)="confirmSkip(reasonInput.value)">
-          Confirm skip
-        </button>
-        <button type="button" matButton (click)="toggleSkipReason()">Cancel</button>
-      } @else {
-        <button type="button" matButton (click)="toggleSkipReason()">Skip this prompt</button>
-      }
-    </div>
+    <app-skip-prompt
+      class="recording-controls__skip"
+      [reasons]="skipReasons()"
+      [allowOther]="allowOtherSkipReason()"
+      (skip)="skip.emit($event)"
+    />
   }
 </div>

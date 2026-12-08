@@ -122,13 +122,12 @@ body {
 
 // Prompt text (what speakers read, and edits of it) is set in BC Sans, which
 // supports the characters used by Indigenous languages in British Columbia.
-// The font is loaded from @bcgov/bc-sans in angular.json. Noto Sans, which BC
-// Sans is based on, and the system font are fallbacks. The second selector
-// beats Material's `font: inherit` on form inputs.
-// QUESTION: BC Sans covers BC's Indigenous orthographies, but not syllabics or
-// every other community's writing system. Should community-config.yaml be able
-// to name a different prompt font? Assumed BC Sans for every community for now.
+// The font is loaded from @bcgov/bc-sans in angular.json. A community can name
+// its own font instead (`community.prompt_font` in community-config.yaml,
+// decided 2026-12-08), which sets --app-prompt-font (see core/prompt-font.ts).
+// BC Sans, then Noto Sans, which BC Sans is based on, and the system font are
+// fallbacks. The second selector beats Material's `font: inherit` on form inputs.
 .prompt-text,
 .mat-mdc-input-element.prompt-text {
-  font-family: 'BC Sans', 'Noto Sans', sans-serif;
+  font-family: var(--app-prompt-font, 'BC Sans'), 'BC Sans', 'Noto Sans', sans-serif;
 }

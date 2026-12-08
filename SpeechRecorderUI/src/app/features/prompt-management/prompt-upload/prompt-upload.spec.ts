@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
 import { PromptImportService } from '../../../core/services/prompt-import';
-import { PromptUploadForm } from './prompt-upload';
+import { describeResult, PromptUploadForm } from './prompt-upload';
 
 /** Lets pending promise callbacks run. */
 const settle = () => new Promise((resolve) => setTimeout(resolve));
@@ -11,18 +11,30 @@ describe('PromptUploadForm', () => {
   let fixture: ComponentFixture<PromptUploadForm>;
   let component: PromptUploadForm;
   let importPrompts: ReturnType<typeof vi.fn>;
+  let matchExisting: ReturnType<typeof vi.fn>;
 
   beforeEach(async () => {
-    importPrompts = vi.fn(async (upload: { prompts: unknown[] }) => upload.prompts.length);
+    importPrompts = vi.fn(async (upload: { prompts: unknown[] }) => ({
+      added: upload.prompts.length,
+      updated: 0,
+      unchanged: 0,
+      kept: 0,
+    }));
+    matchExisting = vi.fn(async () => ({ unchanged: [], changed: [] }));
     await TestBed.configureTestingModule({
       imports: [PromptUploadForm],
-      providers: [{ provide: PromptImportService, useValue: { available: true, importPrompts } }],
+      providers: [
+        {
+          provide: PromptImportService,
+          useValue: { available: true, importPrompts, matchExisting },
+        },
+      ],
     }).compileComponents();
 
     fixture = TestBed.createComponent(PromptUploadForm);
     fixture.componentRef.setInput('options', {
       languages: [{ id: 'crk', displayName: 'Plains Cree' }],
-      datasets: [],
+      datasets: [{ id: 'birds', displayName: 'Birds' }],
       categories: [],
     });
     component = fixture.componentInstance;
@@ -69,6 +81,7 @@ describe('PromptUploadForm', () => {
           { text: 'Dog', secondaryText: null, externalId: null },
           { text: 'Cat', secondaryText: null, externalId: null },
         ],
+        updateChanged: false,
       }),
     );
     expect(uploaded).toBe(2);
@@ -81,5 +94,75 @@ describe('PromptUploadForm', () => {
     await settle();
 
     expect(importPrompts).not.toHaveBeenCalled();
+  });
+
+  describe('with an existing dataset', () => {
+    const file = 'text|external_id\nDog|a1\nCat|a2\nHorse|a3\nBird|a4\n';
+
+    beforeEach(() => {
+      matchExisting.mockResolvedValue({
+        unchanged: [
+          {
+            externalId: 'a1',
+            existing: { text: 'Dog', secondaryText: null },
+            uploaded: { text: 'Dog', secondaryText: null },
+          },
+        ],
+        changed: [
+          {
+            externalId: 'a2',
+            existing: { text: 'Kat', secondaryText: null },
+            uploaded: { text: 'Cat', secondaryText: null },
+          },
+        ],
+      });
+    });
+
+    async function chooseDataset(): Promise<void> {
+      await chooseFile('animals.psv', file);
+      component['model'].update((model) => ({
+        ...model,
+        languageId: 'crk',
+        datasetId: 'birds',
+      }));
+      await fixture.whenStable();
+    }
+
+    it('shows examples of prompts already there and of prompts with new text', async () => {
+      await chooseDataset();
+
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+      expect(matchExisting).toHaveBeenCalledWith('birds', expect.any(Array));
+      expect(text).toContain('1 prompt is already there');
+      expect(text).toContain('a1: Dog');
+      expect(text).toContain('1 prompt has new text');
+      expect(text).toMatch(/a2: Kat\s+will become\s+Cat/);
+      expect(text).toContain('Add 2 prompts');
+    });
+
+    it('updates prompts with new text only when the box is ticked', async () => {
+      await chooseDataset();
+      (fixture.nativeElement.querySelector('mat-checkbox input') as HTMLInputElement).click();
+      await fixture.whenStable();
+
+      expect((fixture.nativeElement as HTMLElement).textContent).toMatch(
+        /Add 2 prompts\s+and update 1/,
+      );
+      submit();
+      await settle();
+
+      expect(importPrompts).toHaveBeenCalledWith(
+        expect.objectContaining({ datasetId: 'birds', updateChanged: true }),
+      );
+    });
+  });
+});
+
+describe('describeResult', () => {
+  it('says what was added, updated, and left alone', () => {
+    expect(describeResult({ added: 1, updated: 0, unchanged: 0, kept: 0 })).toBe('Added 1 prompt.');
+    expect(describeResult({ added: 3, updated: 2, unchanged: 4, kept: 1 })).toBe(
+      'Added 3 prompts and updated 2. 5 were already there and left as they were.',
+    );
   });
 });

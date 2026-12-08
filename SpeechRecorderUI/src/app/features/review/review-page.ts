@@ -1,5 +1,14 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
-import { Component, inject, resource, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  inject,
+  Injector,
+  linkedSignal,
+  resource,
+  signal,
+  viewChildren,
+} from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { provideNativeDateAdapter } from '@angular/material/core';
@@ -18,7 +27,9 @@ import { firstValueFrom } from 'rxjs';
 import { ReviewableClip, ReviewInput, ReviewQuery } from '../../core/models/review';
 import { PromptService } from '../../core/services/prompt';
 import { ReviewService } from '../../core/services/review';
+import { isActivatable, isTextEntry } from '../../shared/keyboard';
 import { ClipPlayer } from './clip-player/clip-player';
+import { ClipWaveform } from './clip-waveform/clip-waveform';
 import { CorrectTextDialog } from './dialogs/correct-text-dialog';
 import { InvalidReasonDialog, InvalidReasonResult } from './dialogs/invalid-reason-dialog';
 import { NeedsSupabase } from '../../shared/needs-supabase/needs-supabase';
@@ -35,14 +46,21 @@ const SEARCH_DELAY_MS = 300;
  * back to the speaker and isn't exported; a corrected clip counts as valid.
  *
  * Each clip shows who recorded it and, once reviewed, who reviewed it, and can
- * be played (`ClipPlayer`, through the storage broker).
- * TODO: keyboard shortcuts for faster review.
+ * be played (`ClipPlayer`, through the storage broker), and its waveform shown
+ * in a row under it (`ClipWaveform`, PRD 6.4).
+ *
+ * Keyboard shortcuts (added 2026-12-08) act on the current clip, which is
+ * highlighted: J / K move to the next / previous clip (clicking a row also
+ * chooses it), Space plays or pauses, V marks it valid, I invalid, C corrects
+ * its text, and W shows or hides its waveform. They're ignored while typing or
+ * while a dialog is open.
  */
 @Component({
   selector: 'app-review-page',
   imports: [
     NeedsSupabase,
     ClipPlayer,
+    ClipWaveform,
     DatePipe,
     DecimalPipe,
     MatButtonModule,
@@ -59,12 +77,16 @@ const SEARCH_DELAY_MS = 300;
   providers: [provideNativeDateAdapter()],
   templateUrl: './review-page.html',
   styleUrl: './review-page.scss',
+  host: {
+    '(document:keydown)': 'onKeydown($event)',
+  },
 })
 export class ReviewPage {
   private readonly reviewService = inject(ReviewService);
   private readonly promptService = inject(PromptService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
+  private readonly injector = inject(Injector);
 
   protected readonly available = this.reviewService.available;
   protected readonly columns = ['audio', 'prompt', 'speaker', 'details', 'status', 'actions'];
@@ -98,6 +120,19 @@ export class ReviewPage {
     loader: ({ params }) => this.reviewService.listClips(params),
     defaultValue: { clips: [], total: 0 },
   });
+
+  /**
+   * The row keyboard shortcuts act on. It stays at the same position when the
+   * list reloads, so after a decision removes a clip from the list, the next
+   * one is current.
+   */
+  protected readonly currentIndex = linkedSignal<ReviewableClip[], number>({
+    source: () => this.page.value().clips,
+    computation: (clips, previous) => Math.max(0, Math.min(previous?.value ?? 0, clips.length - 1)),
+  });
+  /** The clip whose waveform row is open, if any. */
+  protected readonly waveformClipId = signal<string | null>(null);
+  private readonly players = viewChildren(ClipPlayer);
 
   /** The choices for the language and speaker filters. */
   protected readonly languages = resource({
@@ -205,6 +240,58 @@ export class ReviewPage {
       clip,
       { status: 'valid', reason: null, correctedText },
       correctedText ? 'Text corrected and marked valid' : 'Marked valid',
+    );
+  }
+
+  protected toggleWaveform(clip: ReviewableClip): void {
+    this.waveformClipId.update((open) => (open === clip.clipId ? null : clip.clipId));
+  }
+
+  protected onKeydown(event: KeyboardEvent): void {
+    if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (this.dialog.openDialogs.length > 0) return;
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    if (target && isTextEntry(target)) return;
+
+    const clips = this.page.value().clips;
+    const index = this.currentIndex();
+    const clip = clips[index];
+    if (!clip) return;
+
+    switch (event.key.toLowerCase()) {
+      case 'j':
+        this.moveTo(Math.min(index + 1, clips.length - 1));
+        break;
+      case 'k':
+        this.moveTo(Math.max(index - 1, 0));
+        break;
+      case ' ':
+        // A focused button already responds to Space; let it.
+        if (target && isActivatable(target)) return;
+        event.preventDefault();
+        void this.players()[index]?.toggle();
+        break;
+      case 'v':
+        void this.markValid(clip);
+        break;
+      case 'i':
+        void this.markInvalid(clip);
+        break;
+      case 'c':
+        void this.correctText(clip);
+        break;
+      case 'w':
+        this.toggleWaveform(clip);
+        break;
+    }
+  }
+
+  /** Makes another row current and scrolls it into view. */
+  private moveTo(index: number): void {
+    this.currentIndex.set(index);
+    afterNextRender(
+      () => document.getElementById(`review-row-${index}`)?.scrollIntoView?.({ block: 'nearest' }),
+      { injector: this.injector },
     );
   }
 

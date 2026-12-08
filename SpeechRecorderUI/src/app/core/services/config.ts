@@ -6,6 +6,7 @@ import { parseCommunityConfig } from '@speech-recorder/storage-adaptor';
 
 import { environment } from '@/environments/environment';
 import type { CommunityConfig, AuthConfig, StorageConfig } from '../models/config';
+import { applyPromptFont } from '../prompt-font';
 
 const DEV_CONFIG_KEY = 'speechrecorder.dev.communityConfigPath';
 
@@ -38,6 +39,7 @@ export class ConfigService {
         this.config = { community: parsed.community, recording: parsed.recording };
         this.authConfig = parsed.authentication;
         this.storageConfig = parsed.storage;
+        applyPromptFont(parsed.community.promptFont, new URL(configPath, document.baseURI));
       },
       (err) => {
         if (err.source === 'yaml') {

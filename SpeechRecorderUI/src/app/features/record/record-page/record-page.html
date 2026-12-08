@@ -55,6 +55,8 @@
         [takeAudio]="slot.take?.audio ?? null"
         [takeAccepted]="slot.take?.accepted ?? false"
         [tooShort]="tooShort()"
+        [skipReasons]="skipReasons"
+        [allowOtherSkipReason]="allowOtherSkipReason"
         (toggleRecording)="toggleRecording()"
         (accept)="acceptTake()"
         (reRecord)="reRecord()"

@@ -23,6 +23,13 @@ interface NamedRow {
   display_name: string;
 }
 
+/** A row from the Supabase `recordable_prompt_groups` function. */
+interface PromptGroupRow {
+  language_id: string;
+  dataset_id: string;
+  category_id: string | null;
+}
+
 /** A row from the `dataset` table. */
 interface DatasetRow {
   id: string;
@@ -54,7 +61,29 @@ export class PromptService {
     return prompts.filter((prompt) => !excludeIds.includes(prompt.id)).slice(0, count);
   }
 
-  /** The languages, datasets, and categories a speaker can filter by. */
+  /**
+   * The filter choices on the Record page: only languages, datasets, and
+   * categories with active prompts in an active dataset (decided 2026-12-08).
+   * Empty ones would only lead to "no prompts left".
+   */
+  async recordableFilterOptions(): Promise<PromptFilterOptions> {
+    if (!this.supabase) {
+      return MOCK_FILTER_OPTIONS;
+    }
+    const [options, groups] = await Promise.all([
+      this.filterOptions(),
+      this.supabase.rpc('recordable_prompt_groups'),
+    ]);
+    if (groups.error) {
+      throw new Error(`Couldn't load prompt filters: ${groups.error.message}`);
+    }
+    return onlyRecordable(options, groups.data as PromptGroupRow[]);
+  }
+
+  /**
+   * Every language, dataset, and category, including retired datasets and
+   * ones with no prompts, for coordinators and reviewers.
+   */
   async filterOptions(): Promise<PromptFilterOptions> {
     if (!this.supabase) {
       return MOCK_FILTER_OPTIONS;
@@ -115,4 +144,20 @@ function toPrompt(row: NextPromptRow): Prompt {
 
 function toOption(row: NamedRow) {
   return { id: row.id, displayName: row.display_name };
+}
+
+/** Leaves out the choices no active prompt in an active dataset uses. */
+export function onlyRecordable(
+  options: PromptFilterOptions,
+  groups: PromptGroupRow[],
+): PromptFilterOptions {
+  const used = (ids: (string | null)[]) => {
+    const set = new Set(ids);
+    return (option: { id: string }) => set.has(option.id);
+  };
+  return {
+    languages: options.languages.filter(used(groups.map((g) => g.language_id))),
+    datasets: options.datasets.filter(used(groups.map((g) => g.dataset_id))),
+    categories: options.categories.filter(used(groups.map((g) => g.category_id))),
+  };
 }

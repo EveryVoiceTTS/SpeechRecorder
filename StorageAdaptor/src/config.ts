@@ -107,6 +107,15 @@ const CommunityConfigSchema = v.pipe(
         name: v.pipe(v.string(), v.nonEmpty()),
         language_code: v.pipe(v.string(), v.nonEmpty()),
         contact_email: v.pipe(v.string(), v.nonEmpty(), v.email()),
+        // The font prompts are shown in (added 2026-12-08), for writing systems
+        // BC Sans, the default, doesn't cover. `url` is a font file, relative
+        // to the config file (or a full URL).
+        prompt_font: v.optional(
+          v.object({
+            family: v.pipe(v.string(), v.trim(), v.nonEmpty()),
+            url: v.pipe(v.string(), v.trim(), v.nonEmpty()),
+          }),
+        ),
       }),
       camelCaseTransform(),
     ),
@@ -169,6 +178,23 @@ const CommunityConfigSchema = v.pipe(
           DEFAULT_MAX_CLIP_DURATION_MS,
         ),
         sampling_rate: v.picklist([16000, 22050, 24000, 44100, 48000, 96000]),
+        // Reasons a speaker can choose when skipping a prompt (added
+        // 2026-12-08). None by default, which leaves only the "Other" text box.
+        // Each fits the 150 characters a skip reason is stored with.
+        skip_reasons: v.optional(
+          v.array(
+            v.pipe(
+              v.string(),
+              v.trim(),
+              v.nonEmpty("A skip reason can't be empty."),
+              v.maxLength(150, "A skip reason can be at most 150 characters."),
+            ),
+          ),
+          [],
+        ),
+        // Also offer "Other", with a text box for the speaker's own reason.
+        // On by default, so a config without skip_reasons still has a text box.
+        allow_other_skip_reason: v.optional(v.boolean(), true),
       }),
 
       v.forward(

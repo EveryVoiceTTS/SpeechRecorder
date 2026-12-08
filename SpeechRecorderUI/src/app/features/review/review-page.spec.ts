@@ -10,6 +10,9 @@ import { STORAGE_ADAPTOR } from '../../core/storage/storage-adaptor.token';
 import { ReviewPage } from './review-page';
 import { RecordingNotFoundError, StorageAdaptor } from '@speech-recorder/storage-adaptor';
 
+/** The clips' own rows, not the waveform rows under them. */
+const CLIP_ROWS = 'tr.mat-mdc-row:not(.review-page__waveform-row)';
+
 /** Lets pending promise callbacks run. */
 const settle = () => new Promise((resolve) => setTimeout(resolve));
 
@@ -55,7 +58,10 @@ describe('ReviewPage', () => {
             }),
           },
         },
-        { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(dialogResult) }) } },
+        {
+          provide: MatDialog,
+          useValue: { openDialogs: [], open: () => ({ afterClosed: () => of(dialogResult) }) },
+        },
         { provide: STORAGE_ADAPTOR, useValue: storage },
       ],
     }).compileComponents();
@@ -65,7 +71,7 @@ describe('ReviewPage', () => {
   }
 
   function clickInRow(row: number, label: string): void {
-    const rows = fixture.nativeElement.querySelectorAll('tr.mat-mdc-row');
+    const rows = fixture.nativeElement.querySelectorAll(CLIP_ROWS);
     const button = Array.from(
       rows[row].querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
     ).find((b) => b.querySelector('.mdc-button__label')?.textContent?.trim() === label);
@@ -93,7 +99,7 @@ describe('ReviewPage', () => {
     const pressed = (row: number) =>
       Array.from(
         fixture.nativeElement
-          .querySelectorAll('tr.mat-mdc-row')
+          .querySelectorAll(CLIP_ROWS)
           [row].querySelectorAll('.review-page__decision button') as NodeListOf<HTMLButtonElement>,
       ).map((b) => b.getAttribute('aria-pressed'));
     // Row 0 isn't reviewed yet; row 1 was marked valid.
@@ -148,6 +154,66 @@ describe('ReviewPage', () => {
       status: 'invalid',
       reason: 'The audio file is missing from storage.',
       correctedText: null,
+    });
+  });
+
+  describe('keyboard shortcuts', () => {
+    const press = (key: string, target: EventTarget = document) =>
+      target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    const currentRow = () =>
+      Array.from(
+        fixture.nativeElement.querySelectorAll(CLIP_ROWS) as NodeListOf<HTMLElement>,
+      ).findIndex((row) => row.getAttribute('aria-current') === 'true');
+
+    it('moves between clips with J and K', async () => {
+      await createPage();
+      expect(currentRow()).toBe(0);
+
+      press('j');
+      await fixture.whenStable();
+      expect(currentRow()).toBe(1);
+
+      press('j'); // already the last clip
+      press('k');
+      await fixture.whenStable();
+      expect(currentRow()).toBe(0);
+    });
+
+    it('marks the current clip valid with V', async () => {
+      await createPage();
+      press('j');
+      press('v');
+      await settle();
+      expect(review).toHaveBeenCalledWith('clip-2', {
+        status: 'valid',
+        reason: null,
+        correctedText: null,
+      });
+    });
+
+    it('ignores shortcuts while typing', async () => {
+      await createPage();
+      const search = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+      press('v', search);
+      await settle();
+      expect(review).not.toHaveBeenCalled();
+    });
+
+    it('opens and closes the current clip’s waveform with W', async () => {
+      storage = { getRecordingUrl: vi.fn(() => new Promise<string>(() => undefined)) };
+      await createPage();
+      const openRows = () =>
+        fixture.nativeElement.querySelectorAll('.review-page__waveform-row--open').length;
+
+      // The download never finishes here, so redraw rather than wait for it.
+      press('w');
+      fixture.detectChanges();
+      expect(openRows()).toBe(1);
+      expect(storage.getRecordingUrl).toHaveBeenCalledWith(createReviewableClip().clipId);
+
+      press('w');
+      fixture.detectChanges();
+      expect(openRows()).toBe(0);
     });
   });
 });

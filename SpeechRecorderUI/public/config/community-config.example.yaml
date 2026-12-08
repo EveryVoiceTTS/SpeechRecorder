@@ -9,6 +9,13 @@ community:
   name: 'Test Community'
   language_code: test
   contact_email: dev@example.com
+  ## The font prompts are shown in (optional). BC Sans is used by default; it
+  ## covers BC's Indigenous orthographies, but not, for example, syllabics.
+  ## `url` is the font file, relative to this file: put it in a fonts/ folder
+  ## next to it. WOFF2 is the smallest format.
+  # prompt_font:
+  #   family: Noto Sans Canadian Aboriginal
+  #   url: fonts/NotoSansCanadianAboriginal.woff2
 
 ## Recording: clips are saved as lossless 16-bit mono WAV files.
 ##
@@ -23,6 +30,15 @@ recording:
   min_clip_duration_ms: 1000
   max_clip_duration_ms: 15000
   sampling_rate: 44100
+  ## Reasons a speaker can choose when skipping a prompt (optional). Leave
+  ## out for just a text box. Each can be up to 150 characters.
+  # skip_reasons:
+  #   - The prompt has a mistake in it
+  #   - I don't know how to say it
+  #   - I'm not comfortable saying it
+  ## Also offer "Other", with a text box for the speaker's own reason
+  ## (optional, true by default).
+  # allow_other_skip_reason: true
 
 ## Storage. Where recordings go isn't set here: this file is public, so it
 ## must never hold storage credentials.

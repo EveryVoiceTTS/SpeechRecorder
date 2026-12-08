@@ -81,8 +81,13 @@
         <p class="review-page__error" role="alert">{{ errorMessage() }}</p>
       }
 
+      <p class="review-page__hint review-page__shortcuts">
+        Keyboard: <kbd>J</kbd> / <kbd>K</kbd> next / previous clip, <kbd>Space</kbd> play or pause,
+        <kbd>V</kbd> valid, <kbd>I</kbd> invalid, <kbd>C</kbd> correct text, <kbd>W</kbd> waveform.
+      </p>
+
       <div class="review-page__scroll">
-        <table mat-table [dataSource]="page.value().clips">
+        <table mat-table [dataSource]="page.value().clips" multiTemplateDataRows>
           <ng-container matColumnDef="audio">
             <th mat-header-cell *matHeaderCellDef>Listen</th>
             <td mat-cell *matCellDef="let clip">
@@ -92,6 +97,25 @@
                 [durationMs]="clip.durationMs"
                 (audioMissing)="markAudioMissing(clip)"
               />
+              <button
+                type="button"
+                matButton
+                class="review-page__waveform-button"
+                [attr.aria-expanded]="waveformClipId() === clip.clipId"
+                (click)="toggleWaveform(clip)"
+              >
+                <mat-icon aria-hidden="true">graphic_eq</mat-icon>
+                {{ waveformClipId() === clip.clipId ? 'Hide waveform' : 'Waveform' }}
+              </button>
+            </td>
+          </ng-container>
+
+          <!-- A full-width row under each clip, open for at most one clip at a time. -->
+          <ng-container matColumnDef="waveform">
+            <td mat-cell *matCellDef="let clip" [attr.colspan]="columns.length">
+              @if (waveformClipId() === clip.clipId) {
+                <app-clip-waveform [clipId]="clip.clipId" [label]="'prompt #' + clip.promptId" />
+              }
             </td>
           </ng-container>
 
@@ -193,7 +217,20 @@
           </ng-container>
 
           <tr mat-header-row *matHeaderRowDef="columns"></tr>
-          <tr mat-row *matRowDef="let row; columns: columns"></tr>
+          <tr
+            mat-row
+            *matRowDef="let row; columns: columns; let i = dataIndex"
+            [id]="'review-row-' + i"
+            [class.review-page__row--current]="i === currentIndex()"
+            [attr.aria-current]="i === currentIndex() ? 'true' : null"
+            (click)="currentIndex.set(i)"
+          ></tr>
+          <tr
+            mat-row
+            *matRowDef="let row; columns: ['waveform']"
+            class="review-page__waveform-row"
+            [class.review-page__waveform-row--open]="waveformClipId() === row.clipId"
+          ></tr>
           <tr class="mat-mdc-row" *matNoDataRow>
             <td class="mat-mdc-cell review-page__empty" [attr.colspan]="columns.length">
               @if (!page.isLoading()) {
