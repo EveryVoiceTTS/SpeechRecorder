@@ -3,15 +3,21 @@ import { ExportZipPlan, RecordingNotFoundError } from '@speech-recorder/storage-
 
 /**
  * Builds an export zip in the browser (decided 2026-12-02): the metadata the
- * storage broker prepared, then each clip's audio, downloaded one at a time
- * and streamed into the zip. Nothing is compressed; WAV audio barely shrinks.
+ * storage broker prepared, then each clip's audio, written in order while the
+ * next few download (2026-12-08: one at a time before). Nothing is compressed;
+ * WAV audio barely shrinks.
  *
  * Chrome and Edge can write the zip straight to a file as it's built, so its
  * size doesn't matter. Other browsers hold the whole zip in memory, so this is
  * limited to IN_MEMORY_ZIP_LIMIT_BYTES there.
- *
- * TODO: download the next clip while the current one is written, to go faster.
  */
+
+/**
+ * How many clips download at once, ahead of the one being written. Each is
+ * held in memory until written: at most a few megabytes, as clips are 30 s or
+ * less.
+ */
+const CLIPS_AHEAD = 3;
 
 /** The biggest zip built in memory, where it can't be streamed to a file. */
 export const IN_MEMORY_ZIP_LIMIT_BYTES = 1024 ** 3;
@@ -90,9 +96,21 @@ export async function* zipEntries(
   for (const file of plan.files) {
     yield { name: file.name, input: file.content, lastModified: now };
   }
-  let done = 0;
-  for (const clip of plan.audio) {
-    const audio = await fetchAudio(clip, callbacks.freshLink);
+  // Downloads run up to CLIPS_AHEAD clips ahead; the zip takes them in order.
+  const downloads: Promise<Blob | null>[] = [];
+  let started = 0;
+  for (let done = 0; done < plan.audio.length;) {
+    while (started < plan.audio.length && started < done + CLIPS_AHEAD) {
+      const download = fetchAudio(plan.audio[started++], callbacks.freshLink).then(
+        (response) => response?.blob() ?? null,
+      );
+      // A failure is reported when its turn comes; this stops the browser
+      // also reporting it as unhandled if an earlier clip fails first.
+      download.catch(() => undefined);
+      downloads.push(download);
+    }
+    const clip = plan.audio[done];
+    const audio = await downloads.shift()!;
     if (audio) {
       yield { name: clip.path, input: audio };
     } else {

@@ -19,13 +19,13 @@ installed. The CLI's direct Postgres connection (ports 5432/6543) is blocked on 
 VPN, but `supabase db query --linked` still works there because it goes over HTTPS.
 
 **Build health (2026-12-08, `SpeechRecorderUI/`):** `ng build` passes. The initial bundle
-is 910 kB (1.05 MB until the unused browser adaptors were removed, 2026-12-08), so the
+is 910 kB (910.5 kB after the 2026-12-08 record/export polish; 1.05 MB until the unused browser adaptors were removed, 2026-12-08), so the
 500 kB warning budget still fires; the error ceiling is 1500 kB. It was
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 51 files, 199 tests. `StorageAdaptor/`:
-`npm test` passes (11 files, 110 tests, after the browser adaptors were removed 2026-12-08); `npm run typecheck`, `npm run lint` and
+adaptors now. `ng test` passes: 55 files, 223 tests (2026-12-08). `StorageAdaptor/`:
+`npm test` passes (11 files, 111 tests, 2026-12-08); `npm run typecheck`, `npm run lint` and
 `npm run build` pass. `supabase/functions/storage/` (2026-12-02): `deno check` passes and
 `deno test` passes (3 tests), run from the repo root without installing Deno via
 `npx -y deno check --no-lock --node-modules-dir=none --config supabase/functions/storage/deno.json supabase/functions/storage/index.ts`
@@ -232,6 +232,14 @@ holds no storage credentials:
     upload link isn't tied to particular bytes. Loading the AWS SDK didn't change
     the broker's start-up time (first request after a deploy about 1.2–1.5 s with or
     without it, measured 2026-12-02). The bucket needs a CORS rule for the app.
+    **FIXME (fixed 2026-12-08, broker version 22):** "Prepare zip" failed with "couldn't
+    reach the storage broker". After writing the export, the broker checks its five files
+    at once (HEAD); on Supabase's runtime the SDK's default Node `http` handler threw
+    "unexpected end of file" on a HEAD reply, outside any await, crashing the function
+    (503, no reply). The broker now passes `FetchHttpHandler` (`@smithy/fetch-http-handler`,
+    already an SDK dependency) through the new `requestHandler` setting of `newS3Client`.
+    Couldn't be reproduced with a local Deno; **confirmed working live** after the fix
+    (2026-12-08).
     **Tried live (2026-12-08)** against Supabase Storage's S3 endpoint on the test
     project: recording, playback and export work. **TODO:** confirm the first daily
     snapshot on S3 (2026-12-09, 09:00 UTC) ran; it is the only part that lists and
@@ -381,6 +389,17 @@ S3-compatible endpoint (`https://<ref>.storage.supabase.co/storage/v1/s3`,
 - Skip with an optional reason (up to 150 characters). The skipped prompt is replaced with a new one, so the batch stays full while prompts remain (step 4).
 - **Submit recordings** saves the whole batch, shows a snackbar confirming it, and then shows a congratulations screen with "Record another batch" and "I'm done for now". There's also a message when no prompts are left (steps 9-10).
 - Keyboard shortcuts: Space starts/stops recording, Enter accepts the current recording (or submits once all are accepted), S skips, and 1-5 go to that prompt. Shortcuts are ignored while typing, and Space/Enter on a focused button keep their normal behaviour.
+- **A picture of each take** (added 2026-12-08, `shared/audio-view/`), under the player
+  once a prompt is recorded, to help spot noise: a waveform (clipped parts in red), a
+  sentence with the length and loudest point plus a tip when it's clipped or very quiet,
+  and a "Show spectrogram" toggle (steady hum shows as horizontal lines, hiss as haze at
+  the top). Drawn on a canvas from the WAV itself (`decodeWav` in `core/audio/wav.ts`,
+  FFT in `core/audio/audio-analysis.ts`), with no extra library; colours come from the
+  theme's `--mat-sys-*` tokens. **Tried live (2026-12-08)** with real recordings.
+- **Leaving with unsubmitted recordings asks first** (added 2026-12-08): moving to another
+  page opens a "Leave without submitting?" dialog (Stay / Leave; the `confirmLeaving`
+  route guard and `leave-recordings-dialog`), and closing or reloading the tab shows
+  the browser's own "Leave site?" prompt. Someone who has just signed out isn't asked.
 - Split into `record-page` (container) + `prompt-filters`, `batch-progress`, `prompt-display`, and `recording-controls` (presentational). Confirmations use Angular Material's snackbar rather than ngx-toastr, whose latest release (20.0.5) only supports Angular 21.
 
 Not yet checked end to end against Supabase in a browser: the scratch pad has no users or prompts yet.
@@ -462,7 +481,8 @@ _Upload_ (`prompt-upload/`, PRD 5.2 Option A):
   saves an invalid decision with the reason "The audio file is missing from storage."
   (attributed to the reviewer who pressed play), which sends the prompt back to the
   speaker.
-- **TODO:** a waveform (PRD 6.4).
+- **TODO:** a waveform (PRD 6.4). The Record page's `AudioView` (`shared/audio-view/`) is
+  built to be reused here.
 - A paginated table of clips from the `clip_overview` view, oldest first. Filters: status
   (not reviewed yet by default, valid, invalid, or all), language, speaker, text search,
   and recorded date range (`mat-date-range-picker`).
@@ -652,8 +672,19 @@ are capped at 1 GB**.
 - ~~**QUESTION:** the app can't see how much egress allowance is left, so it only warns.
   Should it also count what it has exported this month?~~ **Resolved (2026-12-02):** the
   warning is enough for now.
-- **TODO:** list earlier exports on the page.
-- **TODO:** download the next clip while the current one is written into the zip (faster).
+- ~~**TODO:** list earlier exports on the page.~~ **Done (2026-12-08):** "Earlier exports"
+  below the form (`export-history/`) lists the last 20, newest first: when, how many clips,
+  who made it, and the choices (with names for languages, datasets and speakers). Each
+  has "Download metadata (zip)" and "Use these choices", which fills in the form (old
+  audio isn't downloaded again; exporting again gets the clips' current reviews). The
+  broker's new `export_history` action lists `exports/` and returns 10-minute links to
+  each export's files; the browser reads each `export.json` through its link, since the
+  storage backends have no "read a file" operation. Deployed to the test project
+  2026-12-08 and **tried live** (before the deploy the list showed an error, as the live
+  broker didn't know the action). A failure to list now shows the broker's own message.
+- ~~**TODO:** download the next clip while the current one is written into the zip (faster).~~
+  **Done (2026-12-08):** up to 3 clips download at once, ahead of the one being written;
+  they still go into the zip in order. Not timed against a real export.
 - **TODO:** zip downloads for S3/WebDAV/Google Drive need the broker's read path for those
   backends (presigned links for S3; pass-through for WebDAV and Drive).
 
@@ -900,8 +931,9 @@ justifications for the tables now in the live database.
 - **Without Supabase, prompts are mock data with no history**, so recorded and skipped
   prompts come back in later batches.
 - **Skips have no "suggested correction" field yet**, although `prompt_skip_record.suggestion` exists.
-- **Export zips are built in the browser**, one clip at a time; Firefox and Safari are
-  limited to 1 GB. There's no list of earlier exports yet, and no count of egress used.
+- **Export zips are built in the browser**, downloading up to 3 clips ahead; Firefox and
+  Safari are limited to 1 GB. Only the last 20 exports are listed, and there's no count
+  of egress used.
 - **Usage statistics are basic.** They have no date-range picker or export, and refresh
   when the page is opened, not live.
 - **Review playback has no waveform yet** (PRD 6.4), and there are no keyboard
@@ -910,7 +942,7 @@ justifications for the tables now in the live database.
   there is one; unreviewed and invalid clips can be added.
 - **No check for uploaded prompts that repeat ones already in the database**, and no way to
   delete a prompt (prompts are retired instead).
-- **Only clip-length quality checks.** Recordings shorter than `min_clip_duration_ms` are rejected, and the Record page stops a recording automatically at `max_clip_duration_ms` (decided 2026-12-08: optional, 15 s by default, at most 30 s; the storage broker also refuses clips that report more than 31 s). There's no silence or clipping detection (PRD 6.1), and no waveform view. Recording settings aren't shown to speakers (decided 2026-10-29).
+- **Only clip-length quality checks.** Recordings shorter than `min_clip_duration_ms` are rejected, and the Record page stops a recording automatically at `max_clip_duration_ms` (decided 2026-12-08: optional, 15 s by default, at most 30 s; the storage broker also refuses clips that report more than 31 s). Clipping and very quiet recordings are pointed out under each take (2026-12-08, see the Record feature), but not blocked; there's no silence detection (PRD 6.1). Recording settings aren't shown to speakers (decided 2026-10-29).
 - **Page layout is still set per page.** Each page sets its own `max-width` and
   padding (48rem for Record, 72rem for the data pages, 40rem for messages), and some
   stylesheets style bare `h2`s. There's no shared page-layout class yet.
@@ -1070,7 +1102,7 @@ justifications for the tables now in the live database.
 
 ### `src/app/features/export/export-zip.ts`
 
-- **TODO:** download the next clip while the current one is written, to go faster.
+- ~~**TODO:** download the next clip while the current one is written, to go faster.~~ **Done (2026-12-08):** up to 3 clips download ahead.
 
 ### `src/app/features/export/zip-download/zip-download.ts`
 
@@ -1142,12 +1174,20 @@ justifications for the tables now in the live database.
 ### `src/app/features/export/export-page.ts`
 
 - ~~**QUESTION:** whether export should happen inside the app at all — implementation-plan open question 6.~~ **Resolved (2026-12-02):** in the app (PRD 5.4 Option A), now built (see §1).
-- **TODO:** list earlier exports.
+- ~~**TODO:** list earlier exports.~~ **Done (2026-12-08):** `export-history/` (see §1).
+
+### `src/app/features/export/export-history/export-history.ts`
+
+- **QUESTION:** only the last 20 exports are listed, and older ones can't be reached from the page. Enough, or should older exports be pageable?
+
+### `src/app/shared/audio-view/audio-view.ts`
+
+- **TODO:** use it in the Review page's clip player too (PRD 6.4).
 
 ### `src/app/features/record/record-page/record-page.ts`
 
 - ~~**TODO:** filtering already-seen prompts client-side.~~ **Resolved:** `next_prompts` does it server-side. The page only excludes prompts already in the current, unsubmitted batch.
-- **TODO:** warn before leaving a batch with recordings that weren't submitted.
+- ~~**TODO:** warn before leaving a batch with recordings that weren't submitted.~~ **Done (2026-12-08):** an in-app dialog when moving to another page, and the browser's prompt when closing or reloading (see §1).
 
 ### `src/app/features/record/recording-controls/recording-controls.ts`
 
@@ -1187,7 +1227,7 @@ justifications for the tables now in the live database.
 
 ### `src/index.html`
 
-- **QUESTION:** the Material Icons font still loads from Google Fonts (text fonts are now self-hosted), so icons are missing offline and every visit contacts Google. Self-host it too?
+- ~~**QUESTION:** the Material Icons font still loads from Google Fonts (text fonts are now self-hosted), so icons are missing offline and every visit contacts Google. Self-host it too?~~ **Resolved (2026-12-08):** yes. It comes from the `material-icons` npm package (1.13.14, Apache-2.0, added to `third-party-notices.txt`), loaded in `angular.json`. All 28 icon names the app uses were checked against the font's list.
 
 ### `src/app/layout/nav.html`
 

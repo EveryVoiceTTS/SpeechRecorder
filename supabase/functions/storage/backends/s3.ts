@@ -1,6 +1,8 @@
 // AI-assisted: Code generated with help from Claude Code
 // (model: Claude Opus 5.5) on 2026-12-02.
 
+import { FetchHttpHandler } from "@smithy/fetch-http-handler";
+
 import {
   newS3Client,
   S3Folder,
@@ -44,6 +46,11 @@ export class S3Backend implements StorageBackend {
       accessKeyId: requiredSecret("S3_ACCESS_KEY_ID"),
       secretAccessKey: requiredSecret("S3_SECRET_ACCESS_KEY"),
       forcePathStyle: true,
+      // Send requests with fetch (2026-12-08). With the SDK's default, Node's
+      // http module as Supabase's runtime emulates it, a HEAD reply (no body)
+      // could throw "unexpected end of file" outside any await, crashing the
+      // whole function: an export's links got a 503 with no reply.
+      requestHandler: new FetchHttpHandler(),
     });
     this.folder = new S3Folder(client, bucket, root);
   }

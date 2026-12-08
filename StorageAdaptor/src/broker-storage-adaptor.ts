@@ -7,6 +7,7 @@ import {
   type ClipRecord,
   type ExportOptions,
   type ExportResult,
+  type PastExport,
   type HealthStatus,
   type StorageAdaptor,
   type UploadProgressCallback,
@@ -106,6 +107,13 @@ export class BrokerStorageAdaptor implements StorageAdaptor {
 
   async exportDataset(options: ExportOptions): Promise<ExportResult> {
     return this.call<ExportResult>({ action: "export", filters: options });
+  }
+
+  async listExports(): Promise<PastExport[]> {
+    const { exports } = await this.call<{ exports: PastExport[] }>({
+      action: "export_history",
+    });
+    return exports;
   }
 
   /** Calls the broker, turning its `{ error }` replies into thrown errors. */

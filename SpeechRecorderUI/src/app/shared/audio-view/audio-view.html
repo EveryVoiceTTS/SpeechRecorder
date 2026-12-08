@@ -1,0 +1,33 @@
+@if (summary(); as summary) {
+  <figure class="audio-view">
+    <canvas
+      #waveform
+      class="audio-view__waveform"
+      height="96"
+      role="img"
+      aria-label="Waveform of the recording"
+    ></canvas>
+    @if (showSpectrogram()) {
+      <canvas
+        #spectrogram
+        class="audio-view__spectrogram"
+        role="img"
+        aria-label="Spectrogram of the recording: pitch over time"
+      ></canvas>
+    }
+    <figcaption>
+      <p>{{ summary.facts }}</p>
+      @if (summary.warning) {
+        <p class="audio-view__warning">{{ summary.warning }}</p>
+      }
+      <mat-slide-toggle
+        [checked]="showSpectrogram()"
+        (change)="showSpectrogram.set($event.checked)"
+      >
+        Show spectrogram (helps spot hum and hiss)
+      </mat-slide-toggle>
+    </figcaption>
+  </figure>
+} @else if (audio() && decoded.value() === null) {
+  <p>This recording can't be drawn.</p>
+}

@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 
 import { anonymousOnly, requireRoles } from './core/auth/authorization.guards';
 import { ROUTE_ROLES } from './core/auth/authorization-policy';
+import { confirmLeaving } from './features/record/record-page/leave-guard';
 
 export const routes: Routes = [
   {
@@ -29,6 +30,7 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/record/record-page/record-page').then((m) => m.RecordPage),
     canActivate: [requireRoles(...ROUTE_ROLES.record)],
+    canDeactivate: [confirmLeaving],
   },
   {
     path: 'prompts',

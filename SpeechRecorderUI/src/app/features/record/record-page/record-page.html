@@ -52,6 +52,7 @@
         [recording]="isRecording()"
         [level]="recorder.level()"
         [takeUrl]="slot.take?.url ?? null"
+        [takeAudio]="slot.take?.audio ?? null"
         [takeAccepted]="slot.take?.accepted ?? false"
         [tooShort]="tooShort()"
         (toggleRecording)="toggleRecording()"

@@ -8,6 +8,7 @@ import {
   PutObjectCommand,
   type PutObjectCommandOutput,
   S3Client,
+  type S3ClientConfig,
   S3ServiceException,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
@@ -30,6 +31,11 @@ export interface S3ClientSettings {
   accessKeyId?: string;
   secretAccessKey?: string;
   forcePathStyle?: boolean;
+  /**
+   * How requests are sent; the SDK's default otherwise. The storage broker
+   * passes a fetch-based handler (see backends/s3.ts).
+   */
+  requestHandler?: S3ClientConfig["requestHandler"];
 }
 
 /**
@@ -55,6 +61,7 @@ export function newS3Client(config: S3ClientSettings): S3Client {
     // and they would tie a presigned upload link to the file's exact bytes.
     requestChecksumCalculation: "WHEN_REQUIRED",
     responseChecksumValidation: "WHEN_REQUIRED",
+    requestHandler: config.requestHandler,
   });
 }
 

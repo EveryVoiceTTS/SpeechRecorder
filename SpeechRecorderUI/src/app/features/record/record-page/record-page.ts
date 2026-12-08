@@ -1,4 +1,5 @@
 import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
@@ -22,7 +23,12 @@ import {
   MicrophoneDetailsDialog,
   MicrophoneDetailsDialogData,
 } from '../microphone-details-dialog/microphone-details-dialog';
+import {
+  LeaveRecordingsDialog,
+  LeaveRecordingsDialogData,
+} from '../leave-recordings-dialog/leave-recordings-dialog';
 import { RecordingControls } from '../recording-controls/recording-controls';
+import { ConfirmsLeaving } from './leave-guard';
 
 /** A recording of one prompt, kept in the browser until the batch is submitted. */
 interface Take extends Omit<RecordedTake, 'prompt'> {
@@ -71,9 +77,10 @@ type PageStatus = 'loading' | 'active' | 'submitting' | 'complete' | 'ended' | '
   styleUrl: './record-page.scss',
   host: {
     '(document:keydown)': 'onKeydown($event)',
+    '(window:beforeunload)': 'onBeforeUnload($event)',
   },
 })
-export class RecordPage {
+export class RecordPage implements ConfirmsLeaving {
   private readonly promptService = inject(PromptService);
   private readonly clipService = inject(ClipService);
   protected readonly uploadProgress = this.clipService.uploadProgress;
@@ -105,15 +112,48 @@ export class RecordPage {
   protected readonly slotStatuses = computed(() => this.slots().map(slotStatus));
   protected readonly hasTakes = computed(() => this.slots().some((slot) => slot.take !== null));
   protected readonly submittedLabel = computed(() => recordingCount(this.submittedCount()));
+  /** Recordings that would be lost by leaving now: recorded, but not yet saved. */
+  protected readonly unsubmittedCount = computed(() =>
+    this.status() === 'active' || this.status() === 'submitting'
+      ? this.slots().filter((slot) => slot.take !== null).length
+      : 0,
+  );
   protected readonly allAccepted = computed(
     () => this.slots().length > 0 && this.slots().every((slot) => slot.take?.accepted),
   );
 
   constructor() {
     // Stop the microphone and free audio memory if the speaker navigates away.
-    // TODO: warn before leaving a batch with recordings that weren't submitted.
+    // Leaving with unsubmitted recordings asks first (`confirmLeave`).
     inject(DestroyRef).onDestroy(() => this.clearSlots());
     void this.initialize();
+  }
+
+  /**
+   * Asks before leaving the page with unsubmitted recordings (the route's
+   * `confirmLeaving` guard). Someone who has just signed out may always leave:
+   * they can't submit anyway, and staying would strand them on this page.
+   */
+  async confirmLeave(): Promise<boolean> {
+    const count = this.unsubmittedCount();
+    if (count === 0 || this.authentication.authenticationState().status !== 'authenticated') {
+      return true;
+    }
+    const dialog = this.dialog.open<LeaveRecordingsDialog, LeaveRecordingsDialogData, boolean>(
+      LeaveRecordingsDialog,
+      { data: { count } },
+    );
+    return (await firstValueFrom(dialog.afterClosed())) === true;
+  }
+
+  /**
+   * Closing the tab or reloading with unsubmitted recordings shows the
+   * browser's own "Leave site?" prompt. Browsers don't allow custom text there.
+   */
+  protected onBeforeUnload(event: BeforeUnloadEvent): void {
+    if (this.unsubmittedCount() > 0) {
+      event.preventDefault();
+    }
   }
 
   protected async onFilterChange(filter: PromptFilter): Promise<void> {

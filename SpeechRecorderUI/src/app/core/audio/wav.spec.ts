@@ -1,4 +1,4 @@
-import { encodeWav } from './wav';
+import { decodeWav, encodeWav } from './wav';
 
 async function readWav(blob: Blob): Promise<DataView> {
   return new DataView(await blob.arrayBuffer());
@@ -34,5 +34,19 @@ describe('encodeWav', () => {
     const samples = Array.from({ length: 6 }, (_, i) => view.getInt16(44 + i * 2, true));
 
     expect(samples).toEqual([0, 32767, -32768, 16384, 32767, -32768]);
+  });
+});
+
+describe('decodeWav', () => {
+  it('reads back what encodeWav wrote', async () => {
+    const samples = new Float32Array([0, 0.5, -0.5, 0.25]);
+    const decoded = decodeWav(await encodeWav(samples, 22050).arrayBuffer());
+
+    expect(decoded?.sampleRate).toBe(22050);
+    Array.from(samples).forEach((sample, i) => expect(decoded?.samples[i]).toBeCloseTo(sample, 3));
+  });
+
+  it('refuses files that are not 16-bit PCM WAV', () => {
+    expect(decodeWav(new TextEncoder().encode('not a wav file').buffer)).toBeNull();
   });
 });

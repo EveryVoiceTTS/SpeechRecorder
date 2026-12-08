@@ -47,6 +47,55 @@ describe('zipEntries', () => {
   });
 });
 
+describe('zipEntries downloading ahead', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('downloads up to three clips at once, and keeps them in order', async () => {
+    const clips = ['a', 'b', 'c', 'd', 'e'].map((id) => ({
+      clipId: id,
+      path: `wavs/${id}.wav`,
+      url: `https://signed/${id}`,
+    }));
+    // Each download waits until the test finishes it, in any order.
+    const pending = new Map<string, () => void>();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (url: string) =>
+          new Promise<Response>((resolve) =>
+            pending.set(url.slice(-1), () => resolve(new Response(url))),
+          ),
+      ),
+    );
+    const entries = zipEntries({ ...plan, files: [], audio: clips }, [], {
+      freshLink: vi.fn(),
+      onProgress: () => undefined,
+    });
+
+    const first = entries.next();
+    await vi.waitFor(() => expect(pending.size).toBe(3));
+    expect([...pending.keys()]).toEqual(['a', 'b', 'c']);
+
+    // The third and second finish before the first; the zip still starts with "a".
+    pending.get('c')!();
+    pending.get('b')!();
+    pending.get('a')!();
+    expect((await first).value?.name).toBe('wavs/a.wav');
+
+    // Asking for the next clip (once "a" is written) starts "d".
+    const second = entries.next();
+    await vi.waitFor(() => expect(pending.has('d')).toBe(true));
+    pending.get('d')!();
+    const names = [(await second).value?.name, (await entries.next()).value?.name];
+
+    const fourth = entries.next();
+    await vi.waitFor(() => expect(pending.has('e')).toBe(true));
+    pending.get('e')!();
+    names.push((await fourth).value?.name, (await entries.next()).value?.name);
+    expect(names).toEqual(['wavs/b.wav', 'wavs/c.wav', 'wavs/d.wav', 'wavs/e.wav']);
+  });
+});
+
 describe('downloadFilesAsZip', () => {
   afterEach(() => vi.unstubAllGlobals());
 

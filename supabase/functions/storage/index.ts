@@ -26,6 +26,9 @@
  *             short-lived links to its files. With `filters.zipLayout`, also
  *             returns a zip plan: the metadata for the zip and a link to each
  *             clip's audio, for the browser to build the zip.
+ * - export_history: {} -- coordinators. The most recent exports' folders,
+ *             with short-lived links to each one's metadata files (its
+ *             `export.json` says who made it and how).
  * - drive_status: {} -- coordinators. Which backend is in use and, for
  *             Google Drive, which account is connected.
  * - drive_connect: { returnTo } -- coordinators. Google's sign-in address,
@@ -61,12 +64,13 @@ import {
 import { backendFromSecrets } from "./backends/select.ts";
 import { handleTransfer } from "./backends/transfer.ts";
 import {
+  EXPORT_FILE_NAMES,
   type ExportRequest,
   type Person,
   type ReviewFilter,
-  type ZipLayout,
   writeExport,
   writeSnapshot,
+  type ZipLayout,
 } from "./export.ts";
 
 const MAX_CLIPS_PER_REQUEST = 20;
@@ -79,6 +83,8 @@ const MAX_CLIPS_PER_REQUEST = 20;
 const MAX_CLIP_MS = 31_000;
 const DOWNLOAD_LINK_SECONDS = 300;
 const EXPORT_LINK_SECONDS = 600;
+/** How many earlier exports the Export page lists. */
+const PAST_EXPORTS_SHOWN = 20;
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -173,6 +179,9 @@ Deno.serve(async (request) => {
         );
         return json({ ...result, files: await exportLinks(storage, result) });
       }
+      case "export_history":
+        await requireAnyRole(caller.client, ["coordinator"]);
+        return json({ exports: await pastExports(storage) });
       case "drive_status":
         await requireAnyRole(caller.client, ["coordinator"]);
         return json(await driveStatus(storage));
@@ -329,6 +338,31 @@ async function exportLinks(
       return { name, url };
     }),
   );
+}
+
+/**
+ * The most recent exports, newest first, with links to their metadata files
+ * (added 2026-12-08). Folder names are times (`exports/2026-12-08T...`), so
+ * sorting by name sorts by time.
+ */
+async function pastExports(storage: StorageBackend) {
+  const folders = (await storage.list("exports"))
+    .filter((name) => /^\d{4}-\d{2}-\d{2}T/.test(name))
+    .sort()
+    .reverse()
+    .slice(0, PAST_EXPORTS_SHOWN)
+    .map((name) => `exports/${name}`);
+  const paths = folders.flatMap((folder) =>
+    EXPORT_FILE_NAMES.map((name) => `${folder}/${name}`),
+  );
+  const links = await storage.readLinks(paths, EXPORT_LINK_SECONDS);
+  return folders.map((folder) => ({
+    folder,
+    files: EXPORT_FILE_NAMES.flatMap((name) => {
+      const url = links.get(`${folder}/${name}`);
+      return url ? [{ name, url }] : [];
+    }),
+  }));
 }
 
 /** The caller's id and display name, for the export log. */

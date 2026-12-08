@@ -41,3 +41,55 @@ function writeText(view: DataView, offset: number, text: string): void {
     view.setUint8(offset + i, text.charCodeAt(i));
   }
 }
+
+/** Decoded WAV audio: the first channel's samples, from -1 to 1. */
+export interface DecodedWav {
+  samples: Float32Array;
+  sampleRate: number;
+}
+
+/**
+ * Reads a 16-bit PCM WAV file, as `encodeWav` writes them (added 2026-12-08,
+ * for drawing recordings). It walks the RIFF chunks rather than assuming a
+ * 44-byte header, so files from other tools work too. With several channels,
+ * only the first is read. Returns null for anything else (e.g. compressed or
+ * 24-bit audio).
+ */
+export function decodeWav(buffer: ArrayBuffer): DecodedWav | null {
+  const view = new DataView(buffer);
+  if (view.byteLength < 12 || readText(view, 0) !== 'RIFF' || readText(view, 8) !== 'WAVE') {
+    return null;
+  }
+
+  let format: { channels: number; sampleRate: number; bitsPerSample: number } | null = null;
+  let offset = 12;
+  while (offset + 8 <= view.byteLength) {
+    const id = readText(view, offset);
+    const size = view.getUint32(offset + 4, true);
+    const body = offset + 8;
+
+    if (id === 'fmt ') {
+      if (view.getUint16(body, true) !== 1) return null; // not PCM
+      format = {
+        channels: view.getUint16(body + 2, true),
+        sampleRate: view.getUint32(body + 4, true),
+        bitsPerSample: view.getUint16(body + 14, true),
+      };
+    } else if (id === 'data') {
+      if (!format || format.bitsPerSample !== 16) return null;
+      const frameBytes = BYTES_PER_SAMPLE * format.channels;
+      const available = Math.min(size, view.byteLength - body);
+      const samples = new Float32Array(Math.floor(available / frameBytes));
+      for (let i = 0; i < samples.length; i++) {
+        samples[i] = view.getInt16(body + i * frameBytes, true) / 0x8000;
+      }
+      return { samples, sampleRate: format.sampleRate };
+    }
+    offset = body + size + (size % 2); // chunks are padded to an even length
+  }
+  return null;
+}
+
+function readText(view: DataView, offset: number): string {
+  return String.fromCharCode(...[0, 1, 2, 3].map((i) => view.getUint8(offset + i)));
+}

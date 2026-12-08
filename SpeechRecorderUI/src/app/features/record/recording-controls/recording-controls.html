@@ -24,6 +24,7 @@
 
     @if (takeUrl(); as url) {
       <audio [src]="url" controls aria-label="Your recording"></audio>
+      <app-audio-view [audio]="takeAudio()" />
       <div class="recording-controls__actions">
         @if (takeAccepted()) {
           <p class="recording-controls__accepted">

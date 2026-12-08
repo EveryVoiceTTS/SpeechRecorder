@@ -1,0 +1,51 @@
+<h2 class="export-history__title">Earlier exports</h2>
+
+@if (exports.isLoading()) {
+  <mat-spinner diameter="32" aria-label="Loading earlier exports" />
+} @else if (exports.error(); as error) {
+  <p class="export-history__error" role="alert">
+    Couldn't list earlier exports: {{ error.message }}
+  </p>
+} @else if (exports.value()?.length === 0) {
+  <p>No exports yet.</p>
+} @else {
+  @if (downloadError(); as message) {
+    <p class="export-history__error" role="alert">{{ message }}</p>
+  }
+  <ul class="export-history__list">
+    @for (entry of exports.value(); track entry.folder) {
+      <li>
+        <mat-card appearance="outlined">
+          <mat-card-content>
+            @if (entry.manifest; as manifest) {
+              <p class="export-history__heading">
+                {{ manifest.created_at | date: 'medium' }} · {{ manifest.clip_count }}
+                {{ manifest.clip_count === 1 ? 'clip' : 'clips' }} · by
+                {{ manifest.initiated_by.display_name }}
+              </p>
+              <p>{{ describe()(manifest) }}</p>
+            } @else {
+              <p class="export-history__heading">{{ entry.folder }}</p>
+              <p>Its details (export.json) couldn't be read.</p>
+            }
+          </mat-card-content>
+          <mat-card-actions>
+            <button
+              type="button"
+              matButton
+              [disabled]="downloading() !== null"
+              (click)="download(entry)"
+            >
+              {{ downloading() === entry.folder ? 'Downloading…' : 'Download metadata (zip)' }}
+            </button>
+            @if (entry.manifest; as manifest) {
+              <button type="button" matButton (click)="useFilters.emit(manifest)">
+                Use these choices
+              </button>
+            }
+          </mat-card-actions>
+        </mat-card>
+      </li>
+    }
+  </ul>
+}

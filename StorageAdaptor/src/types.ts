@@ -84,6 +84,34 @@ export interface ExportResult {
   zip?: ExportZipPlan;
 }
 
+/** An earlier export, as listed from `exports/` in storage (added 2026-12-08). */
+export interface PastExport {
+  /** The export's folder, relative to the storage root. */
+  folder: string;
+  /** Its metadata files, with short-lived download links. */
+  files: { name: string; url: string }[];
+}
+
+/**
+ * `export.json`, written with each export: who made it, when, and with which
+ * choices. Field names are snake_case, as in the file.
+ */
+export interface ExportManifest {
+  created_at: string;
+  initiated_by: { id: string; display_name: string };
+  clip_count: number;
+  storage_folder: string;
+  zip_layout: ZipLayout | null;
+  filters: {
+    review_statuses: ReviewStatusFilter[];
+    language_ids: string[] | null;
+    dataset_ids: string[] | null;
+    speaker_ids: string[] | null;
+    recorded_from: string | null;
+    recorded_before: string | null;
+  };
+}
+
 /** A clip has a record but no audio in storage (e.g. recorded before the broker). */
 export class RecordingNotFoundError extends Error {
   constructor(message = "This clip's audio isn't in storage.") {
@@ -120,6 +148,9 @@ export interface StorageAdaptor {
   // Write an export (metadata only, pointing at the stored audio) to storage.
   // Decided 2026-12-02: exports happen in the app (PRD 5.4 Option A).
   exportDataset?(options: ExportOptions): Promise<ExportResult>;
+
+  // List the most recent exports, newest first.
+  listExports?(): Promise<PastExport[]>;
 
   // Return backend health/connectivity status
   healthCheck(): Promise<HealthStatus>;

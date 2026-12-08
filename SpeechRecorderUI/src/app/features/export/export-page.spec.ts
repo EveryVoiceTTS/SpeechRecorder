@@ -50,7 +50,7 @@ async function render(result: ExportResult | Error, available = true) {
     (box!.querySelector('input') as HTMLInputElement).click();
     fixture.detectChanges();
   };
-  return { element, exportDataset, clickCreate, tick };
+  return { fixture, element, exportDataset, clickCreate, tick };
 }
 
 describe('ExportPage', () => {
@@ -121,6 +121,34 @@ describe('ExportPage', () => {
     const { element, clickCreate } = await render({ folder: 'x', clipCount: 0, files: [] });
     await clickCreate();
     expect(element.textContent).toContain('No clips match these choices');
+  });
+
+  it('fills in the form from an earlier export', async () => {
+    const { fixture } = await render({ folder: 'exports/x', clipCount: 0, files: [] });
+    const component = fixture.componentInstance;
+    component['useFilters']({
+      created_at: '2026-12-08T10:00:00.000Z',
+      initiated_by: { id: 'c1', display_name: 'Coordinator' },
+      clip_count: 3,
+      storage_folder: 'exports/x',
+      zip_layout: 'flat',
+      filters: {
+        review_statuses: ['valid', 'invalid'],
+        language_ids: ['crk'],
+        dataset_ids: null,
+        speaker_ids: ['s1'],
+        recorded_from: new Date(2026, 2, 1).toISOString(),
+        recorded_before: new Date(2026, 3, 1).toISOString(),
+      },
+    });
+
+    expect(component['languageIds']()).toEqual(['crk']);
+    expect(component['speakerIds']()).toEqual(['s1']);
+    expect(component['includeInvalid']()).toBe(true);
+    expect(component['includeUnreviewed']()).toBe(false);
+    expect(component['flatLayout']()).toBe(true);
+    // The export ran to midnight after 31 March, so the last day is the 31st.
+    expect(component['to']()?.getDate()).toBe(31);
   });
 
   it('shows why an export failed', async () => {

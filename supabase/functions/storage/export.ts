@@ -196,6 +196,15 @@ export async function writeSnapshot(
   return { folder, clipCount: rows.length };
 }
 
+/** The files `metadataFiles` writes, in the order they're listed. */
+export const EXPORT_FILE_NAMES = [
+  "metadata.psv",
+  "clips.json",
+  "people.json",
+  "export.json",
+  "README.txt",
+];
+
 /** The files describing an export, for the storage log or for a zip. */
 function metadataFiles(
   rows: ExportRow[],

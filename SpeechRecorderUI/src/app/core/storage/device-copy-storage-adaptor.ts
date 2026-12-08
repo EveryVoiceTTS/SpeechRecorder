@@ -2,6 +2,7 @@ import {
   ClipRecord,
   ExportOptions,
   ExportResult,
+  PastExport,
   HealthStatus,
   LocalStorageAdaptor,
   StorageAdaptor,
@@ -93,5 +94,12 @@ export class DeviceCopyStorageAdaptor implements StorageAdaptor {
       return Promise.reject(new Error('This storage cannot write exports.'));
     }
     return this.remote.exportDataset(options);
+  }
+
+  listExports(): Promise<PastExport[]> {
+    if (!this.remote.listExports) {
+      return Promise.reject(new Error('This storage cannot list exports.'));
+    }
+    return this.remote.listExports();
   }
 }

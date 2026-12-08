@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MemoryStorageAdaptor } from '@speech-recorder/storage-adaptor';
 import type { AuthenticationProvider, UserRole } from '@speech-recorder/storage-adaptor/auth';
+import { of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { provideTestConfigService } from '../../../../testing/config-service.testing';
@@ -147,6 +148,52 @@ describe('RecordPage', () => {
     await component['submitBatch']();
 
     expect(storage.recordings.size).toBe(0);
+  });
+
+  describe('leaving with unsubmitted recordings', () => {
+    /** Answers the leave dialog with `leave`, and returns the spy on opening it. */
+    function answerDialog(leave: boolean) {
+      return vi
+        .spyOn(component['dialog'], 'open')
+        .mockReturnValue({ afterClosed: () => of(leave) } as never);
+    }
+
+    it('lets the speaker leave without asking when nothing was recorded', async () => {
+      const open = answerDialog(false);
+      expect(await component.confirmLeave()).toBe(true);
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('asks first, and stays unless the speaker chooses to leave', async () => {
+      recordAll(false);
+      const open = answerDialog(false);
+
+      expect(await component.confirmLeave()).toBe(false);
+      expect(open.mock.calls[0][1]).toEqual({ data: { count: 5 } });
+
+      answerDialog(true);
+      expect(await component.confirmLeave()).toBe(true);
+    });
+
+    it('does not ask once the batch is submitted', async () => {
+      recordAll(true);
+      await component['submitBatch']();
+      const open = answerDialog(false);
+
+      expect(await component.confirmLeave()).toBe(true);
+      expect(open).not.toHaveBeenCalled();
+    });
+
+    it('asks the browser to confirm closing the tab', () => {
+      const event = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+
+      recordAll(false);
+      const again = new Event('beforeunload', { cancelable: true });
+      window.dispatchEvent(again);
+      expect(again.defaultPrevented).toBe(true);
+    });
   });
 
   it('records at the configured sampling rate and stops at the maximum length', async () => {
