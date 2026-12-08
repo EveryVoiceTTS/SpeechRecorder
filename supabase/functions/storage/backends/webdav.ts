@@ -17,8 +17,8 @@ const UPLOAD_LINK_SECONDS = 600;
 
 /**
  * A WebDAV server (`STORAGE_BACKEND=webdav`), e.g. Nextcloud or ownCloud. It
- * uses WebDAVFolder from the StorageAdaptor package, the same code as the
- * browser's WebDAVStorageAdaptor.
+ * uses WebDAVFolder from the StorageAdaptor package (Delasie's WebDAV code from
+ * the former browser adaptor).
  *
  * WebDAV has no signed links, so the browser sends and fetches audio through
  * the broker (transfer links, see transfer.ts). That also means the server

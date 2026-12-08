@@ -19,9 +19,6 @@ export function provideAuthentication(): EnvironmentProviders {
           case 'auth0':
             break;
 
-          case 'google':
-            break;
-
           case 'none':
             return new NoOpAuthenticationProvider();
 

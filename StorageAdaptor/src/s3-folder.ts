@@ -13,16 +13,17 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 
 /*
- * A folder (prefix) in an S3 bucket: the S3 code that the browser's
- * S3StorageAdaptor and the storage broker's S3 backend
- * (supabase/functions/storage/backends/s3.ts) share. Moved out of
- * S3StorageAdaptor (2026-12-02), so one S3 implementation serves both.
+ * A folder (prefix) in an S3 bucket: the S3 code the storage broker's S3
+ * backend (supabase/functions/storage/backends/s3.ts) uses. Written for the
+ * browser's S3StorageAdaptor, and moved here (2026-12-02) so the broker could
+ * use it. The browser adaptor was removed on 2026-12-08, once the app saved
+ * only through the broker.
  *
  * It imports nothing from this package, so the broker (Deno) can load it on
  * its own by its path.
  */
 
-/** What newS3Client needs; the community config's S3Config fits it. */
+/** What newS3Client needs. */
 export interface S3ClientSettings {
   region: string;
   endpoint?: string;

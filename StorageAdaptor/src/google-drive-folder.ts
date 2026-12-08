@@ -1,10 +1,10 @@
 /*
- * A Google Drive folder: the Drive API calls that the browser's
- * GoogleDriveStorageAdaptor and the storage broker's Drive backend
- * (supabase/functions/storage/backends/drive.ts) share. Moved out of
- * GoogleDriveStorageAdaptor (2026-12-02), which now extends this class, so the
- * same code serves both. Whoever uses it supplies the access token: the
- * browser's sign-in, or the broker's stored connection.
+ * A Google Drive folder: the Drive API calls the storage broker's Drive
+ * backend (supabase/functions/storage/backends/drive.ts) uses, with the access
+ * token from a coordinator's stored connection. Written by Delasie for the
+ * browser's GoogleDriveStorageAdaptor, and moved here (2026-12-02) so the
+ * broker could use it. The browser adaptor was removed on 2026-12-08, once the
+ * app saved only through the broker.
  *
  * It imports nothing from this package, so the broker (Deno) can load it on
  * its own by its path.
@@ -68,13 +68,25 @@ export class GoogleDriveFolder {
   }
 
   protected async driveFilesList(query: string): Promise<GoogleFolderMeta[]> {
-    const listResponse = await fetch(
-      `${GOOGLE_DRIVE_API}?q=${encodeURIComponent(query + " and trashed = false")}`,
-      this.driveGetRequestHead(),
-    );
-    if (!listResponse.ok) throw this.fetchErrorMessage(listResponse);
-    const list = await listResponse.json();
-    return list.files;
+    // Every page of results (2026-12-08: only the first 100 were read).
+    const files: GoogleFolderMeta[] = [];
+    let pageToken: string | undefined;
+    do {
+      const url = new URL(GOOGLE_DRIVE_API);
+      url.searchParams.set("q", query + " and trashed = false");
+      url.searchParams.set("pageSize", "1000");
+      url.searchParams.set(
+        "fields",
+        "nextPageToken, files(id, name, mimeType)",
+      );
+      if (pageToken) url.searchParams.set("pageToken", pageToken);
+      const listResponse = await fetch(url, this.driveGetRequestHead());
+      if (!listResponse.ok) throw this.fetchErrorMessage(listResponse);
+      const list = await listResponse.json();
+      files.push(...(list.files ?? []));
+      pageToken = list.nextPageToken;
+    } while (pageToken);
+    return files;
   }
 
   protected async driveFileCreate(
@@ -152,12 +164,9 @@ export class GoogleDriveFolder {
     const query =
       `name = '${this.escapeQueryValue(name)}' and mimeType = 'application/vnd.google-apps.folder'` +
       (parentId ? ` and '${this.escapeQueryValue(parentId)}' in parents` : "");
-    this.debugLog("init GoogleDriveStorageAdaptor.getOrCreateFolder", query);
+    this.debugLog("getOrCreateFolder", query);
     const find = await this.driveFilesList(query);
-    this.debugLog(
-      "init GoogleDriveStorageAdaptor.getOrCreatefolder query response",
-      find,
-    );
+    this.debugLog("getOrCreateFolder query response", find);
     // Drive allows several folders with one name (e.g. two uploads creating
     // it at once): use the first, instead of creating yet another.
     const found = find.find((folder) => folder.name === name && folder.id);
@@ -191,40 +200,6 @@ export class GoogleDriveFolder {
     throw new Error("Failed to create folder");
   }
 
-  /**
-   * retrieves a file from the drive
-   * @param name
-   * @param parentId
-   * @returns the file Promise<GoogleFolderMeta | null>
-   */
-  protected async driveGetFileMeta(
-    name: string,
-    parentId: string,
-  ): Promise<GoogleFolderMeta | null> {
-    const file = await this.driveFilesList(
-      `name = '${this.escapeQueryValue(name)}' and '${this.escapeQueryValue(parentId)}' in parents and trashed = false`,
-    );
-    if (!file?.length || !file[0].id) return null;
-    const response = await fetch(
-      `${GOOGLE_DRIVE_API}/${file[0].id}`,
-      this.driveGetRequestHead(),
-    );
-    if (!response.ok) throw this.fetchErrorMessage(response);
-    return response.json();
-  }
-  /**
-   * retrieves a file from the drive
-   * @param fileId
-   * @returns the file Promise<GoogleFolderMeta | null>
-   */
-  protected async driveGetFileData(fileId: string): Promise<Blob | null> {
-    const response = await fetch(
-      `${GOOGLE_DRIVE_API}/${fileId}?alt=media`,
-      this.driveGetRequestHead(),
-    );
-    if (!response.ok) throw this.fetchErrorMessage(response);
-    return response.blob();
-  }
   /**
    * writes a file to the drive
    * @param name
@@ -317,26 +292,6 @@ export class GoogleDriveFolder {
     this.debugLog("✅ updateFile ", fileId);
     return fileId;
   }
-  /**
-   * Download a text file
-   * @param fileId The unique Google Drive file identifier
-   * @returns the content of the file a string
-   */
-  public async readTextFile(fileId: string): Promise<string> {
-    // 1. Request the file content using alt: 'media'
-
-    const response = await this.driveGetFileData(fileId);
-    return response?.text() || "";
-  }
-  /**
-   * Downloads and parses a JSON file from Google Drive by its unique File ID.
-   * @param fileId The unique Google Drive file identifier
-   * @returns the content of the file as JSON
-   */
-  public async readJsonFile<T>(fileId: string): Promise<T> {
-    const text = await this.readTextFile(fileId);
-    return JSON.parse(text) as T;
-  }
 
   // --- Paths under the root folder, for the storage broker (added 2026-12-02) ---
   // The broker names files by path ("recordings/12/<clip id>.wav"); these turn
@@ -420,10 +375,7 @@ export class GoogleDriveFolder {
     return response;
   }
 
-  /**
-   * The names of the files and folders directly in the folder at `path`.
-   * TODO: follow nextPageToken for folders with more than 100 entries.
-   */
+  /** The names of the files and folders directly in the folder at `path`. */
   async listAt(path: string): Promise<string[]> {
     const id = await this.fileIdAt(path);
     if (!id) return [];

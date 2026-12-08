@@ -14,6 +14,7 @@ community:
 ##
 ## min_clip_duration_ms: shorter recordings are rejected ("too short").
 ## max_clip_duration_ms: a recording stops automatically at this length.
+##   Optional: 15000 (15 seconds) if left out, and at most 30000.
 ## sampling_rate: the sample rate (Hz) of the saved WAV files: 16000, 22050,
 ##   24000, 44100, 48000, or 96000. The microphone is recorded at its own rate
 ##   and converted down to this one. Audio is never upsampled: if a speaker's
