@@ -16,8 +16,8 @@ const UPLOAD_LINK_SECONDS = 600;
 /**
  * Any S3-compatible storage (`STORAGE_BACKEND=s3`): AWS S3, or e.g. Supabase
  * Storage's own S3 endpoint, MinIO, Backblaze B2 or Cloudflare R2. It uses
- * S3Folder from the StorageAdaptor package, the same code as the browser's
- * S3StorageAdaptor (2026-12-02: it used its own aws4fetch code before). The
+ * S3Folder from the StorageAdaptor package, the S3 code from the former
+ * browser adaptor (2026-12-02: it used its own aws4fetch code before). The
  * browser uploads and reads through presigned links, so audio never passes
  * through the broker.
  *

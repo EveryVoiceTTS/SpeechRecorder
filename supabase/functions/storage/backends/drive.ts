@@ -17,8 +17,8 @@ import { type PassThrough, transferLink } from "./transfer.ts";
 
 /**
  * A coordinator's Google Drive (`STORAGE_BACKEND=drive`). It uses
- * GoogleDriveFolder from the StorageAdaptor package, the same Drive API code
- * as the browser's GoogleDriveStorageAdaptor, with the access token from the
+ * GoogleDriveFolder from the StorageAdaptor package (Delasie's Drive API code
+ * from the former browser adaptor), with the access token from the
  * connection a coordinator made on the Admin page (google-drive-connection.ts).
  *
  * - Uploads: the broker starts a resumable upload for each clip and gives the

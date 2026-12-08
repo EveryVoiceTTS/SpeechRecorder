@@ -174,6 +174,25 @@ describe("GoogleDriveFolder paths", () => {
     expect(await folder.listAt("metadata")).toEqual(["first", "second"]);
   });
 
+  // From GoogleDriveStorageAdaptor's tests (by Delasie), moved here with the
+  // permission check on 2026-12-08, when the browser adaptor was removed.
+  it("can only edit the root with writer or owner access", async () => {
+    connected();
+    const roles = (role: string) =>
+      server.use(
+        http.get(/permissions$/, () =>
+          HttpResponse.json({ permissions: [{ role }] }),
+        ),
+      );
+
+    roles("reader");
+    expect(await folder.canEditRoot()).toBe(false);
+    roles("writer");
+    expect(await folder.canEditRoot()).toBe(true);
+    roles("owner");
+    expect(await folder.canEditRoot()).toBe(true);
+  });
+
   it("starts an upload the browser can send the file to", async () => {
     connected();
     const session = await folder.startUpload(

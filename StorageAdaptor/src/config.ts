@@ -2,17 +2,6 @@ import { parse } from "yaml";
 import * as v from "valibot";
 import { err, ok, Result } from "neverthrow";
 
-/** Fully inferred TypeScript type representing a validated Google Drive backend
- * configuration. */
-export type GoogleDriveConfig = v.InferOutput<typeof GoogleDriveConfigSchema>;
-
-/** Fully inferred TypeScript type representing a validated S3 backend
- * configuration. */
-export type S3Config = v.InferOutput<typeof S3ConfigSchema>;
-/** Fully inferred TypeScript type representing a validated WebDAV backend
- * configuration. */
-export type WebDAVConfig = v.InferOutput<typeof WebDAVConfigSchema>;
-
 /**
  * Whether speakers keep an extra copy of their recordings on their own device:
  * - `off`: never.
@@ -84,67 +73,6 @@ export function parseCommunityConfig(yamlText: string): ConfigResult {
   });
 }
 
-export type GoogleAuthServiceConfig = v.InferOutput<
-  typeof GoogleAuthServiceSchema
->;
-
-/*
- * Backend settings. Since 2026-12-02 these are no longer read from the public
- * community-config.yaml; they describe the adaptors' constructor arguments, and
- * are exported so the storage broker can validate its own settings with them.
- */
-
-/** Schema for the Google Drive backend configuration. */
-export const GoogleDriveConfigSchema = v.pipe(
-  v.object({
-    type: v.literal("google_drive"),
-    root_folder_id: v.pipe(v.string(), v.nonEmpty()),
-    //credentials_file: v.pipe(v.string(), v.nonEmpty()),
-  }),
-  camelCaseTransform(),
-);
-
-/** Schema for the S3 backend configuration. */
-export const S3ConfigSchema = v.pipe(
-  v.object({
-    type: v.literal("s3"),
-    endpoint: v.optional(v.string()),
-    bucket: v.pipe(v.string(), v.nonEmpty()),
-    prefix: v.pipe(v.string(), v.nonEmpty()),
-    region: v.pipe(v.string(), v.nonEmpty()),
-    access_key_id: v.pipe(v.string(), v.nonEmpty()),
-    secret_access_key: v.pipe(v.string(), v.nonEmpty()),
-    force_path_style: v.optional(v.boolean(), false),
-  }),
-  camelCaseTransform(),
-);
-/**
- * Schema for WebDav backend
- *
- * The username and password are no longer read from the public community
- * config (2026-12-02); they will be storage broker secrets.
- */
-export const WebDAVConfigSchema = v.pipe(
-  v.object({
-    type: v.literal("webdav"),
-    end_point: v.pipe(v.string(), v.nonEmpty()),
-    root_folder: v.pipe(v.string(), v.nonEmpty()),
-    username: v.optional(v.string()),
-    password: v.optional(v.string()),
-  }),
-  camelCaseTransform(),
-);
-
-/** Schema for Google Services authentication */
-const GoogleAuthServiceSchema = v.pipe(
-  v.object({
-    type: v.literal("google"),
-    client_id: v.pipe(v.string(), v.nonEmpty()),
-    redirect_uri: v.pipe(v.string(), v.nonEmpty()),
-  }),
-  camelCaseTransform(),
-);
-
 /** Schema for Auth0 authentication */
 const Auth0ServiceSchema = v.pipe(
   v.object({
@@ -214,7 +142,6 @@ const CommunityConfigSchema = v.pipe(
 
     authentication: v.optional(
       v.variant("type", [
-        GoogleAuthServiceSchema,
         Auth0ServiceSchema,
         SupabaseAuthSchema,
         NoAuthenticationSchema,

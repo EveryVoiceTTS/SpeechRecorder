@@ -6,16 +6,17 @@ import {
 } from "webdav";
 
 /*
- * A WebDAV folder: the connection and file operations that the browser's
- * WebDAVStorageAdaptor and the storage broker's WebDAV backend
- * (supabase/functions/storage/backends/webdav.ts) share. Moved out of
- * WebDAVStorageAdaptor (2026-12-02) so the same code serves both.
+ * A WebDAV folder: the connection and file operations the storage broker's
+ * WebDAV backend (supabase/functions/storage/backends/webdav.ts) uses. Written
+ * by Delasie for the browser's WebDAVStorageAdaptor, and moved here
+ * (2026-12-02) so the broker could use it. The browser adaptor was removed on
+ * 2026-12-08, once the app saved only through the broker.
  *
  * It imports nothing else from this package, so the broker (Deno) can load it
  * on its own by its path, with `webdav` mapped in the broker's deno.json.
  */
 
-/** Where the folder is; WebDAVConfig (config.ts) has the same fields. */
+/** Where the folder is. */
 export interface WebDAVFolderConfig {
   endPoint: string;
   rootFolder: string;

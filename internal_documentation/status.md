@@ -18,13 +18,14 @@ the hosted project. `supabase start` (a local stack) needs Docker, which isn't
 installed. The CLI's direct Postgres connection (ports 5432/6543) is blocked on the
 VPN, but `supabase db query --linked` still works there because it goes over HTTPS.
 
-**Build health (2026-12-02, `SpeechRecorderUI/`):** `ng build` passes. The initial bundle
-is 1.05 MB, so the 500 kB warning budget still fires; the error ceiling is 1500 kB. It was
+**Build health (2026-12-08, `SpeechRecorderUI/`):** `ng build` passes. The initial bundle
+is 910 kB (1.05 MB until the unused browser adaptors were removed, 2026-12-08), so the
+500 kB warning budget still fires; the error ceiling is 1500 kB. It was
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
 adaptors now. `ng test` passes: 51 files, 199 tests. `StorageAdaptor/`:
-`npm test` passes (14 files, 138 tests); `npm run typecheck`, `npm run lint` and
+`npm test` passes (11 files, 110 tests, after the browser adaptors were removed 2026-12-08); `npm run typecheck`, `npm run lint` and
 `npm run build` pass. `supabase/functions/storage/` (2026-12-02): `deno check` passes and
 `deno test` passes (3 tests), run from the repo root without installing Deno via
 `npx -y deno check --no-lock --node-modules-dir=none --config supabase/functions/storage/deno.json supabase/functions/storage/index.ts`
@@ -219,9 +220,8 @@ holds no storage credentials:
     after the refactor; the snapshot ran unchanged (64 clips).
   - `s3`: any S3-compatible storage (`S3_REGION`, `S3_ACCESS_KEY_ID`,
     `S3_SECRET_ACCESS_KEY`, optional `S3_ENDPOINT`, `STORAGE_BUCKET`), path-style
-    addresses. Uses **`S3Folder` from the StorageAdaptor package** (below), so the
-    broker and Delasie's `S3StorageAdaptor` share one S3 implementation, on the AWS
-    SDK (2026-12-02: it had its own `aws4fetch` code before). Upload and read links
+    addresses. Uses **`S3Folder` from the StorageAdaptor package** (below), the S3
+    code from the former browser `S3StorageAdaptor`, on the AWS SDK (2026-12-02: it had its own `aws4fetch` code before). Upload and read links
     are presigned, so audio doesn't pass through the broker; `readLink` checks the
     file exists first (HEAD), zip plans don't. Listing follows every page. The client
     only adds checksums where S3 requires them, for S3-compatible services and so an
@@ -273,7 +273,7 @@ holds no storage credentials:
   from the package, so the broker loads them by path (`../../../../StorageAdaptor/src/…ts`)
   with `webdav` mapped in `supabase/functions/storage/deno.json`. Checked 2026-12-02:
   `functions deploy --use-api` uploads the shared file, and the deployed broker runs.
-  The browser adaptors are no longer used by the app but stay, with their tests.
+  The browser adaptors themselves were removed on 2026-12-08 (below).
   For Google Drive, Delasie's Drive API methods moved into
   `StorageAdaptor/src/google-drive-folder.ts` (`GoogleDriveFolder`), and
   `GoogleDriveStorageAdaptor` now **extends** it, keeping its popup sign-in and
@@ -294,6 +294,28 @@ holds no storage credentials:
   client's version), `list` and `remove`. The broker maps the AWS SDK packages in
   `deno.json`.
   The architecture is drawn in the "Speech Recorder storage architecture" artifact.
+- **Browser adaptors removed** (decided 2026-12-08). `S3StorageAdaptor`,
+  `WebDAVStorageAdaptor` and `GoogleDriveStorageAdaptor` and their tests are gone from
+  the StorageAdaptor package; the app had saved only through the broker since
+  2026-12-02. What was removed, and why:
+  - saving from the browser, which needed storage credentials there;
+  - the per-speaker metadata file (read, extended and rewritten on every save, so
+    two tabs or devices could lose clips), replaced by the broker's per-clip JSON;
+  - WebDAV's write queue and locking, only needed for that file;
+  - Drive's popup sign-in (implicit grant, tokens in `sessionStorage`), replaced by
+    the coordinator's one-time connection; and Drive's folder set-up on start, since
+    the broker creates folders as needed;
+  - the adaptors' status tracking, now the broker's health check;
+  - the S3, WebDAV, Google Drive and `google` sign-in config schemas (`config.ts`),
+    which nothing read any more; a config with `authentication: { type: google }`
+    is now refused;
+  - four `GoogleDriveFolder` methods only that file used (`driveGetFileMeta`,
+    `driveGetFileData`, `readTextFile`, `readJsonFile`).
+    Kept: `S3Folder`, `WebDAVFolder` and `GoogleDriveFolder`, which hold Delasie's storage
+    code and run in the broker. Tests that exercised that code moved with it (S3 health,
+    write, read and prefix tests; Drive's read-only-access check). The old React app in
+    `SpeechRecorderUIArchive/` imported these adaptors and no longer builds; it isn't
+    built in CI and is kept for reference only.
 - **Transfer links** (`backends/transfer.ts`, 2026-12-02): for storage without signed
   links (WebDAV; Drive playback), the broker hands out links to itself
   (`?transfer=<token>`): path, method and expiry, HMAC-signed with the service-role key.
@@ -328,17 +350,9 @@ S3-compatible endpoint (`https://<ref>.storage.supabase.co/storage/v1/s3`,
   longer reads them, so they should be deleted from the config and revoked in the
   dashboard.
 
-**WebDAV backend** (`StorageAdaptor/src/webdav-storage-adaptor.ts`) — saves audio to
-`{root_folder}/recordings/{prompt_id}/{clip_id}.wav` and appends metadata to
-`{root_folder}/metadata/clips-{speaker_id}.json`, like the other adaptors. Connects with
-an optional username/password (e.g. a Nextcloud public or private folder); the server
-must send CORS headers (listed in the class comment). A failed connection check sets an
-error status (`authentication_failed`, `insufficient_permission`,
-`incorrect_configuration` or `connection_failed`) that saves report, and `healthCheck()`
-re-checks so the adaptor recovers once the server is fixed. Metadata updates are queued
-within the tab and, on servers that support it, done under a WebDAV lock; entries are
-replaced by `clipId`, so retrying a failed batch doesn't duplicate them. A batch with
-failed uploads writes metadata only for the clips that uploaded, then throws.
+**WebDAV browser adaptor** (`StorageAdaptor/src/webdav-storage-adaptor.ts`): removed
+2026-12-08 with the other browser adaptors. WebDAV now goes through the storage broker
+(`backends/webdav.ts`), using `WebDAVFolder`.
 
 **Domain models** (`src/app/core/models/`) — `Prompt`/`PromptFilter`/`PromptFilterOptions` (shaped like `next_prompts` rows), `ClipRecord`/`RecordedTake`/`MAX_SKIP_REASON_LENGTH`, `ReviewDecision`/`ReviewStatus`, `RecordingSession`/`DEFAULT_BATCH_SIZE`, `Speaker`/`Role`, `ExportFormat`/`ExportOptions`/`ExportResult`, `CommunityConfig`.
 
@@ -936,7 +950,7 @@ justifications for the tables now in the live database.
     below. **Only the coordinator connects Google Drive, once** (as ADR-001 says);
     speakers never sign in to Google. So the per-user implicit-grant sign-in in
     `google-drive-storage-adaptor.ts` will be replaced by a coordinator-held token kept
-    on the server.
+    on the server. (Done 2026-12-02; the browser adaptor was removed 2026-12-08.)
   - **Live storage testing starts with Supabase Storage's S3-compatible endpoint**
     through the existing S3 adaptor. Note: both community configs still use
     `backend: memory`, so audio from the Supabase testing so far wasn't kept anywhere.
@@ -993,7 +1007,8 @@ justifications for the tables now in the live database.
   coordinator, one speaker. They need to be recreated in the Supabase dashboard
   (Authentication → Users), then have their roles set on `profile`. Their usernames and
   roles were saved outside the repo before the reset.
-- **Google Drive adaptor parked** (decided 2026-10-28). `StorageAdaptor/src/google-drive-storage-adaptor.ts`
+- **Google Drive adaptor parked** (decided 2026-10-28; superseded 2026-12-02 by the
+  broker's Drive backend, and the browser adaptor removed 2026-12-08). `StorageAdaptor/src/google-drive-storage-adaptor.ts`
   stays in the package but is out of MVP scope. The OAuth problems recorded in
   `pr10-review.md` (blocked popups, hang when the popup is closed, 60-minute implicit-grant
   token expiry) are not being worked on.
@@ -1188,13 +1203,13 @@ justifications for the tables now in the live database.
 
 - **TODO:** the `listPrompts` comment questions whether prompts belong behind the storage adaptor. Now decided: they don't. Prompts live in Supabase, so `listPrompts` can eventually be removed from the interface.
 
-### `StorageAdaptor/src/google-drive-storage-adaptor.ts`
+### `StorageAdaptor/src/google-drive-storage-adaptor.ts` (removed 2026-12-08)
 
-- **TODO:** save state before re-load. Parked with the Drive adaptor.
+- ~~**TODO:** save state before re-load.~~ **Gone (2026-12-08):** the adaptor was removed; the broker keeps the Drive connection on the server.
 
 ### `StorageAdaptor/src/types.ts` (metadata)
 
-- **TODO:** replace the per-speaker metadata file with per-clip JSON files (decided 2026-12-02, §3). The broker writes per-clip JSON and the daily snapshot is built; the S3, WebDAV and local (device copy) adaptors still write the per-speaker file.
+- **TODO:** replace the per-speaker metadata file with per-clip JSON files (decided 2026-12-02, §3). The broker writes per-clip JSON and the daily snapshot is built. The S3, WebDAV and Drive browser adaptors were removed 2026-12-08; only the local (device copy) adaptor still writes the per-speaker file.
 
 ### `supabase/functions/storage/index.ts`
 
@@ -1222,11 +1237,11 @@ justifications for the tables now in the live database.
 
 - ~~**TODO:** list folders with more than 1,000 entries.~~ **Done (2026-12-02):** `S3Folder.list` follows every page.
 
-### `StorageAdaptor/src/webdav-storage-adaptor.ts`
+### `StorageAdaptor/src/webdav-storage-adaptor.ts` (removed 2026-12-08)
 
 - ~~**TODO:** should constructor errors be thrown or handled by the caller?~~ **Resolved:** neither. Failures become an error status that saves and `healthCheck()` report (shown by the storage status indicator), and `healthCheck()` re-checks so the adaptor can recover. Unknown failures (network/CORS, 5xx) now map to `connection_failed` instead of leaving saves waiting forever.
 - ~~**TODO:** get the token (token auth).~~ **Removed for now:** the stub sent an empty bearer token. Replaced by a TODO in the constructor to add token auth, so passwords needn't sit in the public config.
-- **FIXME:** servers without LOCK support get no protection against a metadata write from another tab or device. An ETag `If-Match` write with a retry would cover them. (Goes away once per-clip metadata files replace the shared per-speaker file, §3.)
+- ~~**FIXME:** servers without LOCK support get no protection against a metadata write from another tab or device.~~ **Gone (2026-12-08):** the adaptor and its per-speaker file were removed; the broker writes one JSON file per clip.
 
 ### `StorageAdaptor/src/config.ts`
 
