@@ -34,6 +34,7 @@
             "styles": [
               "node_modules/@bcgov/bc-sans/css/BC_Sans.css",
               "node_modules/@fontsource-variable/atkinson-hyperlegible-next/index.css",
+              "node_modules/material-icons/iconfont/filled.css",
               "src/styles.scss"
             ]
           },

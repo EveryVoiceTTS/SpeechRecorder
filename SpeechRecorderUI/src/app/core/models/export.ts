@@ -7,7 +7,9 @@
  * see internal_documentation/implementation-plan.md open question 7.
  */
 export type {
+  ExportManifest,
   ExportOptions,
   ExportResult,
+  PastExport,
   ReviewStatusFilter,
 } from '@speech-recorder/storage-adaptor';

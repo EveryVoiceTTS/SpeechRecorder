@@ -31,6 +31,11 @@ const EXTRA_LICENSES = [
     covers: 'The Atkinson Hyperlegible Next font files (used for all other text)',
   },
   {
+    packageName: 'material-icons',
+    file: 'LICENSE',
+    covers: 'The Material Icons font files (self-hosted since 2026-12-08)',
+  },
+  {
     packageName: 'echarts',
     file: 'NOTICE',
     covers:

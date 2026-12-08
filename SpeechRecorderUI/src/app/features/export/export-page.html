@@ -146,6 +146,13 @@
           }
         </section>
       }
+
+      <app-export-history
+        class="export-page__history"
+        [refresh]="exportsMade()"
+        [names]="names()"
+        (useFilters)="useFilters($event)"
+      />
     }
   </mat-card-content>
 </mat-card>

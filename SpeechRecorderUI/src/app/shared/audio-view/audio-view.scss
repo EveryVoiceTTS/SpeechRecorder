@@ -1,0 +1,32 @@
+.audio-view {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+canvas {
+  display: block;
+  width: 100%;
+  border-radius: 4px;
+  background: var(--mat-sys-surface-container-lowest);
+  border: 1px solid var(--mat-sys-outline-variant);
+}
+
+.audio-view__waveform {
+  height: 6rem;
+}
+
+.audio-view__spectrogram {
+  height: 10rem;
+  image-rendering: pixelated;
+}
+
+figcaption p {
+  margin: 0 0 0.25rem;
+}
+
+.audio-view__warning {
+  color: var(--mat-sys-error);
+}

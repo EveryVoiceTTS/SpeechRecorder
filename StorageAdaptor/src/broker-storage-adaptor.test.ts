@@ -131,6 +131,23 @@ describe("BrokerStorageAdaptor", () => {
     ).rejects.toBeInstanceOf(RecordingNotFoundError);
   });
 
+  it("lists earlier exports", async () => {
+    const exports = [
+      {
+        folder: "exports/2026-12-08T10-00-00-000Z",
+        files: [{ name: "export.json", url: "https://signed/export.json" }],
+      },
+    ];
+    const { client, invoke } = fakeSupabase({ data: { exports } });
+
+    expect(await new BrokerStorageAdaptor(client).listExports()).toEqual(
+      exports,
+    );
+    expect(invoke).toHaveBeenCalledWith("storage", {
+      body: { action: "export_history" },
+    });
+  });
+
   it("asks the broker for an export with the chosen filters", async () => {
     const result = { folder: "exports/x", clipCount: 2, files: [] };
     const { client, invoke } = fakeSupabase({ data: result });
