@@ -13,6 +13,8 @@ export interface ClipRecord {
   sampleRate: number;
   recordedAt: Date;
   notes?: string;
+  /** The prompt as shown, for the device copy's per-clip JSON. */
+  prompt: Prompt;
 }
 
 /** One accepted recording of a prompt, ready to submit with its batch. */

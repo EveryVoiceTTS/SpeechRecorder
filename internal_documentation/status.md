@@ -177,9 +177,13 @@ holds no storage credentials:
     Record page footer shows "Also save a copy on this computer" (`device-copy-toggle`),
     remembered per device in `localStorage`. Browsers without folder access (Firefox,
     Safari) get a note instead of a failure. The status icon reports the remote storage.
-  - **TODO:** the device copy still writes the old per-speaker metadata file; it should
-    write the same per-clip JSON as the broker (the broker could return the JSON it
-    wrote).
+  - **Per-clip JSON** (2026-12-08): the device copy writes each clip's audio and the
+    same `recordings/{promptId}/{clipId}.json` as the broker, built by one shared
+    function (`StorageAdaptor/src/clip-metadata.ts`: `clipMetadata`, `clipPaths`, which
+    the broker imports by path too). The JSON records the prompt as the speaker saw it,
+    so `ClipRecord` now carries the prompt (`prompt: PromptShown`). Saving a clip again
+    overwrites its two files, so a resubmitted batch no longer adds duplicate entries.
+    The old `metadata/clips-{speaker}.json` file isn't written any more.
   - Tried in a browser (2026-12-02): the device copy was written in Chrome.
 
 **Storage broker, first version** (2026-12-02; ADR-001 amendment):
@@ -1091,14 +1095,14 @@ justifications for the tables now in the live database.
 
 ### `src/app/core/storage/device-copy-storage-adaptor.ts`
 
-- **TODO:** write the same per-clip JSON as the broker, instead of the per-speaker metadata file.
+- ~~**TODO:** write the same per-clip JSON as the broker.~~ **Done (2026-12-08):** both use `clipMetadata` from `StorageAdaptor/src/clip-metadata.ts`.
 
 ### `src/app/core/services/clip.ts`
 
 - ~~**TODO:** skipped prompts are stored in memory only.~~ **Resolved:** skips are inserted into `prompt_skip_record`.
 - ~~**QUESTION:** `seenPromptIds()` has no data source.~~ **Resolved:** removed; `next_prompts` leaves out recorded and skipped prompts.
 - **TODO:** without Supabase, skips aren't saved anywhere.
-- **QUESTION:** `storagePath()` duplicates the adaptors' `recordings/{promptId}/{clipId}.wav` layout. Should `saveRecording` return the path it wrote instead?
+- ~~**QUESTION:** `storagePath()` duplicates the adaptors' path layout.~~ **Resolved (2026-12-08):** it uses the shared `clipPaths`, as the broker and the device copy do, so they can't drift apart.
 - **TODO:** expand tests to cover the Supabase inserts with a mocked client (`clip.spec.ts`).
 
 ### `src/app/core/services/prompt.ts`
@@ -1209,7 +1213,7 @@ justifications for the tables now in the live database.
 
 ### `StorageAdaptor/src/types.ts` (metadata)
 
-- **TODO:** replace the per-speaker metadata file with per-clip JSON files (decided 2026-12-02, §3). The broker writes per-clip JSON and the daily snapshot is built. The S3, WebDAV and Drive browser adaptors were removed 2026-12-08; only the local (device copy) adaptor still writes the per-speaker file.
+- ~~**TODO:** replace the per-speaker metadata file with per-clip JSON files (decided 2026-12-02, §3).~~ **Done (2026-12-08):** the broker and the device copy write per-clip JSON (`clip-metadata.ts`), the browser adaptors that wrote the per-speaker file were removed, and the daily snapshot gathers it all.
 
 ### `supabase/functions/storage/index.ts`
 

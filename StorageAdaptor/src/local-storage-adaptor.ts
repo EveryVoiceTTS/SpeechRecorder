@@ -3,8 +3,8 @@ import {
   type HealthStatus,
   type StorageAdaptor,
   type AudioMetadata,
-  toAudioMetadata,
 } from "./types";
+import { clipMetadata, clipPaths } from "./clip-metadata";
 
 export interface UploadFailure {
   metadata: AudioMetadata;
@@ -41,34 +41,20 @@ const maxRetries = 5;
 export class LocalStorageAdaptor implements StorageAdaptor {
   private driver = new LocalDriver();
 
-  private wavPath = (clip: AudioMetadata) =>
-    `recordings/${clip.promptId}/${clip.clipId}.wav`;
-
-  private metadataPath = (clip: AudioMetadata) =>
-    `metadata/clips-${clip.speakerId}.json`;
-
   private failuresPath = "metadata/upload-failures.json";
 
   /**
    * saveRecordings saves the audio file and the audio's metadata.
    */
   async saveRecording(clip: ClipRecord) {
-    this.driver.init();
-
-    const metadataPath = this.metadataPath(clip);
-    const metadataDB = await this.loadMetadata(metadataPath);
-    const metadata = toAudioMetadata(clip);
-
-    metadataDB.push(metadata);
-
-    await this.driver.write(this.wavPath(clip), clip.audioData).then(() =>
-      // only save the metadata if the audio was successfully saved.
-      this.saveMetadata(metadataPath, metadataDB),
-    );
+    await this.batchSaveRecordings([clip]);
   }
 
   /**
-   * batchSaveRecordings saves multiple clips to the storage backend.
+   * Saves each clip's audio and, next to it, the same per-clip JSON the
+   * storage broker writes (2026-12-08: it used to append to one metadata file
+   * per speaker, which a resubmitted batch filled with duplicates). Saving a
+   * clip again overwrites its two files.
    */
   async batchSaveRecordings(clips: ClipRecord[]) {
     if (clips.length === 0) {
@@ -77,19 +63,22 @@ export class LocalStorageAdaptor implements StorageAdaptor {
 
     this.driver.init();
 
-    const metadataPath = this.metadataPath(clips[0]);
-    const metadataDB = await this.loadMetadata(metadataPath);
-
-    const uploadClips = clips.map(async (clip) =>
-      this.driver.write(this.wavPath(clip), clip.audioData),
-    );
-
-    const metadata = clips.map((c) => toAudioMetadata(c));
-    metadataDB.push(...metadata);
-
-    await Promise.all(uploadClips).then(() =>
-      // only save the metadata if the audio was successfully saved.
-      this.saveMetadata(metadataPath, metadataDB),
+    await Promise.all(
+      clips.map(async (clip) => {
+        const paths = clipPaths(clip.promptId, clip.clipId);
+        const metadata = clipMetadata(
+          { ...clip, recordedAt: clip.recordedAt.toISOString() },
+          clip.prompt,
+        );
+        // Metadata first, as the broker does: audio is never without it.
+        await this.driver.write(
+          paths.metadata,
+          new Blob([JSON.stringify(metadata, null, 2)], {
+            type: "application/json",
+          }),
+        );
+        await this.driver.write(paths.audio, clip.audioData);
+      }),
     );
   }
 
@@ -153,7 +142,9 @@ export class LocalStorageAdaptor implements StorageAdaptor {
       const clip = currentFailures[i].metadata;
 
       try {
-        const audioData = await this.driver.read(this.wavPath(clip));
+        const audioData = await this.driver.read(
+          clipPaths(clip.promptId, clip.clipId).audio,
+        );
         await target.saveRecording({ ...clip, audioData } as ClipRecord);
         currentFailures[i].succeededAt = new Date();
       } catch (err: unknown) {
@@ -167,22 +158,6 @@ export class LocalStorageAdaptor implements StorageAdaptor {
     await this.saveFailures(
       this.failuresPath,
       currentFailures.filter((f) => !f.succeededAt),
-    );
-  }
-
-  private async loadMetadata(path: string): Promise<AudioMetadata[]> {
-    if (await this.driver.stat(path)) {
-      const file = await this.driver.read(path);
-      return JSON.parse(await file.text());
-    }
-
-    return [];
-  }
-
-  private async saveMetadata(path: string, data: AudioMetadata[]) {
-    return this.driver.write(
-      path,
-      new Blob([JSON.stringify(data)], { type: "application/json" }),
     );
   }
 

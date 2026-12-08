@@ -1,3 +1,4 @@
+import type { PromptShown } from "./clip-metadata";
 import { type CommunityConfig } from "./config";
 
 export interface Prompt {
@@ -26,6 +27,11 @@ export interface ClipRecord {
   sampleRate: number;
   recordedAt: Date;
   notes?: string;
+  /**
+   * The prompt as the speaker saw it, for the per-clip JSON the device copy
+   * writes (2026-12-08). The broker looks the prompt up itself.
+   */
+  prompt: PromptShown;
 }
 
 export type AudioMetadata = Omit<ClipRecord, "audioData">;
@@ -138,16 +144,6 @@ export function toAudioMetadata(clip: ClipRecord): AudioMetadata {
   const { audioData, ...metadata } = clip;
   return metadata;
 }
-/**
- * Returns
- * @param clip
- * @returns speaker filename based on clip record
- */
-// TODO: replace the per-speaker metadata file with one write-once JSON file per
-// clip (`recordings/{promptId}/{clipId}.json`, written by the storage broker before
-// the audio), plus a daily snapshot. Decided 2026-12-02; see status.md §3.
-export const speakerMetadataFilename = (clip: ClipRecord) =>
-  `clips-${clip.speakerId}.json`;
 
 export const MAIN_FOLDERS = {
   PROMPT_FOLDER: "prompts",

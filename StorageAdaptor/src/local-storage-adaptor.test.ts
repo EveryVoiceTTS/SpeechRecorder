@@ -22,8 +22,23 @@ const sampleClip: Readonly<ClipRecord> = {
   durationMs: 5500,
   recordedAt: new Date(),
   sampleRate: 48000,
-  promptId: "prompt1",
+  promptId: "7",
+  prompt: {
+    id: 7,
+    externalId: "ext-7",
+    text: "Hello there",
+    secondaryText: null,
+    languageId: "lang-1",
+    datasetId: "dataset-1",
+    categoryId: null,
+  },
 };
+
+/** The per-clip JSON a saved clip left on the "device". */
+function savedMetadata(root: string, clipId: string) {
+  const path = `${root}/recordings/7/${clipId}.json`;
+  return JSON.parse(new TextDecoder().decode(mock.contents(path)));
+}
 
 describe("LocalStorageAdaptor", () => {
   const VIRTUAL_ROOT = "root";
@@ -57,7 +72,7 @@ describe("LocalStorageAdaptor", () => {
     expect(status.ok).toBe(false);
   });
 
-  it("should save a recording and create files within the folder structure", async () => {
+  it("should save a recording and its per-clip JSON", async () => {
     mock.onDirectoryPicker(() => VIRTUAL_ROOT);
     const spy = vi.spyOn(window, "showDirectoryPicker");
 
@@ -67,37 +82,32 @@ describe("LocalStorageAdaptor", () => {
     const status = await adaptor.healthCheck();
     expect(status.ok).toBe(true);
 
-    // Check path generation using fsa-mock's assertion tools
-    expect(mock.isDir(`${VIRTUAL_ROOT}/recordings`)).toBe(true);
-    expect(mock.isDir(`${VIRTUAL_ROOT}/metadata`)).toBe(true);
-
-    expect(
-      mock.isFile(
-        `${VIRTUAL_ROOT}/recordings/${sampleClip.promptId}/clip-123.wav`,
-      ),
-    ).toBe(true);
-    expect(mock.isFile(`${VIRTUAL_ROOT}/metadata/clips-speaker-456.json`)).toBe(
-      true,
-    );
-
     // Validate WAV data content
     const wavBuffer = mock.contents(
-      `${VIRTUAL_ROOT}/recordings/${sampleClip.promptId}/clip-123.wav`,
+      `${VIRTUAL_ROOT}/recordings/7/clip-123.wav`,
     );
-    const wavText = new TextDecoder().decode(wavBuffer);
-    expect(wavText).toBe("dummy-wav-data");
+    expect(new TextDecoder().decode(wavBuffer)).toBe("dummy-wav-data");
 
-    // Validate Metadata JSON content and strip evaluation
-    const jsonBuffer = mock.contents(
-      `${VIRTUAL_ROOT}/metadata/clips-speaker-456.json`,
-    );
-    const jsonText = new TextDecoder().decode(jsonBuffer);
-    const parsed = JSON.parse(jsonText);
-
-    expect(parsed).toHaveLength(1);
-    expect(parsed[0].clipId).toBe("clip-123");
-    expect(parsed[0].speakerId).toBe("speaker-456");
-    expect(parsed[0]).not.toHaveProperty("audioData");
+    // The same JSON the storage broker writes (2026-12-08: it used to be one
+    // metadata/clips-<speaker>.json list per speaker).
+    expect(savedMetadata(VIRTUAL_ROOT, "clip-123")).toEqual({
+      schema_version: 1,
+      clip_id: "clip-123",
+      audio_file: "clip-123.wav",
+      audio_format: "WAV, 16-bit PCM, mono",
+      prompt_id: 7,
+      prompt_external_id: "ext-7",
+      text_shown: "Hello there",
+      secondary_text_shown: null,
+      language_id: "lang-1",
+      dataset_id: "dataset-1",
+      category_id: null,
+      speaker_id: "speaker-456",
+      recorded_at: sampleClip.recordedAt.toISOString(),
+      duration_ms: 5500,
+      sample_rate: 48000,
+    });
+    expect(mock.exists(`${VIRTUAL_ROOT}/metadata`)).toBe(false);
   });
 
   it("should return early and perform no actions if clips array is empty", async () => {
@@ -108,82 +118,32 @@ describe("LocalStorageAdaptor", () => {
     expect(spy).toHaveBeenCalledTimes(0);
   });
 
-  it("should save a batch of recordings and create files within the folder structure", async () => {
+  it("should save each clip of a batch with its own JSON", async () => {
     mock.onDirectoryPicker(() => VIRTUAL_ROOT);
     const spy = vi.spyOn(window, "showDirectoryPicker");
 
-    await adaptor.batchSaveRecordings([sampleClip]);
+    await adaptor.batchSaveRecordings([
+      sampleClip,
+      { ...sampleClip, clipId: "clip-456" },
+    ]);
 
     expect(spy).toHaveBeenCalledTimes(1);
-    const status = await adaptor.healthCheck();
-    expect(status.ok).toBe(true);
-
-    // Check path generation using fsa-mock's assertion tools
-    expect(mock.isDir(`${VIRTUAL_ROOT}/recordings`)).toBe(true);
-    expect(mock.isDir(`${VIRTUAL_ROOT}/metadata`)).toBe(true);
-
-    expect(
-      mock.isFile(
-        `${VIRTUAL_ROOT}/recordings/${sampleClip.promptId}/clip-123.wav`,
-      ),
-    ).toBe(true);
-    expect(mock.isFile(`${VIRTUAL_ROOT}/metadata/clips-speaker-456.json`)).toBe(
-      true,
-    );
-
-    // Validate WAV data content
-    const wavBuffer = mock.contents(
-      `${VIRTUAL_ROOT}/recordings/${sampleClip.promptId}/clip-123.wav`,
-    );
-    const wavText = new TextDecoder().decode(wavBuffer);
-    expect(wavText).toBe("dummy-wav-data");
-
-    // Validate Metadata JSON content and strip evaluation
-    const jsonBuffer = mock.contents(
-      `${VIRTUAL_ROOT}/metadata/clips-speaker-456.json`,
-    );
-    const jsonText = new TextDecoder().decode(jsonBuffer);
-    const parsed = JSON.parse(jsonText);
-
-    expect(parsed).toHaveLength(1);
-    expect(parsed[0].clipId).toBe("clip-123");
-    expect(parsed[0].speakerId).toBe("speaker-456");
-    expect(parsed[0]).not.toHaveProperty("audioData");
+    for (const clipId of ["clip-123", "clip-456"]) {
+      expect(mock.isFile(`${VIRTUAL_ROOT}/recordings/7/${clipId}.wav`)).toBe(
+        true,
+      );
+      expect(savedMetadata(VIRTUAL_ROOT, clipId).clip_id).toBe(clipId);
+    }
   });
 
-  it("should save multiple entries in the metadata json file", async () => {
+  it("should overwrite a clip's files when it is saved again", async () => {
     mock.onDirectoryPicker(() => VIRTUAL_ROOT);
-    const spy = vi.spyOn(window, "showDirectoryPicker");
 
+    // A resubmitted batch saves the same clips again.
     await adaptor.saveRecording(sampleClip);
-    await adaptor.saveRecording({ ...sampleClip, clipId: "clip-456" });
+    await adaptor.saveRecording({ ...sampleClip, durationMs: 6000 });
 
-    expect(spy).toHaveBeenCalledTimes(1);
-    const status = await adaptor.healthCheck();
-    expect(status.ok).toBe(true);
-
-    expect(
-      mock.isFile(
-        `${VIRTUAL_ROOT}/recordings/${sampleClip.promptId}/clip-123.wav`,
-      ),
-    ).toBe(true);
-    expect(
-      mock.isFile(
-        `${VIRTUAL_ROOT}/recordings/${sampleClip.promptId}/clip-456.wav`,
-      ),
-    ).toBe(true);
-    expect(mock.isFile(`${VIRTUAL_ROOT}/metadata/clips-speaker-456.json`)).toBe(
-      true,
-    );
-
-    // Validate Metadata JSON content and strip evaluation
-    const jsonBuffer = mock.contents(
-      `${VIRTUAL_ROOT}/metadata/clips-speaker-456.json`,
-    );
-    const jsonText = new TextDecoder().decode(jsonBuffer);
-    const parsed = JSON.parse(jsonText);
-
-    expect(parsed).toHaveLength(2);
+    expect(savedMetadata(VIRTUAL_ROOT, "clip-123").duration_ms).toBe(6000);
   });
 });
 
@@ -342,7 +302,8 @@ describe("LocalStorageAdaptor upload failure tracking", () => {
     durationMs: 5500,
     recordedAt: new Date(),
     sampleRate: 48000,
-    promptId: "prompt1",
+    promptId: "7",
+    prompt: sampleClip.prompt,
   };
 
   const makeFailure = (
@@ -412,6 +373,7 @@ describe("LocalStorageAdaptor upload failure tracking", () => {
         recordedAt: clip.recordedAt,
         sampleRate: clip.sampleRate,
         promptId: clip.promptId,
+        prompt: clip.prompt,
       },
     });
 
@@ -453,6 +415,7 @@ describe("LocalStorageAdaptor upload failure tracking", () => {
         recordedAt: clip.recordedAt,
         sampleRate: clip.sampleRate,
         promptId: clip.promptId,
+        prompt: clip.prompt,
       },
       failureCount: 2,
       retryCount: 1,
