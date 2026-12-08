@@ -308,7 +308,11 @@ only shown to coordinators. Open the **Upload** tab, then:
    The page shows how many prompts it found and previews the first few.
 2. **Describe the prompts.** Choose their language and dataset (a batch of
    prompts, such as one file), and optionally a category (a theme or kind of
-   prompt, such as "numbers"). Each dropdown lets you create a new entry.
+   prompt, such as "numbers"). Each dropdown lets you create a new entry. A new
+   language needs its code (such as `crk`) and name. A new dataset or category
+   only needs a name: its id, used in exports, is made from the name ("Farm
+   Animals" becomes `farm-animals`) and never changes, even if you rename it.
+   If the name has no Latin letters, as in syllabics, you're asked for the id.
 3. Select **Add prompts**. Speakers can record them straight away.
 
 An `external_id` can only be used once in a dataset, so a corrected file can be

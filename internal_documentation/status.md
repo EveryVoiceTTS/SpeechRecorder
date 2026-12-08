@@ -24,7 +24,7 @@ is 910 kB (912.3 kB after the 2026-12-08 review shortcuts, skip reasons, prompt 
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 58 files, 239 tests (2026-12-08). `StorageAdaptor/`:
+adaptors now. `ng test` passes: 59 files, 246 tests (2026-12-08). `StorageAdaptor/`:
 `npm test` passes (11 files, 114 tests, 2026-12-08); `npm run typecheck`, `npm run lint` and
 `npm run build` pass. `supabase/functions/storage/` (2026-12-02): `deno check` passes and
 `deno test` passes (3 tests), run from the repo root without installing Deno via
@@ -465,7 +465,16 @@ _Upload_ (`prompt-upload/`, PRD 5.2 Option A):
   The button says how many are added and updated, and is disabled when there's nothing
   to do.
 - Choose the language, dataset, and (optional) category from the existing ones, or
-  create new ones. A new dataset's id, name, and source are suggested from the file name.
+  create new ones. A new dataset's name and source are suggested from the file name.
+- **A new dataset or category only needs a name** (decided 2026-12-08): its id is made
+  from the name by `idFromName()` in `reference-ids.ts` ("Farm Animals" →
+  `farm-animals`, accents dropped, `-2` added if taken) and shown under the field. The
+  id is fixed at creation, so renaming later doesn't change exports. A name with no
+  Latin letters or digits (syllabics, for example) shows an id field instead. A name
+  that matches an existing one (ignoring case) is refused, since it's most likely meant
+  to be chosen from the list. A new language still needs its code typed in: it's a
+  language tag (`crk`), which can't be made from the name. The Edit dataset dialog's
+  "Move to a new category" works the same way.
 - A Signal Forms form (`form()`, `[formField]`, `[formRoot]`) with required, id-pattern,
   and "already exists" validation shown through `mat-error`.
 - `PromptImportService` creates any new language, category, or dataset, then saves the

@@ -22,7 +22,15 @@ import {
   PromptFilterOptions,
 } from '../../../core/models/prompt';
 import { PromptAdminService } from '../../../core/services/prompt-admin';
-import { alreadyExistsError, CREATE_NEW, ID_PATTERN, ID_PATTERN_MESSAGE } from '../reference-ids';
+import {
+  alreadyExistsError,
+  CREATE_NEW,
+  ID_PATTERN,
+  ID_PATTERN_MESSAGE,
+  idFromName,
+  nameExistsError,
+  typedIdError,
+} from '../reference-ids';
 
 export interface EditDatasetDialogData {
   dataset: DatasetSummary;
@@ -107,23 +115,38 @@ export class EditDatasetDialog {
           when: ({ valueOf }) => valueOf(row.choice) === CREATE_NEW,
         });
       });
+      // A new category's id is made from its name, and only typed in when
+      // the name has nothing to make one from (see idFromName).
       applyEach(path.categories, (row) => {
-        required(row.newId, {
-          message: 'Enter a category id.',
-          when: ({ valueOf }) => valueOf(row.choice) === CREATE_NEW,
-        });
-        pattern(row.newId, ID_PATTERN, { message: ID_PATTERN_MESSAGE });
-        validate(row.newId, ({ value }) =>
-          alreadyExistsError(this.options.categories, value(), 'That category'),
-        );
         required(row.newName, {
           message: 'Enter the category name.',
           when: ({ valueOf }) => valueOf(row.choice) === CREATE_NEW,
         });
+        validate(row.newName, ({ value, valueOf }) =>
+          valueOf(row.choice) === CREATE_NEW
+            ? nameExistsError(this.options.categories, value(), 'A category with that name')
+            : null,
+        );
+        required(row.newId, {
+          message: 'Enter a category id.',
+          when: ({ valueOf }) =>
+            valueOf(row.choice) === CREATE_NEW &&
+            this.categoryIdFromName(valueOf(row.newName)) === '',
+        });
+        validate(row.newId, ({ value, valueOf }) =>
+          this.categoryIdFromName(valueOf(row.newName))
+            ? null
+            : typedIdError(this.options.categories, value(), 'That id'),
+        );
       });
     },
     { submission: { action: () => this.save() } },
   );
+
+  /** The id a new category with this name gets, or '' if it has to be typed in. */
+  protected categoryIdFromName(name: string): string {
+    return idFromName(name, this.options.categories);
+  }
 
   /** "Plains Cree (crk)", or "No category". */
   protected describe(options: FilterOption[], id: string | null): string {
@@ -136,7 +159,10 @@ export class EditDatasetDialog {
 
   private async save(): Promise<ValidationError | undefined> {
     try {
-      await this.admin.updateDataset(this.dataset.id, toUpdate(this.model()));
+      await this.admin.updateDataset(
+        this.dataset.id,
+        toUpdate(this.model(), (name) => this.categoryIdFromName(name)),
+      );
       this.dialogRef.close(true);
       return undefined;
     } catch (error) {
@@ -153,7 +179,10 @@ function keepChoice(fromId: string | null): ReferenceChoice {
 }
 
 /** Turns the form's choices into what PromptAdminService saves. */
-function toUpdate(model: EditDatasetModel): DatasetUpdate {
+function toUpdate(
+  model: EditDatasetModel,
+  categoryIdFromName: (name: string) => string,
+): DatasetUpdate {
   const update: DatasetUpdate = {
     name: model.name.trim() || null,
     source: model.source.trim() || null,
@@ -167,14 +196,16 @@ function toUpdate(model: EditDatasetModel): DatasetUpdate {
     if (row.choice === KEEP || row.fromId === null) {
       continue;
     }
-    update.languageMap[row.fromId] = targetId(row, update.newLanguages);
+    update.languageMap[row.fromId] = targetId(row, row.newId.trim(), update.newLanguages);
   }
   for (const row of model.categories) {
     if (row.choice === KEEP) {
       continue;
     }
     update.categoryMap[row.fromId ?? ''] =
-      row.choice === NO_CATEGORY ? null : targetId(row, update.newCategories);
+      row.choice === NO_CATEGORY
+        ? null
+        : targetId(row, categoryIdFromName(row.newName) || row.newId.trim(), update.newCategories);
   }
   return update;
 }
@@ -183,11 +214,11 @@ function toUpdate(model: EditDatasetModel): DatasetUpdate {
  * The id a row's prompts move to. Records a new language or category to
  * create, once even if several rows move to it.
  */
-function targetId(row: ReferenceChoice, toCreate: FilterOption[]): string {
+function targetId(row: ReferenceChoice, newId: string, toCreate: FilterOption[]): string {
   if (row.choice !== CREATE_NEW) {
     return row.choice;
   }
-  const id = row.newId.trim();
+  const id = newId;
   if (!toCreate.some((option) => option.id === id)) {
     toCreate.push({ id, displayName: row.newName.trim() });
   }

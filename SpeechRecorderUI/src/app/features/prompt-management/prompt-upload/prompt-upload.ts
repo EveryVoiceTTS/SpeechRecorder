@@ -35,7 +35,15 @@ import {
 } from '../../../core/models/prompt';
 import { PromptImportService } from '../../../core/services/prompt-import';
 import { ACCEPTED_FILE_TYPES, ParsedPromptFile, parsePromptFile } from '../parse-prompt-file';
-import { alreadyExistsError, CREATE_NEW, ID_PATTERN, ID_PATTERN_MESSAGE } from '../reference-ids';
+import {
+  alreadyExistsError,
+  CREATE_NEW,
+  ID_PATTERN,
+  ID_PATTERN_MESSAGE,
+  idFromName,
+  nameExistsError,
+  typedIdError,
+} from '../reference-ids';
 
 /** How many prompts the preview shows. */
 const PREVIEW_COUNT = 5;
@@ -118,6 +126,18 @@ export class PromptUploadForm {
   private readonly model = signal<UploadFormModel>({ ...EMPTY_FORM });
 
   /**
+   * The ids of a new dataset and category, made from their names. Empty when
+   * the name has nothing to make one from (no Latin letters or digits): then
+   * the id field is shown and must be filled in.
+   */
+  protected readonly datasetIdFromName = computed(() =>
+    idFromName(this.model().newDatasetName, this.options().datasets),
+  );
+  protected readonly categoryIdFromName = computed(() =>
+    idFromName(this.model().newCategoryName, this.options().categories),
+  );
+
+  /**
    * The file's prompts whose external id is already in the chosen dataset
    * (decided 2026-12-08): unchanged ones are left alone, changed ones are
    * updated only if the coordinator ticks the box. A new dataset has none.
@@ -175,27 +195,43 @@ export class PromptUploadForm {
       });
 
       required(path.datasetId, { message: 'Choose a dataset.' });
-      required(path.newDatasetId, {
-        message: 'Enter a dataset id.',
+      required(path.newDatasetName, {
+        message: 'Enter the dataset name.',
         when: ({ valueOf }) => valueOf(path.datasetId) === CREATE_NEW,
       });
-      pattern(path.newDatasetId, ID_PATTERN, { message: ID_PATTERN_MESSAGE });
+      validate(path.newDatasetName, ({ value, valueOf }) =>
+        valueOf(path.datasetId) === CREATE_NEW
+          ? nameExistsError(this.options().datasets, value(), 'A dataset with that name')
+          : null,
+      );
+      required(path.newDatasetId, {
+        message: 'Enter a dataset id.',
+        when: ({ valueOf }) =>
+          valueOf(path.datasetId) === CREATE_NEW && this.datasetIdFromName() === '',
+      });
       validate(path.newDatasetId, ({ value }) =>
-        this.alreadyExists('datasets', value(), 'That dataset'),
+        this.datasetIdFromName() ? null : typedIdError(this.options().datasets, value(), 'That id'),
       );
 
       required(path.newCategoryId, {
         message: 'Enter a category id.',
-        when: ({ valueOf }) => valueOf(path.categoryId) === CREATE_NEW,
+        when: ({ valueOf }) =>
+          valueOf(path.categoryId) === CREATE_NEW && this.categoryIdFromName() === '',
       });
-      pattern(path.newCategoryId, ID_PATTERN, { message: ID_PATTERN_MESSAGE });
       validate(path.newCategoryId, ({ value }) =>
-        this.alreadyExists('categories', value(), 'That category'),
+        this.categoryIdFromName()
+          ? null
+          : typedIdError(this.options().categories, value(), 'That id'),
       );
       required(path.newCategoryName, {
         message: 'Enter the category name.',
         when: ({ valueOf }) => valueOf(path.categoryId) === CREATE_NEW,
       });
+      validate(path.newCategoryName, ({ value, valueOf }) =>
+        valueOf(path.categoryId) === CREATE_NEW
+          ? nameExistsError(this.options().categories, value(), 'A category with that name')
+          : null,
+      );
     },
     { submission: { action: () => this.upload() } },
   );
@@ -212,7 +248,6 @@ export class PromptUploadForm {
     const baseName = file.name.replace(/\.[^.]+$/, '');
     this.model.update((model) => ({
       ...model,
-      newDatasetId: model.newDatasetId || baseName.replace(/[^A-Za-z0-9_-]+/g, '-'),
       newDatasetName: model.newDatasetName || baseName,
       newDatasetSource: model.newDatasetSource || file.name,
     }));
@@ -227,7 +262,10 @@ export class PromptUploadForm {
     let result: PromptUploadResult;
     try {
       result = await this.importService.importPrompts(
-        toUpload(this.model(), parsedFile, this.updateChanged()),
+        toUpload(this.model(), parsedFile, this.updateChanged(), {
+          datasetId: this.datasetIdFromName(),
+          categoryId: this.categoryIdFromName(),
+        }),
       );
     } catch (error) {
       return {
@@ -274,6 +312,7 @@ function toUpload(
   model: UploadFormModel,
   parsedFile: ParsedPromptFile,
   updateChanged: boolean,
+  idsFromNames: { datasetId: string; categoryId: string },
 ): PromptUpload {
   const newLanguage = model.languageId === CREATE_NEW;
   const newDataset = model.datasetId === CREATE_NEW;
@@ -281,14 +320,17 @@ function toUpload(
   return {
     languageId: newLanguage ? model.newLanguageId.trim() : model.languageId,
     newLanguageName: newLanguage ? model.newLanguageName.trim() : null,
-    datasetId: newDataset ? model.newDatasetId.trim() : model.datasetId,
+    // The id is typed in only when the name has nothing to make one from.
+    datasetId: newDataset ? idsFromNames.datasetId || model.newDatasetId.trim() : model.datasetId,
     newDataset: newDataset
       ? {
-          name: model.newDatasetName.trim() || null,
+          name: model.newDatasetName.trim(),
           source: model.newDatasetSource.trim() || null,
         }
       : null,
-    categoryId: newCategory ? model.newCategoryId.trim() : model.categoryId || null,
+    categoryId: newCategory
+      ? idsFromNames.categoryId || model.newCategoryId.trim()
+      : model.categoryId || null,
     newCategoryName: newCategory ? model.newCategoryName.trim() : null,
     prompts: parsedFile.prompts,
     updateChanged,

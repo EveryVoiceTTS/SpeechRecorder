@@ -59,7 +59,8 @@ describe('PromptUploadForm', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Found 2 prompts.');
     expect(text).toContain('Add 2 prompts');
-    expect(component['model']().newDatasetId).toBe('animals');
+    expect(component['model']().newDatasetName).toBe('animals');
+    expect(text).toContain('Saved with the id animals');
   });
 
   it('uploads the prompts with the chosen language and a new dataset', async () => {
@@ -89,6 +90,63 @@ describe('PromptUploadForm', () => {
 
   it('does not upload until a language is chosen', async () => {
     await chooseFile('animals.txt', 'Dog\n');
+
+    submit();
+    await settle();
+
+    expect(importPrompts).not.toHaveBeenCalled();
+  });
+
+  it('makes the ids of a new dataset and category from their names', async () => {
+    await chooseFile('animals.txt', 'Dog\n');
+    component['model'].update((model) => ({
+      ...model,
+      languageId: 'crk',
+      newDatasetName: 'Farm Animals',
+      categoryId: '+new',
+      newCategoryName: 'Big & small',
+    }));
+
+    submit();
+    await settle();
+
+    expect(importPrompts).toHaveBeenCalledWith(
+      expect.objectContaining({
+        datasetId: 'farm-animals',
+        newDataset: { name: 'Farm Animals', source: 'animals.txt' },
+        categoryId: 'big-small',
+        newCategoryName: 'Big & small',
+      }),
+    );
+  });
+
+  it('asks for an id when the name has no Latin letters to make one from', async () => {
+    await chooseFile('animals.txt', 'Dog\n');
+    component['model'].update((model) => ({
+      ...model,
+      languageId: 'crk',
+      newDatasetName: 'ᐊᐧᐃᓴᔅ',
+    }));
+    await fixture.whenStable();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Dataset id');
+    submit();
+    await settle();
+    expect(importPrompts).not.toHaveBeenCalled();
+
+    component['model'].update((model) => ({ ...model, newDatasetId: 'awasis' }));
+    submit();
+    await settle();
+    expect(importPrompts).toHaveBeenCalledWith(expect.objectContaining({ datasetId: 'awasis' }));
+  });
+
+  it("doesn't create a dataset with the name of one that exists", async () => {
+    await chooseFile('animals.txt', 'Dog\n');
+    component['model'].update((model) => ({
+      ...model,
+      languageId: 'crk',
+      newDatasetName: 'birds',
+    }));
 
     submit();
     await settle();
