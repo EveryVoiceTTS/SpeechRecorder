@@ -34,9 +34,8 @@ export class SavedOnDeviceOnlyError extends Error {
  * replacement. (It doesn't use TeeStorageAdaptor, which reports success when
  * only the local copy was written and retries the upload later.)
  *
- * TODO: the device copy still writes the old per-speaker metadata file, and a
- * resubmitted batch adds its entries again. It should write the same per-clip
- * JSON the storage broker writes (status.md §3).
+ * The device copy holds the same files as storage: each clip's audio and its
+ * per-clip JSON (2026-12-08), so a resubmitted batch overwrites them.
  * TODO: tell the speaker when the device copy fails but the upload works; for
  * now that is only logged.
  */

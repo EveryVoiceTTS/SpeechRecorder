@@ -1,4 +1,17 @@
+import type { PromptShown } from "../src/clip-metadata.js";
 import type { ClipRecord } from "../src/types.js";
+
+function promptShown(id: number): PromptShown {
+  return {
+    id,
+    externalId: null,
+    text: `Sample prompt ${id}`,
+    secondaryText: null,
+    languageId: "language-001",
+    datasetId: "dataset-001",
+    categoryId: null,
+  };
+}
 
 // Minimal 44-byte WAV header + 200 bytes of silent PCM (16-bit mono, 48000 Hz).
 // This is a placeholder — real audioData would be a full WAV buffer from the recorder.
@@ -35,6 +48,7 @@ export const mockClipRecords: ClipRecord[] = [
     durationMs: 2340,
     sampleRate: 48000,
     recordedAt: new Date("2026-05-01T10:15:00Z"),
+    prompt: promptShown(1),
   },
   {
     clipId: "clip-002",
@@ -44,6 +58,7 @@ export const mockClipRecords: ClipRecord[] = [
     durationMs: 1870,
     sampleRate: 48000,
     recordedAt: new Date("2026-05-01T10:16:12Z"),
+    prompt: promptShown(2),
   },
   {
     clipId: "clip-003",
@@ -53,6 +68,7 @@ export const mockClipRecords: ClipRecord[] = [
     durationMs: 2610,
     sampleRate: 48000,
     recordedAt: new Date("2026-05-02T14:03:45Z"),
+    prompt: promptShown(3),
   },
   {
     clipId: "clip-004",
@@ -62,6 +78,7 @@ export const mockClipRecords: ClipRecord[] = [
     durationMs: 3120,
     sampleRate: 48000,
     recordedAt: new Date("2026-05-02T14:05:01Z"),
+    prompt: promptShown(4),
   },
   {
     clipId: "clip-005",
@@ -71,5 +88,6 @@ export const mockClipRecords: ClipRecord[] = [
     durationMs: 1990,
     sampleRate: 48000,
     recordedAt: new Date("2026-05-03T09:44:22Z"),
+    prompt: promptShown(5),
   },
 ];

@@ -1,5 +1,5 @@
 import { inject, Service, signal } from '@angular/core';
-import { HealthStatus } from '@speech-recorder/storage-adaptor';
+import { clipPaths, HealthStatus } from '@speech-recorder/storage-adaptor';
 
 import { ClipRecord, MAX_SKIP_REASON_LENGTH, RecordedTake } from '../models/clip';
 import { STORAGE_ADAPTOR } from '../storage/storage-adaptor.token';
@@ -107,17 +107,15 @@ function toClipRecord(speakerId: string, take: RecordedTake): ClipRecord {
     durationMs: Math.round(take.durationMs),
     sampleRate: take.sampleRate,
     recordedAt: take.recordedAt,
+    prompt: take.prompt,
   };
 }
 
 /**
  * Where the storage adaptor writes a clip, relative to the community's storage
- * root.
- *
- * QUESTION: this duplicates the path layout inside the S3 and local adaptors
- * (`recordings/{promptId}/{clipId}.wav`). Should `saveRecording` return the
- * path it wrote instead, so the two can't drift apart?
+ * root. The broker and the device copy use the same `clipPaths`, so the paths
+ * can't drift apart (2026-12-08).
  */
 function storagePath(clip: ClipRecord): string {
-  return `recordings/${clip.promptId}/${clip.clipId}.wav`;
+  return clipPaths(clip.promptId, clip.clipId).audio;
 }

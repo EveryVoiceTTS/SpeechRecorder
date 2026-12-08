@@ -47,6 +47,10 @@ import {
   type SupabaseClient,
 } from "npm:@supabase/supabase-js@2.112.3";
 
+import {
+  clipMetadata,
+  clipPaths,
+} from "../../../StorageAdaptor/src/clip-metadata.ts";
 import { BackendConfigError, type StorageBackend } from "./backends/backend.ts";
 import {
   driveConnection,
@@ -65,8 +69,6 @@ import {
   writeSnapshot,
 } from "./export.ts";
 
-/** Bump when the fields in the per-clip JSON change. */
-const METADATA_SCHEMA_VERSION = 1;
 const MAX_CLIPS_PER_REQUEST = 20;
 /**
  * The longest clip accepted: the ceiling on `recording.max_clip_duration_ms`
@@ -237,39 +239,30 @@ async function prepareUploads(
       if (!prompt) {
         throw new BrokerError(`Prompt ${clip.promptId} doesn't exist.`);
       }
-      const folder = `recordings/${clip.promptId}`;
-      const metadata = {
-        schema_version: METADATA_SCHEMA_VERSION,
-        clip_id: clip.clipId,
-        audio_file: `${clip.clipId}.wav`,
-        audio_format: "WAV, 16-bit PCM, mono",
-        prompt_id: prompt.id,
-        prompt_external_id: prompt.external_id,
-        text_shown: prompt.text,
-        secondary_text_shown: prompt.secondary_text,
-        language_id: prompt.language_id,
-        dataset_id: prompt.dataset_id,
-        category_id: prompt.category_id,
-        speaker_id: speakerId,
-        recorded_at: clip.recordedAt,
-        duration_ms: clip.durationMs,
-        sample_rate: clip.sampleRate,
-      };
+      const paths = clipPaths(clip.promptId, clip.clipId);
+      const metadata = clipMetadata(
+        { ...clip, speakerId },
+        {
+          id: prompt.id,
+          externalId: prompt.external_id,
+          text: prompt.text,
+          secondaryText: prompt.secondary_text,
+          languageId: prompt.language_id,
+          datasetId: prompt.dataset_id,
+          categoryId: prompt.category_id,
+        },
+      );
 
       // Metadata first: audio must never exist without it. Writing the JSON
       // and signing the link can run together, because the link only reaches
       // the browser once both are done. A retried upload rewrites the same facts.
       const [, target] = await Promise.all([
         storage.writeText(
-          `${folder}/${clip.clipId}.json`,
+          paths.metadata,
           JSON.stringify(metadata, null, 2),
           "application/json",
         ),
-        storage.uploadTarget(
-          `${folder}/${clip.clipId}.wav`,
-          "audio/wav",
-          origin,
-        ),
+        storage.uploadTarget(paths.audio, "audio/wav", origin),
       ]);
       return { clipId: clip.clipId, ...target };
     }),
