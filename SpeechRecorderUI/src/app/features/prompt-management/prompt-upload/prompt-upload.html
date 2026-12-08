@@ -117,16 +117,27 @@
 
       @if (uploadForm.datasetId().value() === createNew) {
         <mat-form-field appearance="outline">
-          <mat-label>Dataset id</mat-label>
-          <input matInput [formField]="uploadForm.newDatasetId" />
-          @for (error of uploadForm.newDatasetId().errors(); track error.kind) {
+          <mat-label>Dataset name</mat-label>
+          <input matInput [formField]="uploadForm.newDatasetName" />
+          @if (datasetIdFromName(); as id) {
+            <mat-hint
+              >Saved with the id <code>{{ id }}</code></mat-hint
+            >
+          }
+          @for (error of uploadForm.newDatasetName().errors(); track error.kind) {
             <mat-error>{{ error.message }}</mat-error>
           }
         </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>Dataset name (optional)</mat-label>
-          <input matInput [formField]="uploadForm.newDatasetName" />
-        </mat-form-field>
+        @if (uploadForm.newDatasetName().value().trim() && !datasetIdFromName()) {
+          <mat-form-field appearance="outline">
+            <mat-label>Dataset id</mat-label>
+            <input matInput [formField]="uploadForm.newDatasetId" />
+            <mat-hint>In Latin letters, for exports: the name has none to make it from</mat-hint>
+            @for (error of uploadForm.newDatasetId().errors(); track error.kind) {
+              <mat-error>{{ error.message }}</mat-error>
+            }
+          </mat-form-field>
+        }
         <mat-form-field appearance="outline">
           <mat-label>Source (optional)</mat-label>
           <input matInput [formField]="uploadForm.newDatasetSource" />
@@ -150,19 +161,27 @@
 
       @if (uploadForm.categoryId().value() === createNew) {
         <mat-form-field appearance="outline">
-          <mat-label>Category id</mat-label>
-          <input matInput [formField]="uploadForm.newCategoryId" />
-          @for (error of uploadForm.newCategoryId().errors(); track error.kind) {
-            <mat-error>{{ error.message }}</mat-error>
-          }
-        </mat-form-field>
-        <mat-form-field appearance="outline">
           <mat-label>Category name</mat-label>
           <input matInput [formField]="uploadForm.newCategoryName" />
+          @if (categoryIdFromName(); as id) {
+            <mat-hint
+              >Saved with the id <code>{{ id }}</code></mat-hint
+            >
+          }
           @for (error of uploadForm.newCategoryName().errors(); track error.kind) {
             <mat-error>{{ error.message }}</mat-error>
           }
         </mat-form-field>
+        @if (uploadForm.newCategoryName().value().trim() && !categoryIdFromName()) {
+          <mat-form-field appearance="outline">
+            <mat-label>Category id</mat-label>
+            <input matInput [formField]="uploadForm.newCategoryId" />
+            <mat-hint>In Latin letters, for exports: the name has none to make it from</mat-hint>
+            @for (error of uploadForm.newCategoryId().errors(); track error.kind) {
+              <mat-error>{{ error.message }}</mat-error>
+            }
+          </mat-form-field>
+        }
       }
     </div>
   </section>

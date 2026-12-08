@@ -80,19 +80,27 @@
         </mat-form-field>
         @if (row.choice().value() === createNew) {
           <mat-form-field appearance="outline">
-            <mat-label>New category id</mat-label>
-            <input matInput [formField]="row.newId" />
-            @for (error of row.newId().errors(); track error.kind) {
-              <mat-error>{{ error.message }}</mat-error>
-            }
-          </mat-form-field>
-          <mat-form-field appearance="outline">
             <mat-label>New category name</mat-label>
             <input matInput [formField]="row.newName" />
+            @if (categoryIdFromName(row.newName().value()); as id) {
+              <mat-hint
+                >Saved with the id <code>{{ id }}</code></mat-hint
+              >
+            }
             @for (error of row.newName().errors(); track error.kind) {
               <mat-error>{{ error.message }}</mat-error>
             }
           </mat-form-field>
+          @if (row.newName().value().trim() && !categoryIdFromName(row.newName().value())) {
+            <mat-form-field appearance="outline">
+              <mat-label>New category id</mat-label>
+              <input matInput [formField]="row.newId" />
+              <mat-hint>In Latin letters, for exports: the name has none to make it from</mat-hint>
+              @for (error of row.newId().errors(); track error.kind) {
+                <mat-error>{{ error.message }}</mat-error>
+              }
+            </mat-form-field>
+          }
         }
       </div>
     } @empty {

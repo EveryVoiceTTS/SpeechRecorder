@@ -69,7 +69,6 @@ describe('EditDatasetDialog', () => {
         {
           ...model.categories[0],
           choice: CREATE_NEW,
-          newId: 'animal-nature',
           newName: 'Nature (animals)',
         },
         { ...model.categories[1], choice: 'nature' },
@@ -83,9 +82,9 @@ describe('EditDatasetDialog', () => {
       name: 'Animal words',
       source: 'animals.tsv',
       languageMap: { crk: 'oji', oji: 'crk' },
-      categoryMap: { nature: 'animal-nature', '': 'nature' },
+      categoryMap: { nature: 'nature-animals', '': 'nature' },
       newLanguages: [],
-      newCategories: [{ id: 'animal-nature', displayName: 'Nature (animals)' }],
+      newCategories: [{ id: 'nature-animals', displayName: 'Nature (animals)' }],
     });
     expect(close).toHaveBeenCalledWith(true);
   });
