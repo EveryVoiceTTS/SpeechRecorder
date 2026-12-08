@@ -228,7 +228,10 @@ holds no storage credentials:
     upload link isn't tied to particular bytes. Loading the AWS SDK didn't change
     the broker's start-up time (first request after a deploy about 1.2–1.5 s with or
     without it, measured 2026-12-02). The bucket needs a CORS rule for the app.
-    **Not yet tried live.**
+    **Tried live (2026-12-08)** against Supabase Storage's S3 endpoint on the test
+    project: recording, playback and export work. **TODO:** confirm the first daily
+    snapshot on S3 (2026-12-09, 09:00 UTC) ran; it is the only part that lists and
+    deletes.
   - `webdav` (2026-12-02): `backends/webdav.ts` (`WEBDAV_URL`, `WEBDAV_USERNAME`,
     `WEBDAV_PASSWORD`; the folder is `STORAGE_PREFIX`). Uses **`WebDAVFolder` from the
     StorageAdaptor package** (below). Audio passes through the broker by transfer links.
@@ -240,8 +243,10 @@ holds no storage credentials:
     resumable upload for each clip (passing the app's `Origin`, so Google allows the
     browser) and returns its session address, so audio goes straight to Google.
     Reads go through the broker by transfer links. `STORAGE_PREFIX` names the folder
-    created at the top of the coordinator's Drive. **Not yet tried live:** waiting for
-    the Google Cloud project and OAuth client (the user is creating them).
+    created at the top of the coordinator's Drive. **Tried live** (locally, then on the
+    test project, 2026-12-02 to 2026-12-08): connecting, recording and playback
+    work, including hours later, once the hourly access token had to be renewed,
+    and on other computers and browsers.
   - **Connecting Google Drive** (`backends/google-drive-connection.ts`, decided
     2026-12-02: the coordinator connects once, the server keeps the token). The Admin
     page's "Google Drive" section (`features/admin/drive-connection/`, coordinators,
@@ -1193,9 +1198,9 @@ justifications for the tables now in the live database.
 
 ### `supabase/functions/storage/index.ts`
 
-- ~~**TODO:** S3 (presigned links) backend.~~ **Done (2026-12-02):** `backends/s3.ts`; live test pending.
+- ~~**TODO:** S3 (presigned links) backend.~~ **Done (2026-12-02):** `backends/s3.ts`; tried live 2026-12-08 (recording, playback, export).
 - ~~**TODO:** WebDAV backend.~~ **Done (2026-12-02):** `backends/webdav.ts`, using the package's `WebDAVFolder`; live test pending.
-- ~~**TODO:** Google Drive backend (the coordinator's server-held token).~~ **Done (2026-12-02):** `backends/drive.ts` and `backends/google-drive-connection.ts`; live test pending (needs the Google Cloud OAuth client).
+- ~~**TODO:** Google Drive backend (the coordinator's server-held token).~~ **Done (2026-12-02):** `backends/drive.ts` and `backends/google-drive-connection.ts`; tried live 2026-12-08.
 
 ### `supabase/functions/storage/backends/transfer.ts`
 
