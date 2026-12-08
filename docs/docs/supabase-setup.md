@@ -188,8 +188,6 @@ way in and out; the server doesn't need any browser (CORS) settings.
    supabase functions deploy storage --use-api
    ```
 
-WebDAV support hasn't been tried against a live server yet.
-
 #### Google Drive
 
 The broker can save recordings to a folder in a coordinator's Google Drive. A
@@ -246,8 +244,6 @@ can't save recordings.
   Connecting the same account again keeps its folder.
 - If access is removed (in the account's Google settings, or because the account
   wasn't used for six months), the Admin page says so; connect again.
-
-Google Drive support hasn't been tried end to end yet.
 
 #### The app's settings
 

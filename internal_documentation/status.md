@@ -235,8 +235,7 @@ holds no storage credentials:
   - `webdav` (2026-12-02): `backends/webdav.ts` (`WEBDAV_URL`, `WEBDAV_USERNAME`,
     `WEBDAV_PASSWORD`; the folder is `STORAGE_PREFIX`). Uses **`WebDAVFolder` from the
     StorageAdaptor package** (below). Audio passes through the broker by transfer links.
-    Unit tested only; **not tried against a live server** (decided 2026-12-02: no test
-    server for now).
+    **Tried live by Delasie (2026-12-08)**, while reviewing PR #28.
   - `drive` (2026-12-02): `backends/drive.ts`, a coordinator's Google Drive. Uses
     **`GoogleDriveFolder` from the StorageAdaptor package** (below), with an access
     token from the coordinator's saved connection. Uploads: the broker starts a
@@ -1208,7 +1207,7 @@ justifications for the tables now in the live database.
 
 ### `supabase/functions/storage/backends/webdav.ts`
 
-- **TODO:** try it against a live server; so far it's only been unit tested.
+- ~~**TODO:** try it against a live server.~~ **Done (2026-12-08):** Delasie tried it live while reviewing PR #28.
 
 ### `supabase/functions/storage/backends/google-drive-connection.ts`
 

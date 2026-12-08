@@ -27,8 +27,7 @@ const UPLOAD_LINK_SECONDS = 600;
  * Function secrets: WEBDAV_URL (the server's WebDAV address), WEBDAV_USERNAME,
  * WEBDAV_PASSWORD (an app password, where the server has them), and
  * STORAGE_PREFIX: the community's folder on the server.
- *
- * TODO: try it against a live server; so far it's only been unit tested.
+
  */
 export class WebDAVBackend implements StorageBackend, PassThrough {
   private readonly folder: WebDAVFolder;
