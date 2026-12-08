@@ -20,6 +20,11 @@ export type WebDAVConfig = v.InferOutput<typeof WebDAVConfigSchema>;
  * - `always`: every speaker on a supporting browser is asked for a folder.
  */
 export const DEVICE_COPY_OPTIONS = ["off", "optional", "always"] as const;
+
+/** `recording.max_clip_duration_ms` when the config leaves it out. */
+export const DEFAULT_MAX_CLIP_DURATION_MS = 15_000;
+/** The highest `recording.max_clip_duration_ms` allowed. */
+export const MAX_CLIP_DURATION_CEILING_MS = 30_000;
 export type DeviceCopy = (typeof DEVICE_COPY_OPTIONS)[number];
 
 /** Fully inferred TypeScript type representing a validated configuration. */
@@ -222,7 +227,20 @@ const CommunityConfigSchema = v.pipe(
     recording: v.pipe(
       v.object({
         min_clip_duration_ms: v.pipe(v.number(), v.minValue(1)),
-        max_clip_duration_ms: v.pipe(v.number(), v.minValue(1)),
+        // Recording stops at this length. 15 s by default, and at most 30 s
+        // (decided 2026-12-08): shorter clips suit TTS data and are quicker
+        // to review. The storage broker refuses longer clips too.
+        max_clip_duration_ms: v.optional(
+          v.pipe(
+            v.number(),
+            v.minValue(1),
+            v.maxValue(
+              MAX_CLIP_DURATION_CEILING_MS,
+              "max_clip_duration_ms can be at most 30000 (30 seconds).",
+            ),
+          ),
+          DEFAULT_MAX_CLIP_DURATION_MS,
+        ),
         sampling_rate: v.picklist([16000, 22050, 24000, 44100, 48000, 96000]),
       }),
 

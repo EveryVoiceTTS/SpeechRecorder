@@ -68,13 +68,25 @@ export class GoogleDriveFolder {
   }
 
   protected async driveFilesList(query: string): Promise<GoogleFolderMeta[]> {
-    const listResponse = await fetch(
-      `${GOOGLE_DRIVE_API}?q=${encodeURIComponent(query + " and trashed = false")}`,
-      this.driveGetRequestHead(),
-    );
-    if (!listResponse.ok) throw this.fetchErrorMessage(listResponse);
-    const list = await listResponse.json();
-    return list.files;
+    // Every page of results (2026-12-08: only the first 100 were read).
+    const files: GoogleFolderMeta[] = [];
+    let pageToken: string | undefined;
+    do {
+      const url = new URL(GOOGLE_DRIVE_API);
+      url.searchParams.set("q", query + " and trashed = false");
+      url.searchParams.set("pageSize", "1000");
+      url.searchParams.set(
+        "fields",
+        "nextPageToken, files(id, name, mimeType)",
+      );
+      if (pageToken) url.searchParams.set("pageToken", pageToken);
+      const listResponse = await fetch(url, this.driveGetRequestHead());
+      if (!listResponse.ok) throw this.fetchErrorMessage(listResponse);
+      const list = await listResponse.json();
+      files.push(...(list.files ?? []));
+      pageToken = list.nextPageToken;
+    } while (pageToken);
+    return files;
   }
 
   protected async driveFileCreate(
@@ -420,10 +432,7 @@ export class GoogleDriveFolder {
     return response;
   }
 
-  /**
-   * The names of the files and folders directly in the folder at `path`.
-   * TODO: follow nextPageToken for folders with more than 100 entries.
-   */
+  /** The names of the files and folders directly in the folder at `path`. */
   async listAt(path: string): Promise<string[]> {
     const id = await this.fileIdAt(path);
     if (!id) return [];

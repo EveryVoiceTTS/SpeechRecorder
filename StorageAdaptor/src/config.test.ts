@@ -21,6 +21,14 @@ describe("parseCommunityConfig()", () => {
       expect(config.authentication.type).toBe("none");
     });
 
+    it("stops recordings at 15 seconds unless the config says otherwise", () => {
+      const config = parseCommunityConfig(
+        base.replace("      max_clip_duration_ms: 5000\n", ""),
+      )._unsafeUnwrap();
+
+      expect(config.recording.maxClipDurationMs).toBe(15000);
+    });
+
     it.each(["off", "optional", "always"])(
       "accepts storage.device_copy: %s",
       (deviceCopy) => {
@@ -126,6 +134,23 @@ describe("parseCommunityConfig()", () => {
             ]),
           );
         }
+      }
+    });
+
+    it("refuses a maximum clip length over 30 seconds", () => {
+      const result = parseCommunityConfig(
+        base.replace(
+          "max_clip_duration_ms: 5000",
+          "max_clip_duration_ms: 30001",
+        ),
+      );
+
+      expect(result.isErr()).toBe(true);
+      if (result.isErr() && result.error.source === "validation") {
+        expect(result.error.errors[0].field).toBe(
+          "recording.max_clip_duration_ms",
+        );
+        expect(result.error.errors[0].message).toContain("at most 30000");
       }
     });
 

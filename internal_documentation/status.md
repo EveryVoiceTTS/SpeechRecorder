@@ -24,7 +24,7 @@ is 1.05 MB, so the 500 kB warning budget still fires; the error ceiling is 1500 
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
 adaptors now. `ng test` passes: 51 files, 199 tests. `StorageAdaptor/`:
-`npm test` passes (14 files, 135 tests); `npm run typecheck`, `npm run lint` and
+`npm test` passes (14 files, 138 tests); `npm run typecheck`, `npm run lint` and
 `npm run build` pass. `supabase/functions/storage/` (2026-12-02): `deno check` passes and
 `deno test` passes (3 tests), run from the repo root without installing Deno via
 `npx -y deno check --no-lock --node-modules-dir=none --config supabase/functions/storage/deno.json supabase/functions/storage/index.ts`
@@ -297,8 +297,9 @@ holds no storage credentials:
 - **Transfer links** (`backends/transfer.ts`, 2026-12-02): for storage without signed
   links (WebDAV; Drive playback), the broker hands out links to itself
   (`?transfer=<token>`): path, method and expiry, HMAC-signed with the service-role key.
-  GET passes the browser's `Range` header on, so seeking works. **TODO:** check the
-  largest request body Edge Functions accept, with a long clip. `verify_jwt = false` in `config.toml`, because
+  GET passes the browser's `Range` header on, so seeking works. Body size checked
+  2026-12-08: the broker read 10 MB bodies in under 3 s, and the longest clip allowed
+  (30 s at 96 kHz) is about 5.8 MB. `verify_jwt = false` in `config.toml`, because
   the function checks the session itself.
 - `BrokerStorageAdaptor` (StorageAdaptor package), used whenever the app signs in with
   Supabase. It uploads the audio to
@@ -891,7 +892,7 @@ justifications for the tables now in the live database.
   there is one; unreviewed and invalid clips can be added.
 - **No check for uploaded prompts that repeat ones already in the database**, and no way to
   delete a prompt (prompts are retired instead).
-- **Only clip-length quality checks.** Recordings shorter than `min_clip_duration_ms` are rejected, and the Record page stops a recording automatically at `max_clip_duration_ms`. There's no silence or clipping detection (PRD 6.1), and no waveform view. Recording settings aren't shown to speakers (decided 2026-10-29).
+- **Only clip-length quality checks.** Recordings shorter than `min_clip_duration_ms` are rejected, and the Record page stops a recording automatically at `max_clip_duration_ms` (decided 2026-12-08: optional, 15 s by default, at most 30 s; the storage broker also refuses clips that report more than 31 s). There's no silence or clipping detection (PRD 6.1), and no waveform view. Recording settings aren't shown to speakers (decided 2026-10-29).
 - **Page layout is still set per page.** Each page sets its own `max-width` and
   padding (48rem for Record, 72rem for the data pages, 40rem for messages), and some
   stylesheets style bare `h2`s. There's no shared page-layout class yet.
@@ -1203,7 +1204,7 @@ justifications for the tables now in the live database.
 
 ### `supabase/functions/storage/backends/transfer.ts`
 
-- **TODO:** check how large a request body Edge Functions accept, with a long clip.
+- ~~**TODO:** check how large a request body Edge Functions accept.~~ **Done (2026-12-08):** 10 MB bodies arrive in under 3 s; clips are at most 30 s (about 5.8 MB at 96 kHz).
 
 ### `supabase/functions/storage/backends/webdav.ts`
 
@@ -1215,7 +1216,7 @@ justifications for the tables now in the live database.
 
 ### `StorageAdaptor/src/google-drive-folder.ts`
 
-- **TODO:** `listAt` follows only the first page (100 entries) of a folder listing; only snapshot clean-up lists.
+- ~~**TODO:** `listAt` follows only the first page (100 entries).~~ **Done (2026-12-08):** Drive listings follow every page, as do Supabase Storage's (which stopped at 1,000).
 
 ### `supabase/functions/storage/backends/s3.ts`
 

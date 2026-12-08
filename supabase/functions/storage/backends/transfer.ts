@@ -10,7 +10,8 @@
  * A link carries the path, the method and an expiry, signed (signed.ts), so it
  * can't be changed or used after it expires.
  *
- * TODO: check how large a request body Edge Functions accept, with a long clip.
+ * Bodies are small: clips are at most 30 s (about 5.8 MB at 96 kHz), and the
+ * broker read 10 MB bodies without trouble (checked 2026-12-08).
  */
 
 import { readToken, signToken } from "./signed.ts";

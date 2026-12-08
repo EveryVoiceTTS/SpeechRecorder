@@ -79,11 +79,18 @@ export class SupabaseBackend implements StorageBackend {
   }
 
   async list(folder: string) {
-    const { data, error } = await this.files.list(this.full(folder), {
-      limit: 1000,
-    });
-    if (error) throw error;
-    return (data ?? []).map((entry) => entry.name);
+    // Every page (2026-12-08: only the first 1,000 entries were read).
+    const pageSize = 1000;
+    const names: string[] = [];
+    for (let offset = 0; ; offset += pageSize) {
+      const { data, error } = await this.files.list(this.full(folder), {
+        limit: pageSize,
+        offset,
+      });
+      if (error) throw error;
+      names.push(...(data ?? []).map((entry) => entry.name));
+      if ((data ?? []).length < pageSize) return names;
+    }
   }
 
   async remove(paths: string[]) {

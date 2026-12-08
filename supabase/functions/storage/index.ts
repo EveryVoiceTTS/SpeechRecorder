@@ -68,6 +68,13 @@ import {
 /** Bump when the fields in the per-clip JSON change. */
 const METADATA_SCHEMA_VERSION = 1;
 const MAX_CLIPS_PER_REQUEST = 20;
+/**
+ * The longest clip accepted: the ceiling on `recording.max_clip_duration_ms`
+ * in community-config.yaml (decided 2026-12-08), plus a second for the
+ * recorder stopping a little late. The browser reports the length, so this
+ * catches mistakes and old app versions, not deliberate tampering.
+ */
+const MAX_CLIP_MS = 31_000;
 const DOWNLOAD_LINK_SECONDS = 300;
 const EXPORT_LINK_SECONDS = 600;
 const UUID_PATTERN =
@@ -415,6 +422,7 @@ function parseClips(clips: unknown): ClipFacts[] {
       Number.isInteger(clip.promptId) &&
       Number.isInteger(clip.durationMs) &&
       clip.durationMs > 0 &&
+      clip.durationMs <= MAX_CLIP_MS &&
       Number.isInteger(clip.sampleRate) &&
       clip.sampleRate > 0 &&
       !Number.isNaN(Date.parse(clip.recordedAt));

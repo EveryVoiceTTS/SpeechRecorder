@@ -84,6 +84,7 @@ describe("GoogleDriveFolder paths", () => {
   beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
   afterAll(() => server.close());
   afterEach(() => {
+    server.resetHandlers();
     drive = [];
     requests.length = 0;
   });
@@ -144,6 +145,33 @@ describe("GoogleDriveFolder paths", () => {
     await folder.deleteAt("metadata/snapshot-2026-11-01/clips.json");
     await folder.deleteAt("metadata/never-there.json");
     expect(await folder.listAt("metadata/snapshot-2026-11-01")).toEqual([]);
+  });
+
+  it("lists every page of a large folder", async () => {
+    connected();
+    server.use(
+      http.get(
+        "https://www.googleapis.com/drive/v3/files",
+        ({ request }) => {
+          const url = new URL(request.url);
+          const q = url.searchParams.get("q") ?? "";
+          if (q.startsWith("name = 'metadata'")) {
+            return HttpResponse.json({
+              files: [{ id: "m", name: "metadata" }],
+            });
+          }
+          return url.searchParams.get("pageToken") === "2"
+            ? HttpResponse.json({ files: [{ id: "b", name: "second" }] })
+            : HttpResponse.json({
+                files: [{ id: "a", name: "first" }],
+                nextPageToken: "2",
+              });
+        },
+        { once: false },
+      ),
+    );
+
+    expect(await folder.listAt("metadata")).toEqual(["first", "second"]);
   });
 
   it("starts an upload the browser can send the file to", async () => {
