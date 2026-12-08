@@ -9,9 +9,9 @@
  * link to upload or play one clip. Runs with the service-role key.
  *
  * Deploy with `supabase functions deploy storage --use-api`, after setting
- * `supabase secrets set STORAGE_BACKEND=supabase STORAGE_BUCKET=<bucket>
- * STORAGE_PREFIX=<root folder>`. These secrets, not the public
- * community-config.yaml, decide where recordings go.
+ * `supabase secrets set STORAGE_BACKEND=<kind> STORAGE_PREFIX=<root folder>`
+ * and the backend's own secrets (see `backends/`). These secrets, not the
+ * public community-config.yaml, decide where recordings go.
  *
  * Actions (POST JSON with an `action` field):
  * - upload:   { clips: ClipFacts[] } -- active speakers. For each clip, writes
@@ -26,14 +26,20 @@
  *             short-lived links to its files. With `filters.zipLayout`, also
  *             returns a zip plan: the metadata for the zip and a link to each
  *             clip's audio, for the browser to build the zip.
+ * - drive_status: {} -- coordinators. Which backend is in use and, for
+ *             Google Drive, which account is connected.
+ * - drive_connect: { returnTo } -- coordinators. Google's sign-in address,
+ *             to connect Google Drive (see backends/google-drive-connection.ts).
+ * - GET /drive-callback -- Google sending the coordinator back after signing in.
+ * - GET/PUT ?transfer=<token> -- a transfer link, for storage without signed
+ *             links of its own (see backends/transfer.ts).
  * - snapshot: {} -- the daily Supabase Cron job only, identified by the
  *             `x-snapshot-secret` header (the SNAPSHOT_SECRET function secret).
  *             Writes `metadata/snapshot-<date>/`. See export.ts.
  *
- * Only Supabase Storage (`STORAGE_BACKEND=supabase`, the default) is supported
- * so far.
- * TODO: S3 (presigned links), WebDAV (pass the bytes through) and Google Drive
- * (the coordinator's server-held token) backends.
+ * Backends (`STORAGE_BACKEND`): `supabase` (the default, Supabase Storage in
+ * this project), `s3` (any S3-compatible storage), `webdav` and `drive`
+ * (Google Drive). See backends/select.ts.
  */
 
 import {
@@ -41,6 +47,15 @@ import {
   type SupabaseClient,
 } from "npm:@supabase/supabase-js@2.112.3";
 
+import { BackendConfigError, type StorageBackend } from "./backends/backend.ts";
+import {
+  driveConnection,
+  finishDriveConnection,
+  isDriveCallback,
+  startDriveConnection,
+} from "./backends/google-drive-connection.ts";
+import { backendFromSecrets } from "./backends/select.ts";
+import { handleTransfer } from "./backends/transfer.ts";
 import {
   type ExportRequest,
   type Person,
@@ -61,8 +76,10 @@ const UUID_PATTERN =
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
+    "authorization, x-client-info, apikey, content-type, range",
+  "Access-Control-Allow-Methods": "GET, PUT, POST, OPTIONS",
+  "Access-Control-Expose-Headers":
+    "content-length, content-range, accept-ranges, content-disposition",
 };
 
 /** What the browser knows about a clip it's about to upload. */
@@ -89,9 +106,6 @@ const admin = createClient(
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   { auth: { persistSession: false, autoRefreshToken: false } },
 );
-const backend = Deno.env.get("STORAGE_BACKEND") ?? "supabase";
-const bucket = Deno.env.get("STORAGE_BUCKET") ?? "";
-const prefix = (Deno.env.get("STORAGE_PREFIX") ?? "").replace(/^\/+|\/+$/g, "");
 
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") {
@@ -99,20 +113,22 @@ Deno.serve(async (request) => {
   }
 
   try {
-    if (backend !== "supabase") {
-      throw new BrokerError(
-        `Storage backend "${backend}" isn't supported yet.`,
-        500,
-      );
+    // Google sending a coordinator back from connecting Google Drive.
+    if (isDriveCallback(request)) {
+      return await finishDriveConnection(admin, request);
     }
-    if (!bucket || !prefix) {
-      throw new BrokerError(
-        "The storage broker isn't configured (STORAGE_BUCKET, STORAGE_PREFIX).",
-        500,
-      );
+
+    const storage = backendFromSecrets(admin);
+
+    // A transfer link (WebDAV, Drive playback): the token in the address is
+    // the permission, so there's no session to check. See transfer.ts.
+    const transfer = new URL(request.url).searchParams.get("transfer");
+    if (transfer) {
+      return await handleTransfer(request, storage, transfer, CORS_HEADERS);
     }
+
     const body = await request.json();
-    const root = { admin, bucket, prefix };
+    const root = { admin, storage };
 
     // The daily job has no user session; it proves itself with a shared secret.
     if (body.action === "snapshot") {
@@ -124,13 +140,20 @@ Deno.serve(async (request) => {
     switch (body.action) {
       case "upload":
         await requireAnyRole(caller.client, ["speaker"]);
-        return json({ uploads: await prepareUploads(caller.id, body.clips) });
+        return json({
+          uploads: await prepareUploads(
+            storage,
+            caller.id,
+            body.clips,
+            request.headers.get("origin"),
+          ),
+        });
       case "download":
         await requireAnyRole(caller.client, ["reviewer", "coordinator"]);
-        return json({ url: await downloadLink(body.clipId) });
+        return json({ url: await downloadLink(storage, body.clipId) });
       case "health":
         await requireActive(caller.client);
-        return json(await health());
+        return json(await storage.health());
       case "export": {
         await requireAnyRole(caller.client, ["coordinator"]);
         const result = await writeExport(
@@ -139,14 +162,25 @@ Deno.serve(async (request) => {
           await personFor(caller.id),
           new Date(),
         );
-        return json({ ...result, files: await exportLinks(result) });
+        return json({ ...result, files: await exportLinks(storage, result) });
       }
+      case "drive_status":
+        await requireAnyRole(caller.client, ["coordinator"]);
+        return json(await driveStatus(storage));
+      case "drive_connect":
+        await requireAnyRole(caller.client, ["coordinator"]);
+        return json({
+          url: await startDriveConnection(caller.id, body.returnTo),
+        });
       default:
         throw new BrokerError("Unknown action.");
     }
   } catch (error) {
     if (error instanceof BrokerError) {
       return json({ error: error.message }, error.status);
+    }
+    if (error instanceof BackendConfigError) {
+      return json({ error: error.message }, 500);
     }
     console.error(error);
     return json({ error: "Something went wrong." }, 500);
@@ -157,7 +191,12 @@ Deno.serve(async (request) => {
  * Writes each clip's metadata file, then returns a signed upload link for its
  * audio. Prompt details come from the database, not the browser.
  */
-async function prepareUploads(speakerId: string, clips: unknown) {
+async function prepareUploads(
+  storage: StorageBackend,
+  speakerId: string,
+  clips: unknown,
+  origin: string | null,
+) {
   const facts = parseClips(clips);
 
   // The two lookups don't depend on each other, so run them together.
@@ -191,7 +230,7 @@ async function prepareUploads(speakerId: string, clips: unknown) {
       if (!prompt) {
         throw new BrokerError(`Prompt ${clip.promptId} doesn't exist.`);
       }
-      const folder = `${prefix}/recordings/${clip.promptId}`;
+      const folder = `recordings/${clip.promptId}`;
       const metadata = {
         schema_version: METADATA_SCHEMA_VERSION,
         clip_id: clip.clipId,
@@ -213,36 +252,46 @@ async function prepareUploads(speakerId: string, clips: unknown) {
       // Metadata first: audio must never exist without it. Writing the JSON
       // and signing the link can run together, because the link only reaches
       // the browser once both are done. A retried upload rewrites the same facts.
-      const [{ error: metadataError }, { data: link, error: linkError }] =
-        await Promise.all([
-          admin.storage
-            .from(bucket)
-            .upload(
-              `${folder}/${clip.clipId}.json`,
-              JSON.stringify(metadata, null, 2),
-              { contentType: "application/json", upsert: true },
-            ),
-          admin.storage
-            .from(bucket)
-            .createSignedUploadUrl(`${folder}/${clip.clipId}.wav`, {
-              upsert: true,
-            }),
-        ]);
-      if (metadataError) throw metadataError;
-      if (linkError) throw linkError;
-
-      return {
-        clipId: clip.clipId,
-        method: "PUT",
-        url: link.signedUrl,
-        headers: { "content-type": "audio/wav" },
-      };
+      const [, target] = await Promise.all([
+        storage.writeText(
+          `${folder}/${clip.clipId}.json`,
+          JSON.stringify(metadata, null, 2),
+          "application/json",
+        ),
+        storage.uploadTarget(
+          `${folder}/${clip.clipId}.wav`,
+          "audio/wav",
+          origin,
+        ),
+      ]);
+      return { clipId: clip.clipId, ...target };
     }),
   );
 }
 
+/** For the Admin page: the backend in use and the Google Drive connection. */
+async function driveStatus(storage: StorageBackend) {
+  const backend = Deno.env.get("STORAGE_BACKEND") ?? "supabase";
+  if (backend !== "drive") return { backend };
+  const connection = await driveConnection(admin);
+  if (!connection) return { backend, connection: null };
+  // Also check it still works: access can be removed from Google's side.
+  const health = await storage.health();
+  return {
+    backend,
+    connection: {
+      accountEmail: connection.account_email,
+      connectedAt: connection.connected_at,
+      problem: health.ok ? null : (health.message ?? "it isn't working"),
+    },
+  };
+}
+
 /** A short-lived link to play one clip's audio. */
-async function downloadLink(clipId: unknown): Promise<string> {
+async function downloadLink(
+  storage: StorageBackend,
+  clipId: unknown,
+): Promise<string> {
   if (typeof clipId !== "string" || !UUID_PATTERN.test(clipId)) {
     throw new BrokerError("A clip id is required.");
   }
@@ -255,38 +304,29 @@ async function downloadLink(clipId: unknown): Promise<string> {
   );
   if (!clip) throw new BrokerError("Clip not found.", 404);
 
-  const { data, error } = await admin.storage
-    .from(bucket)
-    .createSignedUrl(`${prefix}/${clip.storage_path}`, DOWNLOAD_LINK_SECONDS);
-  if (error) {
+  const url = await storage.readLink(clip.storage_path, DOWNLOAD_LINK_SECONDS);
+  if (!url) {
     // Clips recorded before the broker (in memory, or another bucket) have a
     // row but no audio here.
-    console.error(error);
     throw new BrokerError("This clip's audio isn't in storage.", 404);
   }
-  return data.signedUrl;
-}
-
-async function health(): Promise<{ ok: boolean; message?: string }> {
-  const { error } = await admin.storage.getBucket(bucket);
-  return error
-    ? { ok: false, message: `bucket "${bucket}" isn't reachable` }
-    : { ok: true };
+  return url;
 }
 
 /** Short-lived download links for an export's files. */
-async function exportLinks(result: { folder: string; files: string[] }) {
+async function exportLinks(
+  storage: StorageBackend,
+  result: { folder: string; files: string[] },
+) {
   return Promise.all(
     result.files.map(async (name) => {
-      const { data, error } = await admin.storage
-        .from(bucket)
-        .createSignedUrl(
-          `${prefix}/${result.folder}/${name}`,
-          EXPORT_LINK_SECONDS,
-          { download: name },
-        );
-      if (error) throw error;
-      return { name, url: data.signedUrl };
+      const url = await storage.readLink(
+        `${result.folder}/${name}`,
+        EXPORT_LINK_SECONDS,
+        name,
+      );
+      if (!url) throw new Error(`The export file ${name} wasn't written.`);
+      return { name, url };
     }),
   );
 }

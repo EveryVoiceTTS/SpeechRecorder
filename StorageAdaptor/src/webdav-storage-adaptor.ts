@@ -9,12 +9,8 @@ import {
 } from "./types";
 import { MAIN_FOLDERS } from "./types";
 import type { WebDAVConfig } from "./config";
-import {
-  createClient,
-  WebDAVClient,
-  AuthType,
-  WebDAVClientOptions,
-} from "webdav";
+import type { WebDAVClient } from "webdav";
+import { statusForError, WebDAVFolder } from "./webdav-folder";
 
 /** Statuses that mean the adaptor can't save until the connection is re-checked. */
 const ERROR_STATUSES: StorageAdaptorStatus[] = [
@@ -37,14 +33,18 @@ const ERROR_STATUSES: StorageAdaptorStatus[] = [
  *
  * Access-Control-Allow-Headers "Authorization, Content-Type, OCS-APIRequest, X-Requested-With, If, If-Match, If-None-Match, Depth, Lock-Token, Timeout"
  *
+ * The connection and file operations live in WebDAVFolder, which the storage
+ * broker's WebDAV backend uses too; this class adds batching and the
+ * per-speaker metadata file.
+ *
  * Files are laid out like the other adaptors:
  * - audio: {root_folder}/recordings/{prompt_id}/{clip_id}.wav
  * - metadata: {root_folder}/metadata/clips-{speaker_id}.json
  */
 export class WebDAVStorageAdaptor implements StorageAdaptor {
-  // Stays undefined if createClient() throws; the status is then "authentication_failed"
-  // and every public method reports that error without touching the client.
-  private client?: WebDAVClient;
+  // Stays undefined if the client can't be created; the status is then
+  // "authentication_failed" and every public method reports that error.
+  private folder?: WebDAVFolder;
   private status: StorageAdaptorStatus = "initializing";
   /** The most recent connection check. It never rejects: failures set `status` instead. */
   private connectionCheck: Promise<void> = Promise.resolve();
@@ -59,25 +59,9 @@ export class WebDAVStorageAdaptor implements StorageAdaptor {
     private readonly config: WebDAVConfig,
     private readonly printDebug = false,
   ) {
-    // TODO: support token auth (a token generator URL that returns a short-lived token),
-    // so communities don't have to put a password in the public community config.
-    let connectionOptions: WebDAVClientOptions = { authType: AuthType.None };
-    if (config.username && config.password) {
-      connectionOptions = {
-        authType: AuthType.Password,
-        username: config.username,
-        password: config.password,
-      };
-    }
-
     this.status = "authenticating";
     try {
-      this.client = createClient(config.endPoint, {
-        ...connectionOptions,
-        headers: {
-          "OCS-APIRequest": "true",
-        },
-      });
+      this.folder = new WebDAVFolder(config);
     } catch (err) {
       this.status = "authentication_failed";
       this.debugLog("Failed to connect", err);
@@ -103,22 +87,18 @@ export class WebDAVStorageAdaptor implements StorageAdaptor {
     return ERROR_STATUSES.includes(this.status);
   }
 
-  private normalizePath(path: string): string {
-    return path.startsWith("/") ? path : `/${path}`;
-  }
-
   /** Prefixes a path (relative to the root folder) with the configured root folder. */
   private buildUrl(path: string): string {
-    return `${this.normalizePath(this.config.rootFolder)}${this.normalizePath(path)}`;
+    return this.folder!.url(path);
   }
 
   /** Returns the connected client, or throws the current error status. */
   private async readyClient(): Promise<WebDAVClient> {
     await this.connectionCheck;
-    if (!this.client || this.hasErrorState()) {
+    if (!this.folder || this.hasErrorState()) {
       throw new Error(this.statusMessage());
     }
-    return this.client;
+    return this.folder.client;
   }
 
   /**
@@ -126,11 +106,10 @@ export class WebDAVStorageAdaptor implements StorageAdaptor {
    * Never rejects: every failure becomes an error status.
    */
   private async validateRootFolder(): Promise<void> {
-    if (!this.client) return;
+    if (!this.folder) return;
     this.debugLog("checking connection");
     try {
-      await this.client.getDirectoryContents("/");
-      await this.createFolder("");
+      await this.folder.check();
       this.status = "ready";
       this.debugLog("✅ Connected");
     } catch (err) {
@@ -144,11 +123,7 @@ export class WebDAVStorageAdaptor implements StorageAdaptor {
    * @param path relative to the root folder
    */
   private async createFolder(path: string): Promise<void> {
-    const client = this.client!;
-    const url = this.buildUrl(path);
-    if (!(await client.exists(url))) {
-      await client.createDirectory(url, { recursive: true });
-    }
+    await this.folder!.createFolder(path);
   }
 
   private recordingFolder(promptId: string): string {
@@ -156,14 +131,10 @@ export class WebDAVStorageAdaptor implements StorageAdaptor {
   }
 
   /** Uploads one clip's audio. Throws if the server doesn't accept it. */
-  private async uploadAudio(client: WebDAVClient, clip: ClipRecord) {
+  private async uploadAudio(clip: ClipRecord) {
     const path = `${this.recordingFolder(clip.promptId)}/${clip.clipId}.wav`;
     this.debugLog("sending file ", path);
-    const saved = await client.putFileContents(
-      this.buildUrl(path),
-      await clip.audioData.arrayBuffer(),
-    );
-    if (!saved) throw new Error(`Failed to save audio file ${path}`);
+    await this.folder!.writeFile(path, await clip.audioData.arrayBuffer());
   }
 
   /**
@@ -284,7 +255,7 @@ export class WebDAVStorageAdaptor implements StorageAdaptor {
     }
 
     const uploads = await Promise.allSettled(
-      clips.map((clip) => this.uploadAudio(client, clip)),
+      clips.map((clip) => this.uploadAudio(clip)),
     );
     const savedClips = clips.filter(
       (_, index) => uploads[index].status === "fulfilled",
@@ -313,7 +284,7 @@ export class WebDAVStorageAdaptor implements StorageAdaptor {
    * @returns the Health Status {ok:boolean, message:string}
    */
   async healthCheck(): Promise<HealthStatus> {
-    if (this.client) {
+    if (this.folder) {
       this.connectionCheck = this.validateRootFolder();
       await this.connectionCheck;
     }
@@ -322,16 +293,6 @@ export class WebDAVStorageAdaptor implements StorageAdaptor {
       message: this.statusMessage(),
     };
   }
-}
-
-/** Maps a failed request to the error status shown to the user. */
-function statusForError(err: unknown): StorageAdaptorStatus {
-  const message = err instanceof Error ? err.message : String(err);
-  if (message.includes("401")) return "authentication_failed";
-  if (message.includes("403")) return "insufficient_permission";
-  if (message.includes("404")) return "incorrect_configuration";
-  // Network/CORS failures, 5xx responses, etc.
-  return "connection_failed";
 }
 
 /** Groups clips by the speaker metadata file they belong in. */

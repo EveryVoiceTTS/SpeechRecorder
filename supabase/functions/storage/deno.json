@@ -1,0 +1,5 @@
+{
+  "imports": {
+    "webdav": "npm:webdav@5.11.0"
+  }
+}

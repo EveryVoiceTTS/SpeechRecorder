@@ -23,9 +23,14 @@ is 1.05 MB, so the 500 kB warning budget still fires; the error ceiling is 1500 
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 50 files, 194 tests. `StorageAdaptor/`:
-`npm test` passes (11 files, 117 tests); `npm run typecheck`, `npm run lint` and
-`npm run build` pass.
+adaptors now. `ng test` passes: 51 files, 199 tests. `StorageAdaptor/`:
+`npm test` passes (13 files, 129 tests); `npm run typecheck`, `npm run lint` and
+`npm run build` pass. `supabase/functions/storage/` (2026-12-02): `deno check` passes and
+`deno test` passes (4 tests), run from the repo root without installing Deno via
+`npx -y deno check --no-lock --node-modules-dir=none --config supabase/functions/storage/deno.json supabase/functions/storage/index.ts`
+and `npx -y deno test --allow-env --no-lock --node-modules-dir=none --config supabase/functions/storage/deno.json supabase/functions/storage`
+(the `--config` brings in the import map the shared WebDAV code needs).
+Not in CI.
 
 **CI:** `.github/workflows/test.yml` runs on every push and pull request, on Node LTS
 to match the Dockerfile. `StorageAdaptor`: `npm run typecheck` then `npm test` (Vitest
@@ -204,8 +209,78 @@ holds no storage credentials:
 - **Upload progress:** `batchSaveRecordings()` takes an optional progress callback.
   The broker adaptor reports each finished clip, and the Record page's submit button
   shows "Uploading 2 of 5…" (`ClipService.uploadProgress`).
-- Configured with the function secrets `STORAGE_BACKEND` (`supabase`, the default and
-  only value so far), `STORAGE_BUCKET` and `STORAGE_PREFIX`. `verify_jwt = false` in `config.toml`, because
+- Configured with the function secrets `STORAGE_BACKEND`, `STORAGE_PREFIX` and the
+  backend's own secrets.
+- **Backends** (2026-12-02, `supabase/functions/storage/backends/`): one
+  `StorageBackend` interface (write a small text file, an upload link, read links,
+  list, remove, health), with paths relative to the community's root. The broker and
+  exports only use that interface. Chosen by `backends/select.ts`:
+  - `supabase` (default): Supabase Storage in this project, `STORAGE_BUCKET`. Deployed
+    after the refactor; the snapshot ran unchanged (64 clips).
+  - `s3`: any S3-compatible storage, signed with `aws4fetch` (`S3_REGION`,
+    `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, optional `S3_ENDPOINT`,
+    `STORAGE_BUCKET`), path-style addresses. Upload and read links are presigned, so
+    audio doesn't pass through the broker; `readLink` checks the file exists first
+    (HEAD), zip plans don't. The bucket needs a CORS rule for the app. **Not yet tried
+    live.**
+  - `webdav` (2026-12-02): `backends/webdav.ts` (`WEBDAV_URL`, `WEBDAV_USERNAME`,
+    `WEBDAV_PASSWORD`; the folder is `STORAGE_PREFIX`). Uses **`WebDAVFolder` from the
+    StorageAdaptor package** (below). Audio passes through the broker by transfer links.
+    Unit tested only; **not tried against a live server** (decided 2026-12-02: no test
+    server for now).
+  - `drive` (2026-12-02): `backends/drive.ts`, a coordinator's Google Drive. Uses
+    **`GoogleDriveFolder` from the StorageAdaptor package** (below), with an access
+    token from the coordinator's saved connection. Uploads: the broker starts a
+    resumable upload for each clip (passing the app's `Origin`, so Google allows the
+    browser) and returns its session address, so audio goes straight to Google.
+    Reads go through the broker by transfer links. `STORAGE_PREFIX` names the folder
+    created at the top of the coordinator's Drive. **Not yet tried live:** waiting for
+    the Google Cloud project and OAuth client (the user is creating them).
+  - **Connecting Google Drive** (`backends/google-drive-connection.ts`, decided
+    2026-12-02: the coordinator connects once, the server keeps the token). The Admin
+    page's "Google Drive" section (`features/admin/drive-connection/`, coordinators,
+    only when `STORAGE_BACKEND=drive`) asks the broker (`drive_connect`) for Google's
+    sign-in address; Google sends the coordinator back to the broker's
+    `/drive-callback`, which swaps the code for a refresh token, creates the folder
+    (or keeps it, for the same account), saves the connection and returns to the Admin
+    page with `?drive=connected|cancelled|not_allowed|failed`. Before saving, it checks the person who started the sign-in is still an active coordinator. Scope `drive.file` (only files the
+    app creates) plus `openid email` for the account name. The sign-in `state` is a
+    signed, 10-minute token (`backends/signed.ts`, now shared with transfer links;
+    each token names its purpose). The refresh token is kept in **Supabase Vault**;
+    the `storage_connection` table (migration `20261202150000_storage_connection.sql`)
+    points at it, and only the service role can read either (checked: anonymous
+    callers are refused). Access tokens are cached while the function stays warm.
+    The section shows the connected account, and a warning when the connection has
+    stopped working (`drive_status` also runs the health check). Setup steps (Google
+    Cloud project, consent screen published to production, client with the redirect
+    address) are in `docs/docs/supabase-setup.md` → "Google Drive". Deployed to the
+    test project (still on Supabase Storage); a forged sign-in state gets 400.
+- **Shared storage code** (decided 2026-12-02: reuse Delasie's adaptors as much as
+  possible, split so the broker can use them). The connection and file operations of
+  `WebDAVStorageAdaptor` moved into `StorageAdaptor/src/webdav-folder.ts`
+  (`WebDAVFolder`, `statusForError`); the adaptor keeps its batching, per-speaker
+  metadata and locking, and its 17 tests pass unchanged. Shared files import nothing else
+  from the package, so the broker loads them by path (`../../../../StorageAdaptor/src/…ts`)
+  with `webdav` mapped in `supabase/functions/storage/deno.json`. Checked 2026-12-02:
+  `functions deploy --use-api` uploads the shared file, and the deployed broker runs.
+  The browser adaptors are no longer used by the app but stay, with their tests.
+  For Google Drive, Delasie's Drive API methods moved into
+  `StorageAdaptor/src/google-drive-folder.ts` (`GoogleDriveFolder`), and
+  `GoogleDriveStorageAdaptor` now **extends** it, keeping its popup sign-in and
+  per-speaker metadata, so its 12 tests (which spy on those methods) pass unchanged.
+  Three fixes in the moved code: `updateFile` sends the raw bytes instead of base64
+  read with `FileReader` (browser-only, a third bigger); the clean-up after a failed
+  upload deletes at `/drive/v3/files/{id}` (it used the upload address); and
+  `getOrCreateFolder` reuses the first folder with the name when Drive has several,
+  instead of creating another. New path-based methods for the broker (`folderAt`,
+  `writeAt`, `readAt`, `listAt`, `deleteAt`, `startUpload` for a resumable upload
+  session the browser can use, `createRootFolder`), tested with msw.
+  The architecture is drawn in the "Speech Recorder storage architecture" artifact.
+- **Transfer links** (`backends/transfer.ts`, 2026-12-02): for storage without signed
+  links (WebDAV; Drive playback), the broker hands out links to itself
+  (`?transfer=<token>`): path, method and expiry, HMAC-signed with the service-role key.
+  GET passes the browser's `Range` header on, so seeking works. **TODO:** check the
+  largest request body Edge Functions accept, with a long clip. `verify_jwt = false` in `config.toml`, because
   the function checks the session itself.
 - `BrokerStorageAdaptor` (StorageAdaptor package), used whenever the app signs in with
   Supabase. It uploads the audio to
@@ -783,8 +858,8 @@ justifications for the tables now in the live database.
 - **Auth0 and Google are not supported by Angular provider composition.** The no-op
   provider grants every role; what a production deployment with auth disabled should do
   still needs a human decision.
-- **The storage broker only supports Supabase Storage so far** (S3, WebDAV and Google
-  Drive are TODOs), and it hasn't been deployed and tried in a browser yet.
+- **The storage broker supports Supabase Storage, S3 and WebDAV so far** (Google Drive is
+  next); S3 and WebDAV haven't been tried live yet.
 - **Without Supabase, prompts are mock data with no history**, so recorded and skipped
   prompts come back in later batches.
 - **Skips have no "suggested correction" field yet**, although `prompt_skip_record.suggestion` exists.
@@ -1104,7 +1179,29 @@ justifications for the tables now in the live database.
 
 ### `supabase/functions/storage/index.ts`
 
-- **TODO:** S3 (presigned links), WebDAV (pass the bytes through) and Google Drive (the coordinator's server-held token) backends in the broker.
+- ~~**TODO:** S3 (presigned links) backend.~~ **Done (2026-12-02):** `backends/s3.ts`; live test pending.
+- ~~**TODO:** WebDAV backend.~~ **Done (2026-12-02):** `backends/webdav.ts`, using the package's `WebDAVFolder`; live test pending.
+- ~~**TODO:** Google Drive backend (the coordinator's server-held token).~~ **Done (2026-12-02):** `backends/drive.ts` and `backends/google-drive-connection.ts`; live test pending (needs the Google Cloud OAuth client).
+
+### `supabase/functions/storage/backends/transfer.ts`
+
+- **TODO:** check how large a request body Edge Functions accept, with a long clip.
+
+### `supabase/functions/storage/backends/webdav.ts`
+
+- **TODO:** try it against a live server; so far it's only been unit tested.
+
+### `supabase/functions/storage/backends/google-drive-connection.ts`
+
+- ~~**QUESTION:** finishing the sign-in doesn't re-check that the person is still a coordinator.~~ **Resolved (2026-12-02):** it now does. Google's redirect doesn't carry the app sign-in, so the broker looks up the person named in the signed state and only saves the connection if they're still an active coordinator; otherwise the Admin page says "Only coordinators can connect Google Drive." (`?drive=not_allowed`).
+
+### `StorageAdaptor/src/google-drive-folder.ts`
+
+- **TODO:** `listAt` follows only the first page (100 entries) of a folder listing; only snapshot clean-up lists.
+
+### `supabase/functions/storage/backends/s3.ts`
+
+- **TODO:** list folders with more than 1,000 entries (only snapshot clean-up lists).
 
 ### `StorageAdaptor/src/webdav-storage-adaptor.ts`
 

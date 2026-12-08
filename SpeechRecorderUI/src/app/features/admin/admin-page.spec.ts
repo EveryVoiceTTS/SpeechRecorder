@@ -1,10 +1,12 @@
 import { signal } from '@angular/core';
+import { provideRouter } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import type { UserRole } from '@speech-recorder/storage-adaptor/auth';
 
 import { provideTestConfigService } from '../../../testing/config-service.testing';
 import { AuthenticationStateService } from '../../core/auth/authentication-state.service';
 import { PeopleService } from '../../core/services/people';
+import { StorageConnectionService } from '../../core/services/storage-connection';
 import { UsageStatsService } from '../../core/services/usage-stats';
 import { AdminPage } from './admin-page';
 
@@ -29,6 +31,9 @@ describe('AdminPage', () => {
           provide: PeopleService,
           useValue: { available: true, listPeople: async () => [], listInvites: async () => [] },
         },
+        provideRouter([]),
+        // The Google Drive section has its own spec (drive-connection.spec.ts).
+        { provide: StorageConnectionService, useValue: { available: false } },
         // The analytics section has its own spec (features/stats/admin-analytics.spec.ts).
         { provide: UsageStatsService, useValue: { available: false } },
       ],
