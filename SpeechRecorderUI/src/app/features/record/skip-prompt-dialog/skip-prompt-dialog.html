@@ -35,6 +35,6 @@
   }
 </mat-dialog-content>
 <mat-dialog-actions align="end">
-  <button type="button" matButton mat-dialog-close>Cancel</button>
+  <button type="button" matButton (click)="cancel()">Cancel</button>
   <button type="button" matButton="filled" cdkFocusInitial (click)="confirm()">Skip prompt</button>
 </mat-dialog-actions>

@@ -1,0 +1,95 @@
+// The whole window: the prompt in the middle, the status line at the bottom.
+.booth {
+  display: grid;
+  grid-template-rows: 1fr auto;
+  block-size: 100dvh;
+  box-sizing: border-box;
+  padding: 2rem 3rem 1.5rem;
+  background: var(--mat-sys-surface);
+}
+
+// While recording, a red frame around the whole screen, so the speaker can
+// see it's time to read even while looking at the words.
+.booth--recording {
+  box-shadow: inset 0 0 0 0.75rem var(--mat-sys-error);
+}
+
+// Text that doesn't fit scrolls, from its first line (see prompt-display).
+.booth__stage {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+  overflow-y: auto;
+}
+
+.booth__prompt {
+  margin-block: auto;
+}
+
+// The font size is set on .booth__prompt, as large as fits (see fitText in
+// booth-page.ts); the prompt and its secondary text are sized from it.
+.booth__text {
+  // A margin at the sides, so long prompts don't run to the screen's edges.
+  max-inline-size: 92%;
+  margin: 0 auto;
+  line-height: 1.35;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.booth__secondary {
+  margin: 0.6em auto 0;
+  font-size: max(1.25rem, 0.45em);
+  line-height: 1.4;
+  text-align: center;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.booth__waiting {
+  margin: auto;
+  font-size: max(1.25rem, 3vmin);
+  text-align: center;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.booth__footer {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
+  min-block-size: 2.5rem;
+  font-size: max(1rem, 2vmin);
+  color: var(--mat-sys-on-surface-variant);
+
+  p {
+    margin: 0;
+  }
+}
+
+.booth__light {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.booth__dot {
+  inline-size: 0.875em;
+  block-size: 0.875em;
+  border: 2px solid var(--mat-sys-outline);
+  border-radius: var(--mat-sys-corner-full);
+  box-sizing: border-box;
+}
+
+.booth--recording .booth__light {
+  color: var(--mat-sys-error);
+  font-weight: 600;
+}
+
+.booth--recording .booth__dot {
+  border-color: var(--mat-sys-error);
+  background: var(--mat-sys-error);
+}
+
+.booth__actions {
+  justify-self: end;
+}

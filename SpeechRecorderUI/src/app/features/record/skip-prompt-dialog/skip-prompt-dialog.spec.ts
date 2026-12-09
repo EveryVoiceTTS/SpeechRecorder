@@ -81,6 +81,13 @@ describe('SkipPromptDialog', () => {
     expect(options).toEqual(['Has a mistake']);
   });
 
+  it('closes with no result on Cancel, so nothing is skipped', async () => {
+    const element = await render(['Has a mistake']);
+    await choose(element, 'Has a mistake');
+    await click(element, 'Cancel');
+    expect(close).toHaveBeenCalledWith();
+  });
+
   it('skips without a reason if none is chosen', async () => {
     const element = await render(['Has a mistake']);
     await click(element, 'Skip prompt');

@@ -41,6 +41,12 @@ app-prompt-filters {
   margin-top: auto;
 }
 
+.record-page__help-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 // The batch's progress and Submit, always in view at the bottom of the
 // window. The bar spans the window; its content lines up with the column.
 .record-page__bar {

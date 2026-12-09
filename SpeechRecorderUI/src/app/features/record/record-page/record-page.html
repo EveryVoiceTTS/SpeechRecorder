@@ -67,10 +67,16 @@
             prompt
           </p>
           <app-device-copy-toggle />
-          <button type="button" matButton (click)="showMicrophoneDetails()">
-            <mat-icon>settings_voice</mat-icon>
-            Microphone details
-          </button>
+          <div class="record-page__help-actions">
+            <button type="button" matButton (click)="openBoothDisplay()">
+              <mat-icon>present_to_all</mat-icon>
+              Booth display
+            </button>
+            <button type="button" matButton (click)="showMicrophoneDetails()">
+              <mat-icon>settings_voice</mat-icon>
+              Microphone details
+            </button>
+          </div>
         </div>
       } @else {
         <p class="record-page__status">

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
+import { Component, computed, input, model, output } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -29,7 +29,6 @@ import { FilterOption, PromptFilter, PromptFilterOptions } from '../../../core/m
   ],
   templateUrl: './prompt-filters.html',
   styleUrl: './prompt-filters.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PromptFilters {
   readonly options = input.required<PromptFilterOptions>();

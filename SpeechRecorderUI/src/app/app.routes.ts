@@ -25,6 +25,14 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/access-denied/access-denied-page').then((m) => m.AccessDeniedPage),
   },
+  // The prompt alone, for a monitor in the recording booth, opened from the
+  // Record page. No sign-in needed: it only shows what that page sends it.
+  {
+    path: 'record/booth',
+    title: 'Booth display',
+    loadComponent: () => import('./features/record/booth/booth-page').then((m) => m.BoothPage),
+    data: { hideNav: true },
+  },
   {
     path: 'record',
     loadComponent: () =>

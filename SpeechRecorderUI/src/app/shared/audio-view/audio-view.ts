@@ -1,5 +1,4 @@
 import {
-  ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
@@ -45,7 +44,6 @@ const SEEK_STEP_SECONDS = 0.5;
   imports: [MatButtonModule, MatButtonToggleModule, MatIconModule, MatTooltipModule],
   templateUrl: './audio-view.html',
   styleUrl: './audio-view.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AudioView {
   /** A WAV recording to draw, or null to draw nothing. */

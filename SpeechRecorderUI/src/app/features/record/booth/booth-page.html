@@ -1,0 +1,40 @@
+<div class="booth" [class.booth--recording]="state().recording">
+  <div #stage class="booth__stage">
+    @if (!operator) {
+      <p class="booth__waiting">
+        Open the booth display with the "Booth display" button on the Record page.
+      </p>
+    } @else if (state().prompt; as prompt) {
+      <!-- Its font size is set to fill the stage (fitText); the secondary text follows it. -->
+      <div #prompt class="booth__prompt">
+        <p class="booth__text prompt-text">{{ prompt.text }}</p>
+        @if (prompt.secondaryText; as secondaryText) {
+          <p class="booth__secondary prompt-text">{{ secondaryText }}</p>
+        }
+      </div>
+    } @else {
+      <p class="booth__waiting">Waiting for the next prompt&hellip;</p>
+    }
+  </div>
+
+  <!-- Three fixed places, so nothing shifts when a part appears or goes. -->
+  <footer class="booth__footer">
+    <p class="booth__light" role="status">
+      <span class="booth__dot" aria-hidden="true"></span>
+      {{ state().recording ? 'Recording' : 'Not recording' }}
+    </p>
+    <p class="booth__count">
+      @if (state().prompt; as prompt) {
+        Prompt {{ prompt.number }} of {{ prompt.total }}
+      }
+    </p>
+    <div class="booth__actions">
+      @if (!fullscreen()) {
+        <button type="button" matButton="outlined" (click)="enterFullscreen()">
+          <mat-icon>fullscreen</mat-icon>
+          Full screen
+        </button>
+      }
+    </div>
+  </footer>
+</div>

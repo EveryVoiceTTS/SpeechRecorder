@@ -13,8 +13,11 @@
 }
 
 // Auto margins centre the prompt vertically, but (unlike `justify-content`)
-// let a prompt taller than the card scroll from its first line.
-.prompt-display__body {
+// let a prompt taller than the card scroll from its first line. Written with
+// the stage's class too, to beat Material's `.mat-mdc-card-content >
+// :last-child { margin-bottom: 0 }`, which would leave only the top margin
+// and push the prompt down.
+.prompt-display__stage > .prompt-display__body {
   margin-block: auto;
 }
 

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -27,7 +27,9 @@ const OTHER = Symbol('other');
  * doesn't push the recording controls down. "Skip prompt" has the focus at
  * first, so S then Enter skips without a reason.
  *
- * Closes with the reason ('' for none), or with nothing on Cancel.
+ * Closes with the reason ('' for none), or with nothing on Cancel. (Not
+ * `mat-dialog-close` on Cancel: with no value, it closes with '', which here
+ * means "skip without a reason".)
  *
  * QUESTION: a reason stays optional, as before. Should choosing one be
  * required when the config lists reasons?
@@ -37,7 +39,6 @@ const OTHER = Symbol('other');
   imports: [MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule, MatRadioModule],
   templateUrl: './skip-prompt-dialog.html',
   styleUrl: './skip-prompt-dialog.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class SkipPromptDialog {
   protected readonly data = inject<SkipPromptDialogData>(MAT_DIALOG_DATA);
@@ -52,6 +53,10 @@ export class SkipPromptDialog {
   protected readonly showText = computed(
     () => this.data.allowOther && (this.data.reasons.length === 0 || this.choice() === OTHER),
   );
+
+  protected cancel(): void {
+    this.dialogRef.close();
+  }
 
   protected confirm(): void {
     const choice = this.choice();

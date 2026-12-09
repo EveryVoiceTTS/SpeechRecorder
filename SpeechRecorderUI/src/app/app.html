@@ -1,4 +1,6 @@
-<app-nav />
+@if (showNav()) {
+  <app-nav />
+}
 <main>
   <router-outlet />
 </main>

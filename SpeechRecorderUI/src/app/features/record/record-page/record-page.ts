@@ -1,12 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  DestroyRef,
-  inject,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, DestroyRef, effect, inject, signal, viewChild } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -24,6 +16,8 @@ import { PromptService } from '../../../core/services/prompt';
 import { SavedOnDeviceOnlyError } from '../../../core/storage/device-copy-storage-adaptor';
 
 import { BatchProgress, SlotStatus } from '../batch-progress/batch-progress';
+import { BoothBroadcaster } from '../booth/booth-broadcaster';
+import { BoothState } from '../booth/booth-channel';
 import { DeviceCopyToggle } from '../device-copy-toggle/device-copy-toggle';
 import { PromptDisplay } from '../prompt-display/prompt-display';
 import { PromptFilters } from '../prompt-filters/prompt-filters';
@@ -77,6 +71,9 @@ type PageStatus = 'loading' | 'active' | 'submitting' | 'complete' | 'ended' | '
  * height, so nothing moves between prompts or when recording starts and
  * stops. The batch's progress and Submit stay in a bar at the bottom of the
  * window.
+ *
+ * "Booth display" opens a second window with just the prompt, for a speaker
+ * in a recording booth while someone else runs this page (see booth/).
  */
 @Component({
   selector: 'app-record-page',
@@ -91,7 +88,7 @@ type PageStatus = 'loading' | 'active' | 'submitting' | 'complete' | 'ended' | '
   ],
   templateUrl: './record-page.html',
   styleUrl: './record-page.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
+  providers: [BoothBroadcaster],
   host: {
     '(document:keydown)': 'onKeydown($event)',
     '(window:beforeunload)': 'onBeforeUnload($event)',
@@ -106,6 +103,7 @@ export class RecordPage implements ConfirmsLeaving {
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
   protected readonly recorder = inject(AudioRecorderService);
+  private readonly booth = inject(BoothBroadcaster);
 
   protected readonly status = signal<PageStatus>('loading');
   protected readonly errorMessage = signal('');
@@ -143,6 +141,23 @@ export class RecordPage implements ConfirmsLeaving {
   protected readonly allAccepted = computed(
     () => this.slots().length > 0 && this.slots().every((slot) => slot.take?.accepted),
   );
+  /** What the booth display shows: the prompt while working through a batch. */
+  private readonly boothState = computed<BoothState>(() => {
+    const slot = this.currentSlot();
+    const working = this.status() === 'active' || this.status() === 'submitting';
+    return {
+      prompt:
+        working && slot
+          ? {
+              text: slot.prompt.text,
+              secondaryText: slot.prompt.secondaryText,
+              number: this.currentIndex() + 1,
+              total: this.slots().length,
+            }
+          : null,
+      recording: this.isRecording(),
+    };
+  });
   protected readonly showBatchBar = computed(
     () =>
       (this.status() === 'active' || this.status() === 'submitting') && this.currentSlot() !== null,
@@ -152,6 +167,7 @@ export class RecordPage implements ConfirmsLeaving {
     // Stop the microphone and free audio memory if the speaker navigates away.
     // Leaving with unsubmitted recordings asks first (`confirmLeave`).
     inject(DestroyRef).onDestroy(() => this.clearSlots());
+    effect(() => this.booth.publish(this.boothState()));
     void this.initialize();
   }
 
@@ -201,6 +217,11 @@ export class RecordPage implements ConfirmsLeaving {
       MicrophoneDetailsDialog,
       { data: { configuredSampleRate: this.configService.getConfig().recording.samplingRate } },
     );
+  }
+
+  /** Opens the prompt in a second window, for a monitor in the recording booth. */
+  protected openBoothDisplay(): void {
+    void this.booth.open();
   }
 
   protected retry(): void {

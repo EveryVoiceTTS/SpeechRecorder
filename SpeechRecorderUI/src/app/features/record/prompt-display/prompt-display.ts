@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { Component, computed, input } from '@angular/core';
 import { MatCardModule } from '@angular/material/card';
 
 import { Prompt } from '../../../core/models/prompt';
@@ -7,6 +7,16 @@ import { Prompt } from '../../../core/models/prompt';
 const SHORT_PROMPT = 60;
 const MEDIUM_PROMPT = 140;
 const LONG_PROMPT = 240;
+
+type PromptSize = 'short' | 'medium' | 'long' | 'longest';
+
+/** Which text size a prompt gets. */
+function promptSize(text: string): PromptSize {
+  if (text.length <= SHORT_PROMPT) return 'short';
+  if (text.length <= MEDIUM_PROMPT) return 'medium';
+  if (text.length <= LONG_PROMPT) return 'long';
+  return 'longest';
+}
 
 /**
  * Displays one prompt in large, legible text (PRD 6.1, 7).
@@ -25,16 +35,11 @@ const LONG_PROMPT = 240;
   imports: [MatCardModule],
   templateUrl: './prompt-display.html',
   styleUrl: './prompt-display.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PromptDisplay {
   readonly prompt = input.required<Prompt>();
 
-  protected readonly sizeClass = computed(() => {
-    const length = this.prompt().text.length;
-    if (length <= SHORT_PROMPT) return 'prompt-display__text--short';
-    if (length <= MEDIUM_PROMPT) return 'prompt-display__text--medium';
-    if (length <= LONG_PROMPT) return 'prompt-display__text--long';
-    return 'prompt-display__text--longest';
-  });
+  protected readonly sizeClass = computed(
+    () => `prompt-display__text--${promptSize(this.prompt().text)}`,
+  );
 }

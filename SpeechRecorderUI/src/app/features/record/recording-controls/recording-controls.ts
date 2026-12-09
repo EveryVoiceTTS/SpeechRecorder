@@ -1,13 +1,4 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  computed,
-  effect,
-  input,
-  output,
-  signal,
-  viewChild,
-} from '@angular/core';
+import { Component, computed, effect, input, output, signal, viewChild } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
@@ -35,7 +26,6 @@ const CLOCK_INTERVAL_MS = 250;
   imports: [AudioView, MatButtonModule, MatIconModule],
   templateUrl: './recording-controls.html',
   styleUrl: './recording-controls.scss',
-  changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RecordingControls {
   readonly recording = input(false);
