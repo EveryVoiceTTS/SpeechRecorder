@@ -7,6 +7,3 @@ package-lock.json
 **/coverage/
 docs/.docusaurus/
 supabase/.temp/
-
-# The old React app, kept for reference only
-SpeechRecorderUIArchive/

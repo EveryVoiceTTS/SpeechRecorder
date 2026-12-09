@@ -27,6 +27,14 @@ GitHub Actions (`supabase-tests.yml`). The CLI's direct Postgres connection (por
 5432/6543) is blocked on the VPN, but `supabase db query --linked` still works there
 because it goes over HTTPS.
 
+**Removed before the repository went public (2026-12-09):** the old React app
+(`SpeechRecorderUIArchive/`), the first build's Claude Code prompts (`prompts.md`), and
+`internal_documentation/implementation-plan.md`, which this file superseded. "Implementation-plan
+open question N" below refers to that plan; it's still in git history. The repository is MIT
+licensed (Copyright 2026 National Research Council Canada, top-level `LICENSE`), and the
+README acknowledges Heritage Lab's earlier recorder, Common Voice, and the CSTR and BAS
+SpeechRecorders.
+
 **Build health (2026-12-08, `SpeechRecorderUI/`):** `ng build` passes. The initial bundle
 is 910 kB (914.0 kB after the 2026-12-08 booth display; 912.3 kB after the 2026-12-08 review shortcuts, skip reasons, prompt font and upload matching; 1.05 MB until the unused browser adaptors were removed, 2026-12-08), so the
 500 kB warning budget still fires; the error ceiling is 1500 kB. It was

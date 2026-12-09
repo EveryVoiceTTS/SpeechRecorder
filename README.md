@@ -75,3 +75,19 @@ configuration options.
    ```bash
    podman compose up --build -d
    ```
+
+## Acknowledgements
+
+SpeechRecorder was inspired by, and is grateful to:
+
+- an earlier speech recorder by Heritage Lab (Copyright 2026 Heritage Lab);
+- [Common Voice](https://commonvoice.mozilla.org/), Mozilla's crowd-sourced speech
+  dataset project;
+- [SpeechRecorder](https://www.cstr.ed.ac.uk/research/projects/speechrecorder/) from
+  CSTR, the Centre for Speech Technology Research at the University of Edinburgh;
+- [SpeechRecorder](https://www.bas.uni-muenchen.de/Bas/software/speechrecorder/) from
+  BAS, the Bavarian Archive for Speech Signals at LMU Munich.
+
+## Licence
+
+MIT. Copyright (c) 2026 National Research Council Canada. See [LICENSE](./LICENSE).
