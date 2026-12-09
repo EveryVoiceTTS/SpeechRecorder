@@ -8,8 +8,8 @@
  * `allowAnonymousContributors` field here, and the ADR's
  * community-config.yaml example was corrected to match (it previously
  * showed a `recording.allow_anonymous_contributors` flag that didn't exist
- * in the real parser -- see internal_documentation/implementation-plan.md open questions 5
- * and 12, now resolved).
+ * in the real parser; open questions 5 and 12 of the original implementation
+ * plan, now resolved).
  */
 
 import { type CommunityConfig as StorageCommunityConfig } from '@speech-recorder/storage-adaptor';

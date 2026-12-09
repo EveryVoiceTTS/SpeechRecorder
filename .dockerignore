@@ -1,9 +1,7 @@
 node_modules
 SpeechRecorderUI/src/public/config
 .git
-Docs
 Dockerfile
 compose.yaml
 coverage
 dist
-SpeechRecorderUIArchive
