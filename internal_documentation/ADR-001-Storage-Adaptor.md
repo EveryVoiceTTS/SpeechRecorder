@@ -48,6 +48,9 @@ interface StorageAdaptor {
   batchSaveRecordings(clips: ClipRecord[]): Promise<void>;
 
   // Retrieve the next batch of prompts for the speaker queue
+  // Implementation note (2026-12-08): not part of the adaptor in the code.
+  // Prompts live in the database (Supabase), and the app reads them there
+  // (`PromptService`, the `next_prompts` function), not from storage.
   listPrompts(filters?: PromptFilter): Promise<Prompt[]>;
 
   // Export clips in the specified format from storage backend

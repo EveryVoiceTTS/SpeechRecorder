@@ -241,8 +241,9 @@ $$;
 
 -- The caller's clips recorded and reviews made on each of the last p_days days.
 --
--- FIXME: a reviewer changing a decision moves its reviewed_at, so a review
--- counts on the day of its latest change rather than when it was first made.
+-- A review counts on the day of its latest decision: changing a decision
+-- moves its reviewed_at (decided 2026-12-08, since changing it is that day's
+-- work, and exports only need the latest decision).
 create function public.my_daily_activity(p_time_zone text, p_days integer default 30)
 returns table (day date, clips bigint, reviews bigint)
 language sql
