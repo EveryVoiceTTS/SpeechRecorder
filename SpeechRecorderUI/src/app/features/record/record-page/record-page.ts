@@ -13,6 +13,7 @@ import { AudioRecorderService } from '../../../core/services/audio-recorder';
 import { ClipService } from '../../../core/services/clip';
 import { ConfigService } from '../../../core/services/config';
 import { PromptService } from '../../../core/services/prompt';
+import { DeviceCopyService } from '../../../core/storage/device-copy';
 import { SavedOnDeviceOnlyError } from '../../../core/storage/device-copy-storage-adaptor';
 
 import { BatchProgress, SlotStatus } from '../batch-progress/batch-progress';
@@ -104,6 +105,7 @@ export class RecordPage implements ConfirmsLeaving {
   private readonly dialog = inject(MatDialog);
   protected readonly recorder = inject(AudioRecorderService);
   private readonly booth = inject(BoothBroadcaster);
+  private readonly deviceCopy = inject(DeviceCopyService);
 
   protected readonly status = signal<PageStatus>('loading');
   protected readonly errorMessage = signal('');
@@ -359,9 +361,19 @@ export class RecordPage implements ConfirmsLeaving {
     this.submittedCount.set(takes.length);
     this.clearSlots();
     this.status.set('complete');
-    this.snackBar.open(`${recordingCount(takes.length)} submitted`, undefined, {
-      duration: 4000,
-    });
+    const copyFailure = this.deviceCopy.lastFailure();
+    if (copyFailure) {
+      // The upload worked, so nothing is lost; the speaker should still know.
+      this.snackBar.open(
+        `${recordingCount(takes.length)} submitted, but the copy on this computer ` +
+          `wasn't saved (${copyFailure}).`,
+        'Dismiss',
+      );
+    } else {
+      this.snackBar.open(`${recordingCount(takes.length)} submitted`, undefined, {
+        duration: 4000,
+      });
+    }
   }
 
   protected onKeydown(event: KeyboardEvent): void {

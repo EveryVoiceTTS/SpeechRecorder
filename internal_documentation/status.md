@@ -33,7 +33,7 @@ is 910 kB (914.0 kB after the 2026-12-08 booth display; 912.3 kB after the 2026-
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 61 files, 273 tests (2026-12-08, after the Record page layout work and the booth display). `StorageAdaptor/`:
+adaptors now. `ng test` passes: 61 files, 275 tests (2026-12-09, after the device-copy failure message). `StorageAdaptor/`:
 `npm test` passes (11 files, 114 tests, 2026-12-08); `npm run typecheck`, `npm run lint` and
 `npm run build` pass. `supabase/functions/storage/` (2026-12-02): `deno check` passes and
 `deno test` passes (3 tests), run from the repo root without installing Deno via
@@ -288,8 +288,13 @@ holds no storage credentials:
     Couldn't be reproduced with a local Deno; **confirmed working live** after the fix
     (2026-12-08).
     **Tried live (2026-12-08)** against Supabase Storage's S3 endpoint on the test
-    project: recording, playback and export work. **TODO:** confirm the first daily
-    snapshot on S3 (2026-12-09, 09:00 UTC) ran; it is the only part that lists and
+    project: recording, playback and export work. **FIXME (found 2026-12-09):** the first
+    daily snapshot on S3 ran at 09:00 UTC, but the database stopped waiting for the
+    broker's reply after pg_net's default 5 s ("Timeout of 5000 ms reached"), so we
+    can't tell from the database whether it finished. Migration
+    `20261209120000_snapshot_timeout.sql` makes the job wait up to 5 minutes; once it's
+    applied, check the next run (2026-12-10, 09:00 UTC) in `net._http_response`, and the
+    bucket's `metadata/` folder. It's the only part of the S3 backend that lists and
     deletes.
   - `webdav` (2026-12-02): `backends/webdav.ts` (`WEBDAV_URL`, `WEBDAV_USERNAME`,
     `WEBDAV_PASSWORD`; the folder is `STORAGE_PREFIX`). Uses **`WebDAVFolder` from the
@@ -820,7 +825,9 @@ job (`daily-storage-snapshot`, 09:00 UTC) calls the broker's `snapshot` action t
 `people.json`, `prompts.json`, `datasets.json`, `languages.json`, `categories.json`),
 deletes snapshots older than 30 days, and rewrites the storage-root `README.txt`.
 Applied to the scratch pad and run by hand and through `pg_net`: 64 clips, all files
-written; a wrong secret is refused. The setup guide covers the secrets.
+written; a wrong secret is refused. The setup guide covers the secrets, and (2026-12-09)
+how to check the last run. **2026-12-09:** the job now waits up to 5 minutes for the
+broker (`20261209120000_snapshot_timeout.sql`); pg_net's default 5 s cut off the S3 run.
 
 **"Needs Supabase" notice** (`shared/needs-supabase/`, 2026-12-02): the Review, Export,
 Prompt management, People and Activity pages show one shared message when the community
@@ -1264,7 +1271,7 @@ justifications for the tables now in the live database.
 ### `src/app/core/storage/device-copy-storage-adaptor.ts`
 
 - ~~**TODO:** write the same per-clip JSON as the broker.~~ **Done (2026-12-08):** both use `clipMetadata` from `StorageAdaptor/src/clip-metadata.ts`.
-- **TODO:** tell the speaker when the device copy fails but the upload works (only the upload's failure is shown today).
+- ~~**TODO:** tell the speaker when the device copy fails but the upload works (only the upload's failure is shown today).~~ **Done (2026-12-09):** the adaptor reports each save's device-copy error to `DeviceCopyService.lastFailure`, and the Record page's "submitted" message then says the copy on this computer wasn't saved, and why (it stays until dismissed).
 
 ### `src/app/core/services/clip.ts`
 
@@ -1507,9 +1514,10 @@ These items appeared in the previous version of this list, but their comments ar
 
 ## 6. Suggested next steps (2026-12-09)
 
-1. **Check the first daily snapshot on S3** (2026-12-09, 09:00 UTC) in the broker's logs
-   and the bucket's `metadata/` folder. It's the only part of the S3 backend that lists
-   and deletes, and it hasn't run yet.
+1. **Check the daily snapshot on S3.** The first run (2026-12-09) hit pg_net's 5 s
+   timeout before the broker replied. Apply `20261209120000_snapshot_timeout.sql`, then
+   check the 2026-12-10 09:00 UTC run (setup guide, "Daily snapshot") and the bucket's
+   `metadata/` folder.
 2. **Decide the open questions in §5**, above all mixed sample rates, which affects the
    data itself.
 3. **Get ready for a pilot community:**
@@ -1521,7 +1529,10 @@ These items appeared in the previous version of this list, but their comments ar
 4. **Usability with real speakers and reviewers**: one recording session and one review
    session, then adjust. Their feedback should drive what's built next, rather than the
    items in §2.
-5. **Smaller follow-ups**, when convenient: tell speakers when the device copy fails
-   (`device-copy-storage-adaptor.ts`); time an upload batch and a large export; a shared
+5. **Smaller follow-ups**, when convenient: ~~tell speakers when the device copy fails~~
+   (done 2026-12-09); time an upload batch and a large export; a shared
    page-layout class (§2); storage status icon tests.
-6. **Clean-up:** delete merged branches (locally, and `dev.ap/fix-supabase-ci` on GitHub).
+6. ~~**Clean-up:** delete merged branches.~~ **Done (2026-12-09):** GitHub only has
+   `main`; the merged `dev.ap/*` branches were deleted locally. Other people's local
+   branches (`dev.swl/*`, `dev.delT/*`, `dev.dl/refactor`) and two unmerged ones
+   (`dev.ap/cf-worker`, `dev.ap/google-drive.file`) were kept.

@@ -37,8 +37,9 @@ export class SavedOnDeviceOnlyError extends Error {
  *
  * The device copy holds the same files as storage: each clip's audio and its
  * per-clip JSON (2026-12-08), so a resubmitted batch overwrites them.
- * TODO: tell the speaker when the device copy fails but the upload works; for
- * now that is only logged.
+ *
+ * After each save, `reportDeviceCopy` gets the device copy's error, or null when
+ * the copy worked or wasn't made, so the page can tell the speaker (2026-12-09).
  */
 export class DeviceCopyStorageAdaptor implements StorageAdaptor {
   private readonly device = new LocalStorageAdaptor();
@@ -46,6 +47,7 @@ export class DeviceCopyStorageAdaptor implements StorageAdaptor {
   constructor(
     private readonly remote: StorageAdaptor,
     private readonly copyToDevice: () => boolean,
+    private readonly reportDeviceCopy: (error: unknown) => void = () => undefined,
   ) {}
 
   saveRecording(clip: ClipRecord): Promise<void> {
@@ -57,6 +59,7 @@ export class DeviceCopyStorageAdaptor implements StorageAdaptor {
     onProgress?: UploadProgressCallback,
   ): Promise<void> {
     if (!this.copyToDevice()) {
+      this.reportDeviceCopy(null);
       return this.remote.batchSaveRecordings(clips, onProgress);
     }
 
@@ -70,6 +73,7 @@ export class DeviceCopyStorageAdaptor implements StorageAdaptor {
     if (device.status === 'rejected') {
       console.warn("Couldn't save a copy on this device:", device.reason);
     }
+    this.reportDeviceCopy(device.status === 'rejected' ? device.reason : null);
     if (upload.status === 'rejected') {
       throw device.status === 'fulfilled'
         ? new SavedOnDeviceOnlyError(upload.reason)

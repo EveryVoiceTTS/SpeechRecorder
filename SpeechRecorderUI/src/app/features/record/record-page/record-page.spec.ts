@@ -1,5 +1,6 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatSnackBar } from '@angular/material/snack-bar';
 import { MemoryStorageAdaptor } from '@speech-recorder/storage-adaptor';
 import type { AuthenticationProvider, UserRole } from '@speech-recorder/storage-adaptor/auth';
 import { of } from 'rxjs';
@@ -9,6 +10,7 @@ import { provideTestConfigService } from '../../../../testing/config-service.tes
 import { AuthenticationStateService } from '../../../core/auth/authentication-state.service';
 import { AUTHENTICATION_PROVIDER } from '../../../core/auth/authentication-provider.token';
 import { AudioRecorderService } from '../../../core/services/audio-recorder';
+import { DeviceCopyService } from '../../../core/storage/device-copy';
 import { STORAGE_ADAPTOR } from '../../../core/storage/storage-adaptor.token';
 import { RecordPage } from './record-page';
 
@@ -164,6 +166,20 @@ describe('RecordPage', () => {
 
     expect(storage.recordings.size).toBe(5);
     expect(component['status']()).toBe('complete');
+  });
+
+  it('says so when the upload worked but the copy on this computer failed', async () => {
+    const open = vi.spyOn(TestBed.inject(MatSnackBar), 'open');
+    TestBed.inject(DeviceCopyService).reportResult(new Error('folder removed'));
+    recordAll(true);
+
+    await component['submitBatch']();
+
+    expect(component['status']()).toBe('complete');
+    expect(open).toHaveBeenCalledWith(
+      expect.stringContaining("the copy on this computer wasn't saved (folder removed)"),
+      'Dismiss',
+    );
   });
 
   it('does not submit until every recording is accepted', async () => {

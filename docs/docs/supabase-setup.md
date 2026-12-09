@@ -293,6 +293,17 @@ set once:
 The storage root also gets a `README.txt` describing its folders, for anyone who
 finds the files without this app.
 
+To check that the last snapshot worked, look for today's folder in your storage, or
+run this in the **SQL Editor** (the database keeps responses for about six hours):
+
+```sql
+select status_code, content, error_msg, created
+from net._http_response order by created desc limit 5;
+```
+
+A `status_code` of 200 means the snapshot was written. An `error_msg` says why the
+request failed, for example a missing Vault secret.
+
 ## 7. Load prompts
 
 Sign in to the app as the coordinator and open **Prompts** in the header. It's

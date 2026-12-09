@@ -81,7 +81,8 @@ describe('DeviceCopyStorageAdaptor', () => {
       if (remoteFails) {
         vi.spyOn(remote, 'batchSaveRecordings').mockRejectedValue(new Error('broker down'));
       }
-      const adaptor = new DeviceCopyStorageAdaptor(remote, () => true);
+      const report = vi.fn();
+      const adaptor = new DeviceCopyStorageAdaptor(remote, () => true, report);
       const device = (adaptor as unknown as { device: StorageAdaptor }).device;
       const deviceSave = vi.spyOn(device, 'batchSaveRecordings');
       if (deviceFails) {
@@ -90,7 +91,7 @@ describe('DeviceCopyStorageAdaptor', () => {
         deviceSave.mockResolvedValue();
       }
       vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-      return { adaptor, remote, deviceSave };
+      return { adaptor, remote, deviceSave, report };
     }
 
     it('saves to the device and the remote storage', async () => {
@@ -127,12 +128,21 @@ describe('DeviceCopyStorageAdaptor', () => {
       expect(upload).toHaveBeenCalled();
     });
 
-    it('still succeeds when only the device copy fails', async () => {
-      const { adaptor, remote } = adaptorWith(false, true);
+    it('still succeeds when only the device copy fails, and reports why', async () => {
+      const { adaptor, remote, report } = adaptorWith(false, true);
 
       await adaptor.batchSaveRecordings([clip]);
 
       expect(remote.recordings.get('c1')).toBe(clip);
+      expect(report).toHaveBeenCalledWith(new Error('no folder'));
+    });
+
+    it('reports no failure when the device copy works', async () => {
+      const { adaptor, report } = adaptorWith(false, false);
+
+      await adaptor.batchSaveRecordings([clip]);
+
+      expect(report).toHaveBeenCalledWith(null);
     });
   });
 });
