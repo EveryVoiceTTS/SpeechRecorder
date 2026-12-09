@@ -58,7 +58,10 @@ production build. A third job runs the browser tests in `SpeechRecorderUI/e2e/`
   tone: recording and submitting a batch, the keyboard, the waveform and playing it back,
   the controls staying in place after recording, a too-short take, skipping with a
   configured reason, cancelling a skip, the booth display following the Record page, and the leave warning. Pass locally (about 20 s) and
-  in `test.yml` on every push.
+  in `test.yml` on every push. **FIXME (fixed 2026-12-09):** the booth display test failed
+  in CI since 2026-12-09 06:20 UTC: the test config was routed for the main page only, so
+  the booth pop-up asked for `community-config.yaml`, which isn't committed (404). Locally
+  it found the developer's own copy. The route is now on the browser context.
 - `.github/workflows/supabase-tests.yml`, **by hand or after pushes to `main`** (decided
   2026-12-08: branches are merged locally rather than through pull requests, starting
   Supabase takes minutes, and Docker can't be used on the team's Macs for licensing

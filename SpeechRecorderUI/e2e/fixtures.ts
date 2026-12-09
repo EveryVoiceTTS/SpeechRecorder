@@ -6,11 +6,13 @@ const CONFIG = readFileSync(join(__dirname, 'community-config.e2e.yaml'), 'utf8'
 
 /**
  * Playwright's `test`, with every page served the browser-test community
- * config in place of the developer's own `community-config.yaml`.
+ * config in place of the developer's own `community-config.yaml`. The route is
+ * on the browser context, so pop-ups such as the booth display get it too
+ * (CI has no `community-config.yaml` of its own).
  */
 export const test = base.extend({
-  page: async ({ page }, use) => {
-    await page.route('**/config/community-config.yaml', (route) =>
+  page: async ({ page, context }, use) => {
+    await context.route('**/config/community-config.yaml', (route) =>
       route.fulfill({ body: CONFIG, contentType: 'text/yaml' }),
     );
     await use(page);
