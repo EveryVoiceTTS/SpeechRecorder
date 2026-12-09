@@ -1,0 +1,134 @@
+# Tests against a throwaway local Supabase (database, sign-in, storage and the
+# Edge Functions), started fresh from supabase/migrations. Docker can't be used
+# on the team's Macs, so these only run here. Starting Supabase takes a few
+# minutes, so they don't run on every push (decided 2026-12-08):
+# - by hand, on any branch, before merging: the "Run workflow" button in the
+#   Actions tab, or `gh workflow run supabase-tests.yml --ref <branch>`;
+# - after a push to main that changes something they test, as a safety net.
+name: Supabase tests
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/**"
+      - "SpeechRecorderUI/src/**"
+      - "SpeechRecorderUI/e2e-supabase/**"
+      - "SpeechRecorderUI/playwright*.ts"
+      - "SpeechRecorderUI/package-lock.json"
+      - "StorageAdaptor/src/**"
+      - "StorageAdaptor/package-lock.json"
+      - ".github/workflows/supabase-tests.yml"
+
+permissions:
+  contents: read
+
+# A newer run on the same branch replaces one in progress.
+concurrency:
+  group: supabase-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  database:
+    name: Migrations and database tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.0 # the version the team uses locally
+
+      # Applies every migration to an empty database: a migration that no
+      # longer applies cleanly fails here. Services the tests don't use are
+      # left out, to start faster.
+      - name: Start Supabase
+        run: supabase start -x studio,imgproxy,realtime
+
+      # pgTAP tests in supabase/tests/database, run in name order.
+      - name: Run database tests
+        run: supabase test db
+
+  browser:
+    name: Upload, record, review and export
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.0
+
+      - name: Start Supabase
+        run: supabase start -x studio,imgproxy,realtime
+
+      # The storage broker signs links with its own address for Supabase,
+      # http://kong:8000, which only exists inside Docker. Point that name at
+      # this machine, and forward port 8000 to Supabase (54321), so the
+      # browser can follow the links too.
+      - name: Make the broker's storage links reachable
+        run: |
+          echo "127.0.0.1 kong" | sudo tee -a /etc/hosts
+          sudo apt-get install -y socat
+          nohup socat TCP-LISTEN:8000,fork,reuseaddr TCP:127.0.0.1:54321 > /dev/null 2>&1 &
+
+      # The broker saves to Supabase Storage (its default backend), in a
+      # bucket the browser tests' setup creates.
+      - name: Serve the storage broker
+        run: |
+          printf 'STORAGE_BUCKET=recordings\nSTORAGE_PREFIX=e2e\n' > "$RUNNER_TEMP/functions.env"
+          nohup supabase functions serve --env-file "$RUNNER_TEMP/functions.env" > "$RUNNER_TEMP/functions.log" 2>&1 &
+          # Up once it answers (401 without a session).
+          for i in $(seq 60); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:54321/functions/v1/storage || true)
+            [ "$code" = 401 ] && exit 0
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/functions.log"
+          exit 1
+
+      - name: Read the local Supabase's address and keys
+        run: |
+          supabase status -o json > "$RUNNER_TEMP/status.json"
+          {
+            echo "SUPABASE_URL=$(jq -r .API_URL "$RUNNER_TEMP/status.json")"
+            echo "SUPABASE_ANON_KEY=$(jq -r .ANON_KEY "$RUNNER_TEMP/status.json")"
+            echo "SUPABASE_SERVICE_ROLE_KEY=$(jq -r .SERVICE_ROLE_KEY "$RUNNER_TEMP/status.json")"
+          } >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: |
+            StorageAdaptor/package-lock.json
+            SpeechRecorderUI/package-lock.json
+
+      - name: Install StorageAdaptor dependencies
+        working-directory: StorageAdaptor
+        run: npm ci
+
+      - name: Install SpeechRecorderUI dependencies
+        working-directory: SpeechRecorderUI
+        run: npm ci
+
+      - name: Install Chromium
+        working-directory: SpeechRecorderUI
+        run: npx playwright install --with-deps chromium
+
+      - name: Run browser tests
+        working-directory: SpeechRecorderUI
+        run: npm run e2e:supabase
+
+      - name: Show the storage broker's log
+        if: failure()
+        run: cat "$RUNNER_TEMP/functions.log"
+
+      - name: Keep the report of failed tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-supabase
+          path: SpeechRecorderUI/playwright-report
+          retention-days: 7

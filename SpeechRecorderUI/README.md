@@ -44,15 +44,25 @@ To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use th
 ng test
 ```
 
-## Running end-to-end tests
+## Running browser tests
 
-For end-to-end (e2e) testing, run:
+The browser tests use [Playwright](https://playwright.dev/). Install its Chromium once:
 
 ```bash
-ng e2e
+npx playwright install chromium
 ```
 
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
+`npm run e2e` runs the tests in `e2e/` on your machine. They start the app with no sign-in,
+recordings kept in memory and the mock prompts (`e2e/community-config.e2e.yaml`), and use
+Chromium's fake microphone. GitHub Actions runs them on every push.
+
+`npm run e2e:supabase` runs the tests in `e2e-supabase/`: a coordinator uploads prompts, a
+speaker records them, a reviewer checks a clip and a coordinator exports it, against a local
+Supabase and the storage broker. They need Docker, so they only run in GitHub Actions
+(`.github/workflows/supabase-tests.yml`), together with the database tests in
+`supabase/tests/database/`: after a push to `main` that changes what they test, or by hand on
+any branch before merging, with "Run workflow" in the Actions tab or
+`gh workflow run supabase-tests.yml --ref <branch>`.
 
 ## Additional Resources
 

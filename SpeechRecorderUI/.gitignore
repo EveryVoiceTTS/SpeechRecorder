@@ -43,3 +43,7 @@ __screenshots__/
 .DS_Store
 Thumbs.db
 .vscode
+# Playwright (browser tests)
+/test-results
+/playwright-report
+/blob-report

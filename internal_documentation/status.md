@@ -38,10 +38,43 @@ to match the Dockerfile. `StorageAdaptor`: `npm run typecheck` then `npm test` (
 doesn't type-check, so type errors would otherwise only surface when the UI job's
 `postinstall` builds the adaptor). `SpeechRecorderUI`: `npm ci` (which builds the adaptor)
 then `ng test`. The StorageAdaptor job also runs `npm run lint`. It does not run the UI
-production build.
-**QUESTION:** CLAUDE.md says not to add CI unless the PRD/ADR calls for it, and neither
-does. The workflow was added with the WebDAV work (PR #22); keep it, and update
-CLAUDE.md/ADR to say so, or drop it?
+production build. A third job runs the browser tests in `SpeechRecorderUI/e2e/`
+(2026-12-08, see below).
+
+**Browser and database tests (2026-12-08, Playwright 1.65.2, pgTAP):**
+
+- `npm run e2e` (in `SpeechRecorderUI/`): 6 Playwright tests of the Record page, with no
+  sign-in, memory storage and the mock prompts (`e2e/community-config.e2e.yaml`, served by
+  the tests in place of the developer's own config). Chromium's fake microphone plays a
+  tone: recording and submitting a batch, the keyboard, the waveform, a too-short take,
+  skipping with a configured reason, and the leave warning. Pass locally (about 20 s) and
+  in `test.yml` on every push.
+- `.github/workflows/supabase-tests.yml`, **by hand or after pushes to `main`** (decided
+  2026-12-08: branches are merged locally rather than through pull requests, starting
+  Supabase takes minutes, and Docker can't be used on the team's Macs for licensing
+  reasons, so these never run locally). Run it on a branch before merging with "Run
+  workflow" in the Actions tab or `gh workflow run supabase-tests.yml --ref <branch>`;
+  it also runs after a push to `main` that changes `supabase/`, the app or adaptor
+  source, the tests, or the lock files. It starts a local Supabase,
+  which applies every migration from scratch, then:
+  - `supabase test db`: pgTAP tests in `supabase/tests/database/`. `00_helpers.test.sql`
+    creates a `tests` schema with `create_user`, `sign_in_as` and `sign_out`; the others
+    roll back. They cover prompt uploads (`match_uploaded_prompts`, `import_prompts`
+    adding, keeping, updating and versioning, coordinators only) and the Record page
+    (`recordable_prompt_groups`, `next_prompts` and skips, speakers can't add prompts or
+    read others' skips).
+  - `npm run e2e:supabase`: the whole path in `e2e-supabase/flow.spec.ts`. A coordinator
+    uploads prompts, a speaker records and submits a batch, a reviewer marks a clip valid
+    and opens its waveform, and a coordinator exports it. `global-setup.ts` creates one
+    account per role and the `recordings` bucket with the service-role key. The broker is
+    served with `supabase functions serve` on its default Supabase Storage backend. Its
+    signed links use `http://kong:8000`, Supabase's address inside Docker, so the job maps
+    `kong` to the runner and forwards port 8000 to 54321 with `socat`.
+  - **Not yet run:** written without Docker, so the first run will show what needs fixing.
+    ~~**QUESTION:** CLAUDE.md says not to add CI unless the PRD/ADR calls for it, and neither
+    does. The workflow was added with the WebDAV work (PR #22); keep it, and update
+    CLAUDE.md/ADR to say so, or drop it?~~ **Partly resolved (2026-12-08):** kept, and extended
+    with browser and Supabase tests at the team's request. CLAUDE.md still says not to add CI.
 
 **Git hooks** (2026-10-29): a root `package.json` installs husky, lint-staged, and
 commitlint (`npm install` at the root). The pre-commit hook runs Prettier 3.9.5 on staged

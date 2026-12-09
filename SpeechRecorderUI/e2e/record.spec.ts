@@ -1,0 +1,72 @@
+import { expect, recordTake, test } from './fixtures';
+
+// The Record page from start to finish, with Chromium's fake microphone.
+// Without sign-in, every role is granted and prompts come from the mock list.
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/record');
+  await expect(page.getByRole('button', { name: 'Start recording' })).toBeVisible();
+});
+
+test('records, accepts, and submits a batch', async ({ page }) => {
+  for (let i = 0; i < 5; i++) {
+    await recordTake(page);
+    await page.getByRole('button', { name: 'Accept', exact: true }).click();
+  }
+
+  await page.getByRole('button', { name: 'Submit recordings' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible();
+  await expect(page.getByText('We saved your 5 recordings.')).toBeVisible();
+});
+
+test('records and accepts with the keyboard', async ({ page }) => {
+  await page.keyboard.press('Space');
+  await expect(page.getByRole('button', { name: 'Stop recording' })).toBeVisible();
+  await page.waitForTimeout(1500);
+  await page.keyboard.press('Space');
+  await expect(page.getByLabel('Your recording')).toBeVisible();
+
+  await page.keyboard.press('Enter');
+
+  // Accepting moves on to the next prompt, which has no take yet.
+  await expect(page.getByRole('button', { name: 'Start recording' })).toBeVisible();
+});
+
+test('shows a picture of each take', async ({ page }) => {
+  await recordTake(page);
+
+  await expect(page.locator('app-audio-view canvas').first()).toBeVisible();
+});
+
+test('refuses a take shorter than the minimum', async ({ page }) => {
+  await page.getByRole('button', { name: 'Start recording' }).click();
+  await page.getByRole('button', { name: 'Stop recording' }).click();
+
+  await expect(page.getByRole('alert')).toHaveText(
+    'That recording was too short. Please try again.',
+  );
+});
+
+test('skips a prompt with a reason from the config', async ({ page }) => {
+  const prompt = page.locator('app-prompt-display');
+  const firstPrompt = await prompt.textContent();
+
+  await page.getByRole('button', { name: 'Skip this prompt' }).click();
+  await page.getByRole('radio', { name: "I don't know how to say it" }).check();
+  await page.getByRole('button', { name: 'Confirm skip' }).click();
+
+  await expect(prompt).not.toHaveText(firstPrompt ?? '');
+});
+
+test('warns before leaving with recordings that were not submitted', async ({ page }) => {
+  await recordTake(page);
+
+  await page.getByRole('link', { name: 'Review' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Leave without submitting?' });
+  await expect(dialog).toBeVisible();
+
+  await dialog.getByRole('button', { name: 'Stay' }).click();
+  await expect(page).toHaveURL(/\/record$/);
+  await expect(page.getByLabel('Your recording')).toBeVisible();
+});
