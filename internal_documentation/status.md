@@ -24,7 +24,7 @@ is 910 kB (912.3 kB after the 2026-12-08 review shortcuts, skip reasons, prompt 
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 59 files, 246 tests (2026-12-08). `StorageAdaptor/`:
+adaptors now. `ng test` passes: 59 files, 256 tests (2026-12-08). `StorageAdaptor/`:
 `npm test` passes (11 files, 114 tests, 2026-12-08); `npm run typecheck`, `npm run lint` and
 `npm run build` pass. `supabase/functions/storage/` (2026-12-02): `deno check` passes and
 `deno test` passes (3 tests), run from the repo root without installing Deno via
@@ -366,7 +366,7 @@ S3-compatible endpoint (`https://<ref>.storage.supabase.co/storage/v1/s3`,
 2026-12-08 with the other browser adaptors. WebDAV now goes through the storage broker
 (`backends/webdav.ts`), using `WebDAVFolder`.
 
-**Domain models** (`src/app/core/models/`) — `Prompt`/`PromptFilter`/`PromptFilterOptions` (shaped like `next_prompts` rows), `ClipRecord`/`RecordedTake`/`MAX_SKIP_REASON_LENGTH`, `ReviewDecision`/`ReviewStatus`, `RecordingSession`/`DEFAULT_BATCH_SIZE`, `Speaker`/`Role`, `ExportFormat`/`ExportOptions`/`ExportResult`, `CommunityConfig`.
+**Domain models** (`src/app/core/models/`) — `Prompt`/`PromptFilter`/`PromptFilterOptions` (shaped like `next_prompts` rows), `ClipRecord`/`RecordedTake`/`MAX_SKIP_REASON_LENGTH`, `ReviewDecision`/`ReviewStatus`, `RecordingSession`/`DEFAULT_BATCH_SIZE`, `ExportFormat`/`ExportOptions`/`ExportResult`, `CommunityConfig`.
 
 **Core services** (`src/app/core/services/`):
 
@@ -627,7 +627,8 @@ public sign-up, and coordinators never set passwords.
   - Speakers see clips today, in the last 7 days and in total, time recorded, and a
     30-day chart. Review outcomes and skips are deliberately not shown to them.
   - Reviewers see their reviews today and in total, how many they marked valid or invalid,
-    how many texts they corrected, and a 30-day chart.
+    how many texts they corrected, and a 30-day chart. A review counts on the day of
+    its latest decision (decided 2026-12-08).
 - **How it works:**
   - Security-definer SQL functions (`language_progress`, `dataset_progress`,
     `review_backlog`, `speaker_stats`, `reviewer_stats`, `my_*`) check the caller's role.
@@ -1143,7 +1144,7 @@ justifications for the tables now in the live database.
 
 ### `src/app/core/models/speaker.ts`
 
-- **TODO:** "replace with a real authenticated user once auth is built". This is now stale: auth is built and clips use the signed-in user's UUID. The comment and the `Speaker` type should be reconciled with `AuthSession.user`.
+- ~~**TODO:** "replace with a real authenticated user once auth is built". This is now stale: auth is built and clips use the signed-in user's UUID. The comment and the `Speaker` type should be reconciled with `AuthSession.user`.~~ **Resolved (2026-12-08):** `core/models/speaker.ts` (`Speaker`, `Role`) was removed. Nothing used it: clips take the signed-in user's id, and roles come from `core/auth`.
 
 ### `src/app/core/models/session.ts`
 
@@ -1164,12 +1165,12 @@ justifications for the tables now in the live database.
 - ~~**QUESTION:** `seenPromptIds()` has no data source.~~ **Resolved:** removed; `next_prompts` leaves out recorded and skipped prompts.
 - **TODO:** without Supabase, skips aren't saved anywhere.
 - ~~**QUESTION:** `storagePath()` duplicates the adaptors' path layout.~~ **Resolved (2026-12-08):** it uses the shared `clipPaths`, as the broker and the device copy do, so they can't drift apart.
-- **TODO:** expand tests to cover the Supabase inserts with a mocked client (`clip.spec.ts`).
+- ~~**TODO:** expand tests to cover the Supabase inserts with a mocked client (`clip.spec.ts`).~~ **Done (2026-12-08):** the `clip_record` row, no insert when the audio failed, a failed insert as the last save error, and skip reasons. Service specs share a fake client, `src/testing/fake-supabase.ts`.
 
 ### `src/app/core/services/prompt.ts`
 
 - ~~**TODO:** replace the mock prompts with Supabase queries.~~ **Resolved:** `nextPrompts()` calls `next_prompts`; the mock data moved to `mock-prompts.ts` for deployments without Supabase.
-- **TODO:** expand tests to cover the Supabase path with a mocked client (`prompt.spec.ts`).
+- ~~**TODO:** expand tests to cover the Supabase path with a mocked client (`prompt.spec.ts`).~~ **Done (2026-12-08):** `next_prompts` arguments and excluded ids, filter choices, and a failed query.
 
 ### `src/app/core/services/mock-prompts.ts`
 
@@ -1194,7 +1195,7 @@ justifications for the tables now in the live database.
 
 ### `supabase/migrations/20261106120000_usage_stats.sql`
 
-- **FIXME:** changing a review decision moves its `reviewed_at`, so My activity's daily "reviews" counts show the day of the latest change, not of the first review. (The community daily chart this first applied to was removed.)
+- ~~**FIXME:** changing a review decision moves its `reviewed_at`, so My activity's daily "reviews" counts show the day of the latest change, not of the first review. (The community daily chart this first applied to was removed.)~~ **Decided (2026-12-08): kept as it is.** Only `reviewed_at`, the time of the latest decision, is stored. Changing a decision is that day's work, exports only need the latest decision, and the only thing affected is a reviewer's own daily chart. A separate first-review date was tried and dropped as not worth a column and trigger.
 
 ### `src/app/features/stats/format-duration.ts`
 
@@ -1248,7 +1249,7 @@ justifications for the tables now in the live database.
 
 ### `src/app/core/services/prompt-import.ts`
 
-- **TODO:** expand tests to cover the Supabase inserts with a mocked client (the page spec uses a fake service).
+- ~~**TODO:** expand tests to cover the Supabase inserts with a mocked client (the page spec uses a fake service).~~ **Done (2026-12-08):** new language and dataset rows, the `import_prompts` call, stopping when a row can't be created, and `match_uploaded_prompts` only for prompts with an external id.
 
 ### `supabase/migrations/20261029120000_allow_prompt_management.sql`
 
@@ -1278,7 +1279,7 @@ justifications for the tables now in the live database.
 
 ### `StorageAdaptor/src/types.ts`
 
-- **TODO:** the `listPrompts` comment questions whether prompts belong behind the storage adaptor. Now decided: they don't. Prompts live in Supabase, so `listPrompts` can eventually be removed from the interface.
+- ~~**TODO:** the `listPrompts` comment questions whether prompts belong behind the storage adaptor. Now decided: they don't. Prompts live in Supabase, so `listPrompts` can eventually be removed from the interface.~~ **Done (2026-12-08):** `listPrompts`, the package's `Prompt` and `PromptFilter` types, and their mock files (`mock/prompts.ts`, `mock/promptFilters.ts`) were removed. The ADR's interface listing has a note saying so.
 
 ### `StorageAdaptor/src/google-drive-storage-adaptor.ts` (removed 2026-12-08)
 

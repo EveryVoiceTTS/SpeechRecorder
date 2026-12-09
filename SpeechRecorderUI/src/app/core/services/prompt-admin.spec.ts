@@ -1,30 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { vi } from 'vitest';
 
-import { ConfigService } from './config';
+import { fakeQuery, provideFakeSupabase } from '../../../testing/fake-supabase';
 import { PromptAdminService } from './prompt-admin';
-import { SUPABASE_CLIENT } from '../supabase/supabase-client.token';
-
-/**
- * A stand-in for a Supabase query: records each builder call, and resolves to
- * `result` when awaited.
- */
-function fakeQuery(result: unknown) {
-  const calls: [string, unknown[]][] = [];
-  const builder: object = new Proxy(
-    {},
-    {
-      get: (_, method: string) =>
-        method === 'then'
-          ? (resolve: (value: unknown) => void) => resolve(result)
-          : (...args: unknown[]) => {
-              calls.push([method, args]);
-              return builder;
-            },
-    },
-  );
-  return { builder, calls };
-}
 
 describe('PromptAdminService', () => {
   let service: PromptAdminService;
@@ -35,15 +13,7 @@ describe('PromptAdminService', () => {
     query = fakeQuery(result);
     rpc = vi.fn(async () => ({ data: rpcData, error: null }));
     TestBed.configureTestingModule({
-      providers: [
-        {
-          provide: ConfigService,
-          useValue: {
-            getAuthConfig: () => ({ type: 'supabase', url: 'https://x', publishableKey: 'k' }),
-          },
-        },
-        { provide: SUPABASE_CLIENT, useValue: { from: () => query.builder, rpc } },
-      ],
+      providers: provideFakeSupabase({ from: () => query.builder, rpc }),
     });
     service = TestBed.inject(PromptAdminService);
   }

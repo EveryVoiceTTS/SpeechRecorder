@@ -1,26 +1,9 @@
 import type { PromptShown } from "./clip-metadata";
 import { type CommunityConfig } from "./config";
 
-export interface Prompt {
-  id: string;
-  text: string;
-  language: string;
-  dataset: string;
-  domain: string;
-  source: string;
-}
-
-export interface PromptFilter {
-  languageId?: string;
-  datasetId?: string;
-  randomized?: boolean;
-  domain?: string;
-  limit?: number;
-}
-
 export interface ClipRecord {
   clipId: string;
-  promptId: string; // from Prompt
+  promptId: string;
   speakerId: string;
   audioData: Blob;
   durationMs: number;
@@ -139,11 +122,6 @@ export interface StorageAdaptor {
     clips: ClipRecord[],
     onProgress?: UploadProgressCallback,
   ): Promise<void>;
-
-  // Retrieve the next batch of prompts for the speaker queue
-  // Actually, this shouldn't be in the StorageAdaptor, since the prompts are stored elsewhere
-  // Not sure where to put it, so will leave as TODO for now.
-  listPrompts?(filters?: PromptFilter): Promise<Prompt[]>;
 
   // Write an export (metadata only, pointing at the stored audio) to storage.
   // Decided 2026-12-02: exports happen in the app (PRD 5.4 Option A).
