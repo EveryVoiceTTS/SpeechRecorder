@@ -24,18 +24,35 @@ describe('PromptFilters', () => {
     });
   });
 
-  it('hides the category filter when there are no categories', async () => {
+  function text(): string {
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  it('sums up the chosen filters on one line', async () => {
     await fixture.whenStable();
-    const labels = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(labels).toContain('Language');
-    expect(labels).not.toContain('Category');
+    expect(text()).toContain('Test language, any dataset, random order');
+    expect(text()).not.toContain('Category');
   });
 
-  it('explains why filters are locked', async () => {
+  it('opens the full form with "Change filters"', async () => {
+    await fixture.whenStable();
+    (fixture.nativeElement as HTMLElement).querySelector('button')!.click();
+    await fixture.whenStable();
+
+    expect(text()).toContain('Language');
+    expect(text()).toContain('Hide filters');
+  });
+
+  it('locks the filters, keeping the form closed', async () => {
+    fixture.componentRef.setInput('open', true);
     fixture.componentRef.setInput('disabled', true);
     await fixture.whenStable();
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
-      'Submit this batch to change these filters.',
-    );
+
+    const button = (fixture.nativeElement as HTMLElement).querySelector('button')!;
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(text()).toContain('lock');
+    button.click();
+    await fixture.whenStable();
+    expect((fixture.nativeElement as HTMLElement).querySelector('mat-select')).toBeNull();
   });
 });

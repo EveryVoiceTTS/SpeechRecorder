@@ -33,10 +33,22 @@ test('records and accepts with the keyboard', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Start recording' })).toBeVisible();
 });
 
-test('shows a picture of each take', async ({ page }) => {
+test('shows a picture of each take, and plays it', async ({ page }) => {
   await recordTake(page);
 
   await expect(page.locator('app-audio-view canvas').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Play' }).click();
+  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+});
+
+test('keeps the controls in place from recording to listening back', async ({ page }) => {
+  const actions = page.locator('.recording-controls__actions');
+  const before = await actions.boundingBox();
+
+  await recordTake(page);
+
+  const after = await actions.boundingBox();
+  expect(after?.y).toBe(before?.y);
 });
 
 test('refuses a take shorter than the minimum', async ({ page }) => {
@@ -54,7 +66,7 @@ test('skips a prompt with a reason from the config', async ({ page }) => {
 
   await page.getByRole('button', { name: 'Skip this prompt' }).click();
   await page.getByRole('radio', { name: "I don't know how to say it" }).check();
-  await page.getByRole('button', { name: 'Confirm skip' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Skip prompt' }).click();
 
   await expect(prompt).not.toHaveText(firstPrompt ?? '');
 });

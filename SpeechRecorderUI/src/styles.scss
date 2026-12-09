@@ -17,6 +17,10 @@
 html {
   height: 100%;
 
+  // Always leave room for the scrollbar, so pages don't shift sideways when
+  // their content grows long enough to scroll.
+  scrollbar-gutter: stable;
+
   // Follow the operating system's light or dark setting. The theme's colours
   // are `light-dark()` values, so this one line switches all of them.
   color-scheme: light dark;

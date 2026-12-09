@@ -1,21 +1,28 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { vi } from 'vitest';
 
-import { SkipPrompt } from './skip-prompt';
+import { SkipPromptDialog, SkipPromptDialogData } from './skip-prompt-dialog';
 
-describe('SkipPrompt', () => {
-  let fixture: ComponentFixture<SkipPrompt>;
-  let skipped: string[];
+describe('SkipPromptDialog', () => {
+  let fixture: ComponentFixture<SkipPromptDialog>;
+  let close: ReturnType<typeof vi.fn>;
 
   async function render(reasons: string[], allowOther = true): Promise<HTMLElement> {
-    fixture = TestBed.createComponent(SkipPrompt);
-    fixture.componentRef.setInput('reasons', reasons);
-    fixture.componentRef.setInput('allowOther', allowOther);
-    skipped = [];
-    fixture.componentInstance.skip.subscribe((reason) => skipped.push(reason));
+    close = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [SkipPromptDialog],
+      providers: [
+        {
+          provide: MAT_DIALOG_DATA,
+          useValue: { reasons, allowOther } satisfies SkipPromptDialogData,
+        },
+        { provide: MatDialogRef, useValue: { close } },
+      ],
+    });
+    fixture = TestBed.createComponent(SkipPromptDialog);
     await fixture.whenStable();
-    const element = fixture.nativeElement as HTMLElement;
-    await click(element, 'Skip this prompt');
-    return element;
+    return fixture.nativeElement as HTMLElement;
   }
 
   async function click(element: HTMLElement, label: string): Promise<void> {
@@ -45,8 +52,8 @@ describe('SkipPrompt', () => {
     expect(element.querySelector('mat-radio-group')).toBeNull();
 
     await type(element, '  Too long  ');
-    await click(element, 'Confirm skip');
-    expect(skipped).toEqual(['Too long']);
+    await click(element, 'Skip prompt');
+    expect(close).toHaveBeenCalledWith('Too long');
   });
 
   it('offers the listed reasons', async () => {
@@ -54,16 +61,16 @@ describe('SkipPrompt', () => {
     expect(element.querySelector('input[matInput]')).toBeNull(); // until "Other"
 
     await choose(element, 'Hard to say');
-    await click(element, 'Confirm skip');
-    expect(skipped).toEqual(['Hard to say']);
+    await click(element, 'Skip prompt');
+    expect(close).toHaveBeenCalledWith('Hard to say');
   });
 
   it('takes a typed reason for "Other"', async () => {
     const element = await render(['Has a mistake']);
     await choose(element, 'Other');
     await type(element, 'Rude word');
-    await click(element, 'Confirm skip');
-    expect(skipped).toEqual(['Rude word']);
+    await click(element, 'Skip prompt');
+    expect(close).toHaveBeenCalledWith('Rude word');
   });
 
   it('leaves out "Other" when the config turns it off', async () => {
@@ -76,7 +83,7 @@ describe('SkipPrompt', () => {
 
   it('skips without a reason if none is chosen', async () => {
     const element = await render(['Has a mistake']);
-    await click(element, 'Confirm skip');
-    expect(skipped).toEqual(['']);
+    await click(element, 'Skip prompt');
+    expect(close).toHaveBeenCalledWith('');
   });
 });

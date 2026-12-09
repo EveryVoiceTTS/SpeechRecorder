@@ -2,22 +2,59 @@
   width: 100%;
 }
 
+// A fixed height for every prompt, so nothing below the card moves when the
+// prompt changes. Text that doesn't fit scrolls inside the card.
+.prompt-display__stage {
+  display: flex;
+  flex-direction: column;
+  block-size: clamp(12rem, 30dvh, 17rem);
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+
+// Auto margins centre the prompt vertically, but (unlike `justify-content`)
+// let a prompt taller than the card scroll from its first line.
+.prompt-display__body {
+  margin-block: auto;
+}
+
 .prompt-display__text {
-  font-size: clamp(1.75rem, 4vw, 3rem);
   // Extra leading leaves room for stacked diacritics above and below a line.
   line-height: 1.4;
   text-align: center;
   // Balanced, centred lines no wider than a comfortable reading measure.
   text-wrap: balance;
+  margin: 0.5rem auto;
+}
+
+// One text size per prompt length (see PromptDisplay). Smaller text gets a
+// slightly wider measure, so long prompts don't become a tall, narrow column.
+.prompt-display__text--short {
+  font-size: clamp(1.75rem, 4vw, 3rem);
   max-inline-size: 32ch;
-  margin: 1.5rem auto;
+}
+
+.prompt-display__text--medium {
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  max-inline-size: 36ch;
+}
+
+.prompt-display__text--long {
+  font-size: clamp(1.125rem, 2.25vw, 1.75rem);
+  max-inline-size: 44ch;
+}
+
+.prompt-display__text--longest {
+  font-size: clamp(1rem, 1.75vw, 1.375rem);
+  line-height: 1.5;
+  max-inline-size: 56ch;
 }
 
 .prompt-display__secondary {
   font-size: 1.125rem;
   text-align: center;
   color: var(--mat-sys-on-surface-variant);
-  margin: 0 0 1rem;
+  margin: 0;
 }
 
 .prompt-display__note {

@@ -1,4 +1,12 @@
-import { Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  inject,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { MatButtonModule } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
@@ -29,6 +37,7 @@ import {
 } from '../leave-recordings-dialog/leave-recordings-dialog';
 import { isActivatable, isTextEntry } from '../../../shared/keyboard';
 import { RecordingControls } from '../recording-controls/recording-controls';
+import { SkipPromptDialog, SkipPromptDialogData } from '../skip-prompt-dialog/skip-prompt-dialog';
 import { ConfirmsLeaving } from './leave-guard';
 
 /** A recording of one prompt, kept in the browser until the batch is submitted. */
@@ -59,9 +68,15 @@ type PageStatus = 'loading' | 'active' | 'submitting' | 'complete' | 'ended' | '
  * speaker gets a batch of up to 5 prompts, records and accepts each one
  * (listening back first), then submits the whole batch.
  *
- * Keyboard shortcuts: Space starts/stops recording, Enter accepts the current
- * recording (or submits once all are accepted), S skips the current prompt,
- * and 1-5 go to that prompt in the batch.
+ * Keyboard shortcuts: Space starts/stops recording, P plays or pauses the
+ * recording, Enter accepts it (or submits once all are accepted), S asks to
+ * skip the current prompt, and 1-5 go to that prompt in the batch. They're
+ * ignored while a pop-up is open.
+ *
+ * Layout (2026-12-08): the prompt card and the controls under it keep a fixed
+ * height, so nothing moves between prompts or when recording starts and
+ * stops. The batch's progress and Submit stay in a bar at the bottom of the
+ * window.
  */
 @Component({
   selector: 'app-record-page',
@@ -76,6 +91,7 @@ type PageStatus = 'loading' | 'active' | 'submitting' | 'complete' | 'ended' | '
   ],
   templateUrl: './record-page.html',
   styleUrl: './record-page.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(document:keydown)': 'onKeydown($event)',
     '(window:beforeunload)': 'onBeforeUnload($event)',
@@ -104,14 +120,14 @@ export class RecordPage implements ConfirmsLeaving {
   protected readonly currentIndex = signal(0);
   protected readonly tooShort = signal(false);
   protected readonly submittedCount = signal(0);
+  /** Whether the full filter form is open (see PromptFilters). */
+  protected readonly filtersOpen = signal(false);
   private skipInProgress = false;
   /** Stops a recording automatically at `max_clip_duration_ms`. */
   private maxLengthTimer: ReturnType<typeof setTimeout> | undefined;
 
-  /** The community's skip reasons (`recording.skip_reasons`). */
-  protected readonly skipReasons = this.configService.getConfig().recording.skipReasons;
-  protected readonly allowOtherSkipReason =
-    this.configService.getConfig().recording.allowOtherSkipReason;
+  protected readonly maxDurationMs = this.configService.getConfig().recording.maxClipDurationMs;
+  private readonly controls = viewChild(RecordingControls);
 
   protected readonly currentSlot = computed(() => this.slots()[this.currentIndex()] ?? null);
   protected readonly isRecording = computed(() => this.recorder.state() === 'recording');
@@ -126,6 +142,10 @@ export class RecordPage implements ConfirmsLeaving {
   );
   protected readonly allAccepted = computed(
     () => this.slots().length > 0 && this.slots().every((slot) => slot.take?.accepted),
+  );
+  protected readonly showBatchBar = computed(
+    () =>
+      (this.status() === 'active' || this.status() === 'submitting') && this.currentSlot() !== null,
   );
 
   constructor() {
@@ -229,6 +249,24 @@ export class RecordPage implements ConfirmsLeaving {
     this.currentIndex.set(index);
   }
 
+  /** Asks for an optional reason, then skips the current prompt. */
+  protected askToSkip(): void {
+    if (!this.currentSlot() || this.isRecording() || this.skipInProgress) {
+      return;
+    }
+    const { skipReasons, allowOtherSkipReason } = this.configService.getConfig().recording;
+    this.dialog
+      .open<SkipPromptDialog, SkipPromptDialogData, string>(SkipPromptDialog, {
+        data: { reasons: skipReasons, allowOther: allowOtherSkipReason },
+      })
+      .afterClosed()
+      .subscribe((reason) => {
+        if (reason !== undefined) {
+          void this.skip(reason);
+        }
+      });
+  }
+
   /**
    * Skips the current prompt (PRD 5.1 step 4) and puts a new prompt in its
    * place, so the batch stays full while prompts remain.
@@ -312,6 +350,10 @@ export class RecordPage implements ConfirmsLeaving {
     if (this.status() !== 'active' || !this.currentSlot()) {
       return;
     }
+    // A pop-up (skip, microphone details) has the keyboard to itself.
+    if (this.dialog.openDialogs.length > 0) {
+      return;
+    }
     const target = event.target instanceof HTMLElement ? event.target : null;
     if (target && isTextEntry(target)) {
       return;
@@ -320,7 +362,9 @@ export class RecordPage implements ConfirmsLeaving {
     if (/^[1-9]$/.test(event.key)) {
       this.selectSlot(Number(event.key) - 1);
     } else if (event.key === 's' || event.key === 'S') {
-      void this.skip('');
+      this.askToSkip();
+    } else if (event.key === 'p' || event.key === 'P') {
+      this.controls()?.togglePlayback();
     } else if (event.key === ' ' || event.key === 'Enter') {
       // A focused button already responds to Space and Enter; let it.
       if (target && isActivatable(target)) {

@@ -1,0 +1,13 @@
+.skip-prompt p {
+  margin-top: 0;
+}
+
+.skip-prompt__reasons {
+  display: flex;
+  flex-direction: column;
+}
+
+.skip-prompt__other {
+  width: 100%;
+  margin-top: 0.5rem;
+}

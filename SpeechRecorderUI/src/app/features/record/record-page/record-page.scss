@@ -1,39 +1,68 @@
+// Fill the window below the toolbar (4rem, as on the login page), so the
+// bottom bar sits at the bottom of the window even on a short page.
 :host {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 1.5rem;
-  max-width: 48rem;
-  // Fill the window below the toolbar (4rem, as on the login page), so the
-  // footer sits at the bottom instead of floating mid-page.
   min-height: calc(100dvh - 4rem);
+}
+
+// From top to bottom: filters, prompt, controls, then help. The prompt card
+// and the controls keep a fixed height (see their components), so nothing
+// here moves while a speaker works through a batch.
+.record-page__column {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 48rem;
   box-sizing: border-box;
   margin: 0 auto;
-  padding: 1.5rem 1rem 1rem;
+  padding: 1.25rem 1rem 1.5rem;
 }
 
 // The filters choose which prompts come next; they're set apart in their own
 // tinted panel so they don't read as part of the current prompt.
 app-prompt-filters {
-  align-self: stretch;
-  margin-bottom: 0.5rem;
-  padding: 1rem;
+  display: block;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
   border-radius: var(--mat-sys-corner-large);
   background: var(--mat-sys-surface-container-low);
 }
 
-// Help that's needed now and then, kept at the bottom of the page and out of
-// the way of recording.
-.record-page__footer {
+// Help that's needed now and then, kept low on the page and out of the way of
+// recording.
+.record-page__help {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
-  align-self: stretch;
   margin-top: auto;
-  padding-top: 1rem;
+}
+
+// The batch's progress and Submit, always in view at the bottom of the
+// window. The bar spans the window; its content lines up with the column.
+.record-page__bar {
+  position: sticky;
+  bottom: 0;
+  // Above the page's buttons as they scroll under it (Material buttons are
+  // positioned, so they'd otherwise paint on top).
+  z-index: 1;
   border-top: 1px solid var(--mat-sys-outline-variant);
+  background: var(--mat-sys-surface-container);
+}
+
+.record-page__bar-content {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1rem;
+  max-width: 48rem;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 0.75rem 1rem;
 }
 
 .record-page__status {
@@ -60,6 +89,11 @@ app-prompt-filters {
   margin: 0;
   font-size: 0.875rem;
   color: var(--mat-sys-on-surface-variant);
+
+  // Keyboard shortcuts mean nothing on a phone or tablet.
+  @media (hover: none) and (pointer: coarse) {
+    display: none;
+  }
 }
 
 kbd {

@@ -1,16 +1,17 @@
+// The boxes and the count are laid out by the Record page's bottom bar, as if
+// they were its own items: on a narrow screen the boxes take one row, and the
+// count shares the next with the Submit button.
+:host {
+  display: contents;
+}
+
 .batch-progress {
   display: flex;
   flex-wrap: wrap;
-  justify-content: center;
   gap: 0.5rem;
   list-style: none;
   margin: 0;
-  // Room for the current-prompt marker below the pills.
-  padding: 0 0 0.75rem;
-}
-
-.batch-progress li {
-  position: relative;
+  padding: 0;
 }
 
 .batch-progress__pill {
@@ -18,28 +19,16 @@
 }
 
 // Material has no "selected" state for plain buttons. The current prompt gets
-// a primary-coloured ring plus a dot underneath, so it still reads as "current"
-// when the keyboard focus ring (mat.strong-focus-indicators) is on another pill.
+// a primary-coloured ring, which still reads as "current" when the keyboard
+// focus ring (mat.strong-focus-indicators) is on another box.
 .batch-progress__pill--current {
   outline: 2px solid var(--mat-sys-primary);
   outline-offset: 2px;
 }
 
-.batch-progress li:has(> .batch-progress__pill--current)::after {
-  content: '';
-  position: absolute;
-  bottom: -0.75rem;
-  left: 50%;
-  width: 0.375rem;
-  height: 0.375rem;
-  border-radius: var(--mat-sys-corner-full);
-  background: var(--mat-sys-primary);
-  transform: translateX(-50%);
-}
-
 .batch-progress__label {
-  margin: 0.5rem 0 0;
+  // Keeps the count next to the boxes, and pushes Submit to the far end.
+  margin: 0 auto 0 0;
   font-size: 0.875rem;
   color: var(--mat-sys-on-surface-variant);
-  text-align: center;
 }

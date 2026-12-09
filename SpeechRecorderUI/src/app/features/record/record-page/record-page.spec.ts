@@ -112,14 +112,39 @@ describe('RecordPage', () => {
     expect(component['currentIndex']()).toBe(2);
   });
 
-  it('skips the current prompt with S, keeping the batch full', async () => {
+  it('asks for a reason with S, then skips, keeping the batch full', async () => {
     const skippedId = component['currentSlot']()?.prompt.id;
+    const open = vi
+      .spyOn(component['dialog'], 'open')
+      .mockReturnValue({ afterClosed: () => of('Hard to say') } as never);
 
     pressKey('s');
     await settle();
 
+    expect(open).toHaveBeenCalled();
+
     expect(component['slots']().length).toBe(5);
     expect(component['slots']().map((slot) => slot.prompt.id)).not.toContain(skippedId);
+  });
+
+  it('does not skip when the speaker cancels', async () => {
+    const promptIds = component['slots']().map((slot) => slot.prompt.id);
+    vi.spyOn(component['dialog'], 'open').mockReturnValue({
+      afterClosed: () => of(undefined),
+    } as never);
+
+    pressKey('s');
+    await settle();
+
+    expect(component['slots']().map((slot) => slot.prompt.id)).toEqual(promptIds);
+  });
+
+  it('ignores shortcuts while a pop-up is open', () => {
+    vi.spyOn(component['dialog'], 'openDialogs', 'get').mockReturnValue([{}] as never);
+
+    pressKey('3');
+
+    expect(component['currentIndex']()).toBe(0);
   });
 
   it('accepts the current recording with Enter and moves to the next prompt', () => {

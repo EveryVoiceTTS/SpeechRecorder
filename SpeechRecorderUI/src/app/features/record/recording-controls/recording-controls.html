@@ -1,40 +1,29 @@
 <div class="recording-controls">
-  @if (recording()) {
-    <button
-      type="button"
-      mat-fab
-      class="record-button record-button--active"
-      aria-label="Stop recording"
-      (click)="toggleRecording.emit()"
-    >
-      <mat-icon>stop</mat-icon>
-    </button>
-    <mat-progress-bar
-      class="level-meter"
-      mode="determinate"
-      [value]="level() * 100"
-      aria-label="Microphone input level"
-    />
-  } @else {
-    @if (tooShort()) {
-      <p class="recording-controls__error" role="alert">
-        That recording was too short. Please try again.
+  <!-- The same height in every state: the big button and a message line, or the player. -->
+  <div class="recording-controls__stage">
+    @if (recording()) {
+      <button
+        type="button"
+        mat-fab
+        class="record-button record-button--active"
+        aria-label="Stop recording"
+        [style.--level]="level()"
+        (click)="toggleRecording.emit()"
+      >
+        <mat-icon>stop</mat-icon>
+      </button>
+      <!-- Only "Recording" is announced; a ticking clock would interrupt screen readers. -->
+      <p class="recording-controls__message">
+        <span role="status">Recording</span>
+        <span class="recording-controls__clock">{{ elapsedText() }}</span>
       </p>
-    }
-
-    @if (takeUrl(); as url) {
-      <audio [src]="url" controls aria-label="Your recording"></audio>
-      <app-audio-view [audio]="takeAudio()" />
-      <div class="recording-controls__actions">
-        @if (takeAccepted()) {
-          <p class="recording-controls__accepted">
-            <mat-icon aria-hidden="true">check_circle</mat-icon> Accepted
-          </p>
-        } @else {
-          <button type="button" matButton="filled" (click)="accept.emit()">Accept</button>
-        }
-        <button type="button" matButton="outlined" (click)="reRecord.emit()">Re-record</button>
-      </div>
+    } @else if (takeUrl(); as url) {
+      <app-audio-view
+        class="recording-controls__player"
+        label="Your recording"
+        [audio]="takeAudio()"
+        [src]="url"
+      />
     } @else {
       <button
         type="button"
@@ -45,13 +34,28 @@
       >
         <mat-icon>mic</mat-icon>
       </button>
+      <!-- Always there, so the button doesn't move when the message appears. -->
+      <p class="recording-controls__message recording-controls__error" role="alert">
+        @if (tooShort()) {
+          That recording was too short. Please try again.
+        }
+      </p>
     }
+  </div>
 
-    <app-skip-prompt
-      class="recording-controls__skip"
-      [reasons]="skipReasons()"
-      [allowOther]="allowOtherSkipReason()"
-      (skip)="skip.emit($event)"
-    />
-  }
+  <div class="recording-controls__actions">
+    @if (takeUrl() && !recording()) {
+      @if (takeAccepted()) {
+        <p class="recording-controls__accepted">
+          <mat-icon aria-hidden="true">check_circle</mat-icon> Accepted
+        </p>
+      } @else {
+        <button type="button" matButton="filled" (click)="accept.emit()">Accept</button>
+      }
+      <button type="button" matButton="outlined" (click)="reRecord.emit()">Re-record</button>
+    }
+    <button type="button" matButton [disabled]="recording()" (click)="skip.emit()">
+      Skip this prompt
+    </button>
+  </div>
 </div>

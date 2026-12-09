@@ -22,7 +22,7 @@ import { AudioView } from '../../../shared/audio-view/audio-view';
     } @else if (audio.error()) {
       <p class="clip-waveform__error" role="alert">Couldn't load the recording to draw it.</p>
     } @else {
-      <app-audio-view [audio]="audio.value() ?? null" />
+      <app-audio-view [audio]="audio.value() ?? null" [label]="label()" />
     }
   `,
   styles: `
