@@ -1,33 +1,99 @@
-@if (summary(); as summary) {
-  <figure class="audio-view">
-    <canvas
-      #waveform
-      class="audio-view__waveform"
-      height="96"
-      role="img"
-      aria-label="Waveform of the recording"
-    ></canvas>
-    @if (showSpectrogram()) {
-      <canvas
-        #spectrogram
-        class="audio-view__spectrogram"
-        role="img"
-        aria-label="Spectrogram of the recording: pitch over time"
-      ></canvas>
-    }
-    <figcaption>
-      <p>{{ summary.facts }}</p>
-      @if (summary.warning) {
-        <p class="audio-view__warning">{{ summary.warning }}</p>
+@if (audio()) {
+  <div class="audio-view" role="group" [attr.aria-label]="label()">
+    <div class="audio-view__player">
+      @if (src(); as src) {
+        <audio
+          #player
+          preload="metadata"
+          [src]="src"
+          (loadedmetadata)="onLoadedMetadata(player)"
+          (play)="onPlay(player)"
+          (pause)="onPause(player)"
+          (ended)="onEnded(player)"
+        ></audio>
+        <button
+          type="button"
+          matIconButton
+          class="audio-view__play"
+          [attr.aria-label]="playing() ? 'Pause' : 'Play'"
+          (click)="togglePlayback()"
+        >
+          <mat-icon>{{ playing() ? 'pause' : 'play_arrow' }}</mat-icon>
+        </button>
       }
-      <mat-slide-toggle
-        [checked]="showSpectrogram()"
-        (change)="showSpectrogram.set($event.checked)"
+
+      <!-- With a src, the picture is also the position bar: click, drag or use the arrow keys. -->
+      <div
+        class="audio-view__picture"
+        [class.audio-view__picture--seekable]="src()"
+        [attr.role]="src() ? 'slider' : null"
+        [attr.tabindex]="src() ? 0 : null"
+        [attr.aria-label]="src() ? 'Playback position' : null"
+        [attr.aria-valuemin]="src() ? 0 : null"
+        [attr.aria-valuemax]="src() ? duration() : null"
+        [attr.aria-valuenow]="src() ? position() : null"
+        [attr.aria-valuetext]="src() ? positionText() : null"
+        (pointerdown)="src() && onPointerDown($event)"
+        (pointermove)="src() && onPointerMove($event)"
+        (keydown)="src() && onSliderKeydown($event)"
       >
-        Show spectrogram (helps spot hum and hiss)
-      </mat-slide-toggle>
-    </figcaption>
-  </figure>
-} @else if (audio() && decoded.value() === null) {
-  <p>This recording can't be drawn.</p>
+        @if (peaks()) {
+          @if (showSpectrogram()) {
+            <canvas
+              #spectrogram
+              class="audio-view__canvas audio-view__canvas--spectrogram"
+              role="img"
+              aria-label="Spectrogram of the recording: pitch over time"
+            ></canvas>
+          } @else {
+            <canvas
+              #waveform
+              class="audio-view__canvas"
+              height="96"
+              role="img"
+              aria-label="Waveform of the recording"
+            ></canvas>
+          }
+        }
+        @if (position() > 0 || playing()) {
+          <div class="audio-view__played" [style.width.%]="progress() * 100"></div>
+        }
+      </div>
+
+      @if (src()) {
+        <span class="audio-view__time" aria-hidden="true">
+          {{ formatTime(position()) }} / {{ formatTime(duration()) }}
+        </span>
+      }
+    </div>
+
+    <div class="audio-view__caption">
+      <div class="audio-view__summary">
+        @if (summary(); as summary) {
+          <p>{{ summary.facts }}</p>
+          @if (summary.warning) {
+            <p class="audio-view__warning">
+              <mat-icon aria-hidden="true">warning</mat-icon>
+              {{ summary.warning }}
+            </p>
+          }
+        } @else if (decoded.value() === null) {
+          <p>This recording can't be drawn.</p>
+        }
+      </div>
+      @if (peaks()) {
+        <mat-button-toggle-group
+          hideSingleSelectionIndicator
+          aria-label="Picture of the recording"
+          [value]="showSpectrogram() ? 'spectrogram' : 'waveform'"
+          (change)="showSpectrogram.set($event.value === 'spectrogram')"
+        >
+          <mat-button-toggle value="waveform">Waveform</mat-button-toggle>
+          <mat-button-toggle value="spectrogram" matTooltip="Helps spot hum and hiss">
+            Spectrogram
+          </mat-button-toggle>
+        </mat-button-toggle-group>
+      }
+    </div>
+  </div>
 }

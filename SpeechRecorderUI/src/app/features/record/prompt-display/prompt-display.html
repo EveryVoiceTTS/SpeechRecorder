@@ -1,13 +1,15 @@
 <mat-card appearance="outlined" class="prompt-display">
-  <mat-card-content>
+  <mat-card-content class="prompt-display__stage">
     @if (prompt().previouslyRecorded) {
       <p class="prompt-display__note">
         Your earlier recording of this prompt couldn't be used. Please record it again.
       </p>
     }
-    <p class="prompt-display__text prompt-text">{{ prompt().text }}</p>
-    @if (prompt().secondaryText; as secondaryText) {
-      <p class="prompt-display__secondary prompt-text">{{ secondaryText }}</p>
-    }
+    <div class="prompt-display__body">
+      <p class="prompt-display__text prompt-text" [class]="sizeClass()">{{ prompt().text }}</p>
+      @if (prompt().secondaryText; as secondaryText) {
+        <p class="prompt-display__secondary prompt-text">{{ secondaryText }}</p>
+      }
+    </div>
   </mat-card-content>
 </mat-card>

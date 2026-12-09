@@ -36,13 +36,38 @@ describe('AudioView', () => {
     expect((await show(recording(0.05))).textContent).toContain('very quiet');
   });
 
-  it('shows the spectrogram on request', async () => {
+  it('shows the spectrogram in place of the waveform on request', async () => {
     const view = await show(recording(0.5));
     expect(view.querySelector('canvas[aria-label^="Spectrogram"]')).toBeNull();
 
-    view.querySelector<HTMLButtonElement>('mat-slide-toggle button')!.click();
+    const toggles = view.querySelectorAll<HTMLButtonElement>('mat-button-toggle button');
+    toggles[1].click();
     await fixture.whenStable();
     expect(view.querySelector('canvas[aria-label^="Spectrogram"]')).toBeTruthy();
+    expect(view.querySelector('canvas[aria-label^="Waveform"]')).toBeNull();
+  });
+
+  it('has no player without a src', async () => {
+    const view = await show(recording(0.5));
+    expect(view.querySelector('audio')).toBeNull();
+    expect(view.querySelector('[role="slider"]')).toBeNull();
+  });
+
+  it('plays from a src, with the picture as the position bar', async () => {
+    fixture = TestBed.createComponent(AudioView);
+    fixture.componentRef.setInput('audio', recording(0.5));
+    fixture.componentRef.setInput('src', 'blob:take');
+    await fixture.whenStable();
+    const view = fixture.nativeElement as HTMLElement;
+
+    expect(view.querySelector('audio')?.getAttribute('src')).toBe('blob:take');
+    expect(view.querySelector('button[aria-label="Play"]')).toBeTruthy();
+    const slider = view.querySelector('[role="slider"]')!;
+    expect(slider.getAttribute('aria-valuetext')).toBe('0:00 of 0:01');
+
+    slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'End' }));
+    await fixture.whenStable();
+    expect(slider.getAttribute('aria-valuenow')).toBe('1');
   });
 
   it('says when a file cannot be drawn', async () => {

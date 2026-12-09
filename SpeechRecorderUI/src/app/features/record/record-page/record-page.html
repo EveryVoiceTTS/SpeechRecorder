@@ -1,71 +1,105 @@
-@switch (status()) {
-  @case ('loading') {
-    <p class="record-page__status" role="status">Loading prompts&hellip;</p>
-  }
-
-  @case ('error') {
-    <div class="record-page__message" role="alert">
-      <p>{{ errorMessage() }}</p>
-      <button type="button" matButton="filled" (click)="retry()">Try again</button>
-    </div>
-  }
-
-  @case ('complete') {
-    <div class="record-page__message">
-      <h2>Thank you!</h2>
-      <p>We saved your {{ submittedLabel() }}. Every recording helps.</p>
-      <div class="record-page__actions">
-        <button type="button" matButton="filled" (click)="startNextBatch()">
-          Record another batch
-        </button>
-        <button type="button" matButton="outlined" (click)="stopForNow()">I'm done for now</button>
-      </div>
-    </div>
-  }
-
-  @case ('ended') {
-    <div class="record-page__message">
-      <h2>Thanks for recording today</h2>
-      <p>You can come back and record more at any time.</p>
-      <button type="button" matButton="outlined" (click)="startNextBatch()">Record more</button>
-    </div>
-  }
-
-  @default {
-    @if (filterOptions(); as options) {
-      <app-prompt-filters
-        [options]="options"
-        [filter]="filter()"
-        [disabled]="hasTakes()"
-        (filterChange)="onFilterChange($event)"
-      />
+<div class="record-page__column">
+  @switch (status()) {
+    @case ('loading') {
+      <p class="record-page__status" role="status">Loading prompts&hellip;</p>
     }
 
-    @if (currentSlot(); as slot) {
+    @case ('error') {
+      <div class="record-page__message" role="alert">
+        <p>{{ errorMessage() }}</p>
+        <button type="button" matButton="filled" (click)="retry()">Try again</button>
+      </div>
+    }
+
+    @case ('complete') {
+      <div class="record-page__message">
+        <h2>Thank you!</h2>
+        <p>We saved your {{ submittedLabel() }}. Every recording helps.</p>
+        <div class="record-page__actions">
+          <button type="button" matButton="filled" (click)="startNextBatch()">
+            Record another batch
+          </button>
+          <button type="button" matButton="outlined" (click)="stopForNow()">
+            I'm done for now
+          </button>
+        </div>
+      </div>
+    }
+
+    @case ('ended') {
+      <div class="record-page__message">
+        <h2>Thanks for recording today</h2>
+        <p>You can come back and record more at any time.</p>
+        <button type="button" matButton="outlined" (click)="startNextBatch()">Record more</button>
+      </div>
+    }
+
+    @default {
+      @if (filterOptions(); as options) {
+        <app-prompt-filters
+          [options]="options"
+          [filter]="filter()"
+          [disabled]="hasTakes()"
+          [(open)]="filtersOpen"
+          (filterChange)="onFilterChange($event)"
+        />
+      }
+
+      @if (currentSlot(); as slot) {
+        <app-prompt-display [prompt]="slot.prompt" />
+        <app-recording-controls
+          [recording]="isRecording()"
+          [level]="recorder.level()"
+          [maxDurationMs]="maxDurationMs"
+          [takeUrl]="slot.take?.url ?? null"
+          [takeAudio]="slot.take?.audio ?? null"
+          [takeAccepted]="slot.take?.accepted ?? false"
+          [tooShort]="tooShort()"
+          (toggleRecording)="toggleRecording()"
+          (accept)="acceptTake()"
+          (reRecord)="reRecord()"
+          (skip)="askToSkip()"
+        />
+        <div class="record-page__help">
+          <p class="record-page__shortcuts">
+            <kbd>Space</kbd> record / stop, <kbd>P</kbd> play / pause, <kbd>Enter</kbd> accept, then
+            submit, <kbd>S</kbd> skip, <kbd>1</kbd>&ndash;<kbd>{{ slots().length }}</kbd> go to a
+            prompt
+          </p>
+          <app-device-copy-toggle />
+          <div class="record-page__help-actions">
+            <button type="button" matButton (click)="openBoothDisplay()">
+              <mat-icon>present_to_all</mat-icon>
+              Booth display
+            </button>
+            <button type="button" matButton (click)="showMicrophoneDetails()">
+              <mat-icon>settings_voice</mat-icon>
+              Microphone details
+            </button>
+          </div>
+        </div>
+      } @else {
+        <p class="record-page__status">
+          You've recorded every prompt available for these filters. Thank you! Try different
+          filters, or check back later.
+        </p>
+      }
+    }
+  }
+</div>
+
+<!-- Progress and Submit stay at the bottom of the window (decided 2026-12-08). -->
+@if (showBatchBar()) {
+  <div class="record-page__bar">
+    <div class="record-page__bar-content">
       <app-batch-progress
         [statuses]="slotStatuses()"
         [currentIndex]="currentIndex()"
         (selectSlot)="selectSlot($event)"
       />
-      <app-prompt-display [prompt]="slot.prompt" />
-      <app-recording-controls
-        [recording]="isRecording()"
-        [level]="recorder.level()"
-        [takeUrl]="slot.take?.url ?? null"
-        [takeAudio]="slot.take?.audio ?? null"
-        [takeAccepted]="slot.take?.accepted ?? false"
-        [tooShort]="tooShort()"
-        [skipReasons]="skipReasons"
-        [allowOtherSkipReason]="allowOtherSkipReason"
-        (toggleRecording)="toggleRecording()"
-        (accept)="acceptTake()"
-        (reRecord)="reRecord()"
-        (skip)="skip($event)"
-      />
       <button
         type="button"
         matButton="filled"
-        class="record-page__submit"
         [disabled]="!allAccepted() || status() === 'submitting'"
         (click)="submitBatch()"
       >
@@ -79,23 +113,6 @@
           Submit recordings
         }
       </button>
-      <div class="record-page__footer">
-        <p class="record-page__shortcuts">
-          <kbd>Space</kbd> record / stop &middot; <kbd>Enter</kbd> accept, then submit &middot;
-          <kbd>S</kbd> skip &middot; <kbd>1</kbd>&ndash;<kbd>{{ slots().length }}</kbd> go to a
-          prompt
-        </p>
-        <app-device-copy-toggle />
-        <button type="button" matButton (click)="showMicrophoneDetails()">
-          <mat-icon>settings_voice</mat-icon>
-          Microphone details
-        </button>
-      </div>
-    } @else {
-      <p class="record-page__status">
-        You've recorded every prompt available for these filters. Thank you! Try different filters,
-        or check back later.
-      </p>
-    }
-  }
+    </div>
+  </div>
 }

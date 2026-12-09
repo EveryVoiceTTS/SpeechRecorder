@@ -28,12 +28,12 @@ GitHub Actions (`supabase-tests.yml`). The CLI's direct Postgres connection (por
 because it goes over HTTPS.
 
 **Build health (2026-12-08, `SpeechRecorderUI/`):** `ng build` passes. The initial bundle
-is 910 kB (912.3 kB after the 2026-12-08 review shortcuts, skip reasons, prompt font and upload matching; 1.05 MB until the unused browser adaptors were removed, 2026-12-08), so the
+is 910 kB (914.0 kB after the 2026-12-08 booth display; 912.3 kB after the 2026-12-08 review shortcuts, skip reasons, prompt font and upload matching; 1.05 MB until the unused browser adaptors were removed, 2026-12-08), so the
 500 kB warning budget still fires; the error ceiling is 1500 kB. It was
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 59 files, 256 tests (2026-12-08). `StorageAdaptor/`:
+adaptors now. `ng test` passes: 61 files, 273 tests (2026-12-08, after the Record page layout work and the booth display). `StorageAdaptor/`:
 `npm test` passes (11 files, 114 tests, 2026-12-08); `npm run typecheck`, `npm run lint` and
 `npm run build` pass. `supabase/functions/storage/` (2026-12-02): `deno check` passes and
 `deno test` passes (3 tests), run from the repo root without installing Deno via
@@ -52,11 +52,12 @@ production build. A third job runs the browser tests in `SpeechRecorderUI/e2e/`
 
 **Browser and database tests (2026-12-08, Playwright 1.65.2, pgTAP):**
 
-- `npm run e2e` (in `SpeechRecorderUI/`): 6 Playwright tests of the Record page, with no
+- `npm run e2e` (in `SpeechRecorderUI/`): 9 Playwright tests of the Record page, with no
   sign-in, memory storage and the mock prompts (`e2e/community-config.e2e.yaml`, served by
   the tests in place of the developer's own config). Chromium's fake microphone plays a
-  tone: recording and submitting a batch, the keyboard, the waveform, a too-short take,
-  skipping with a configured reason, and the leave warning. Pass locally (about 20 s) and
+  tone: recording and submitting a batch, the keyboard, the waveform and playing it back,
+  the controls staying in place after recording, a too-short take, skipping with a
+  configured reason, cancelling a skip, the booth display following the Record page, and the leave warning. Pass locally (about 20 s) and
   in `test.yml` on every push.
 - `.github/workflows/supabase-tests.yml`, **by hand or after pushes to `main`** (decided
   2026-12-08: branches are merged locally rather than through pull requests, starting
@@ -155,11 +156,11 @@ open-source language project, done entirely through Material's theming API and
   outline; card subtitles as supporting text; `mat.strong-focus-indicators()` for
   visible keyboard focus everywhere.
 - **Applied so far** to the app shell (toolbar rule, active link as a filled pill) and
-  the Record page: filters in their own tinted panel at the top; progress, prompt and
-  record controls in the middle; keyboard shortcuts and Microphone details in a footer
-  row at the bottom of the window. The record button is primary-filled and turns red
-  while recording, a dot marks the current prompt, and prompt lines are balanced with
-  room for diacritics.
+  the Record page: the filters as one line in a tinted panel at the top; then the prompt
+  and record controls, each a fixed height; keyboard shortcuts and Microphone details
+  below; and progress and Submit in a bar stuck to the bottom of the window (2026-12-08,
+  see the Record feature). The record button is primary-filled and turns red while
+  recording, and prompt lines are balanced with room for diacritics.
 - **Rolled out to the other pages** (2026-10-30). The data pages (Prompts, Review,
   Admin, My activity, Export) keep their full-page card, but a global `app-page-card`
   class removes its outline and fill (card tokens), so the title sits on the page as a
@@ -427,27 +428,71 @@ S3-compatible endpoint (`https://<ref>.storage.supabase.co/storage/v1/s3`,
 
 **Record feature** (`src/app/features/record/`) — the full PRD 5.1 flow, modelled on CommonVoice:
 
+- **A layout that stays still** (2026-12-08). The page no longer moves between prompts or when recording starts and stops:
+  - The prompt card has a fixed height (`clamp(12rem, 30dvh, 17rem)`). Longer prompts get a smaller text size instead of a taller card (decided 2026-12-08): four sizes picked by character count (up to 60, 140, 240, then longer). A 289-character prompt fits at desktop and phone widths; anything longer scrolls inside the card.
+  - The controls under it keep one height in every state: the big record button (or, while recording, the stop button) with a message line, or the player once there's a take. "Skip this prompt" is always there (disabled while recording), and the "too short" message has a reserved line.
+  - Skipping asks for its reason in a pop-up (decided 2026-12-08) instead of opening a form on the page.
+  - The filters are one line saying what's chosen, with "Change filters" to open the full form. When they lock, the same button stays (greyed, with a lock, and a tooltip saying why), so the line keeps its size.
+  - The batch's progress and **Submit recordings** sit in a bar stuck to the bottom of the window (decided 2026-12-08). On a phone the boxes take one row, with the count and Submit on the next.
+  - `scrollbar-gutter: stable` (`styles.scss`) keeps pages from shifting sideways when a scrollbar appears.
+  - Checked by measuring the controls' position in each state with Playwright at 1280 × 860 and 390 × 844. On a phone, the help row below the controls still moves down when a take's three buttons wrap onto two lines.
 - Filters for language (defaulting to the community's language), dataset, and category, plus a "Random order" toggle that's on by default (step 3). Filters lock while the batch has recordings.
-- A batch of up to 5 prompts, shown as CommonVoice-style rounded status boxes: outlined when not recorded, tonal when recorded but not accepted, and filled with a check once accepted. Clicking a box goes to that prompt.
+- A batch of up to 5 prompts, shown as CommonVoice-style rounded status boxes in the bottom bar: outlined when not recorded, tonal when recorded but not accepted, and filled with a check once accepted. A ring marks the current one. Clicking a box goes to that prompt.
 - Large prompt text, with secondary text if there is any, and a note when an earlier recording was rejected in review (`previouslyRecorded`). Prompt text is set in **BC Sans** (`@bcgov/bc-sans` 2.1.2, added 2026-10-29), which supports the characters of Indigenous languages in British Columbia. It's loaded globally in `angular.json`, and only the regular weight is downloaded, when prompt text is shown. A global `prompt-text` class (`src/styles.scss`) applies it everywhere prompt text appears: the Record page; the Prompts table, upload preview, edit dialog, skips, and history; and the Review page with its correct-text and invalid dialogs.
   - **Community prompt font** (2026-12-08): `community.prompt_font` in `community-config.yaml` (`family`, and `url`: a font file relative to the config file) replaces BC Sans, for writing systems it doesn't cover, such as syllabics. `core/prompt-font.ts` registers it with the `FontFace` API (downloaded only once prompt text is shown) and sets `--app-prompt-font`; BC Sans stays the fallback. One font for the whole site: a per-language font was left out until a community needs one (decided 2026-12-08).
   - ~~**TODO:** add a third-party notices file to the built app.~~ **Resolved:** production and QAT builds now serve `third-party-notices.txt` (from the `postbuild` script, `scripts/write-third-party-notices.mjs`). It's Angular's generated `3rdpartylicenses.txt` (normally written outside the served `browser/` folder) plus the license files it misses, notably BC Sans's SIL Open Font License.
-- Record → stop → listen back → **Accept** or **Re-record**, then the next unaccepted prompt appears automatically (steps 5-8). There's a live level meter, and recordings under the minimum duration are rejected.
-- Skip with an optional reason (up to 150 characters), in its own `skip-prompt` component. Since 2026-12-08 the reasons come from the community config: `recording.skip_reasons` (a list, shown as radio buttons; none by default) and `recording.allow_other_skip_reason` (adds "Other" with a text box; on by default, so a config without reasons keeps the plain text box). The keyboard shortcut S skips without a reason. The skipped prompt is replaced with a new one, so the batch stays full while prompts remain (step 4).
+- Record → stop → listen back → **Accept** or **Re-record**, then the next unaccepted prompt appears automatically (steps 5-8). Recordings under the minimum duration are rejected. The record button is large (80 px) and round. While recording it turns red, its ring grows and shrinks with the microphone level (replacing the thin level bar, 2026-12-08), and "Recording 0:03 of 0:15" counts towards `max_clip_duration_ms`. Only "Recording" is announced to screen readers, not the ticking clock.
+- Skip with an optional reason (up to 150 characters), in a pop-up (`skip-prompt-dialog`, 2026-12-08; it was a form on the page). The reasons come from the community config: `recording.skip_reasons` (a list, shown as radio buttons; none by default) and `recording.allow_other_skip_reason` (adds "Other" with a text box; on by default, so a config without reasons keeps the plain text box). "Skip prompt" has the focus at first, so the keyboard shortcut S then Enter skips without a reason. Cancel (or Escape) skips nothing. Fixed 2026-12-08: Cancel used a bare `mat-dialog-close`, which closes with `''`, the same as "skip without a reason". Before 2026-12-08, S skipped straight away. The skipped prompt is replaced with a new one, so the batch stays full while prompts remain (step 4).
 - **Submit recordings** saves the whole batch, shows a snackbar confirming it, and then shows a congratulations screen with "Record another batch" and "I'm done for now". There's also a message when no prompts are left (steps 9-10).
-- Keyboard shortcuts: Space starts/stops recording, Enter accepts the current recording (or submits once all are accepted), S skips, and 1-5 go to that prompt. Shortcuts are ignored while typing, and Space/Enter on a focused button keep their normal behaviour.
-- **A picture of each take** (added 2026-12-08, `shared/audio-view/`), under the player
-  once a prompt is recorded, to help spot noise: a waveform (clipped parts in red), a
+- Keyboard shortcuts: Space starts/stops recording, P plays or pauses the take (added 2026-12-08), Enter accepts the current recording (or submits once all are accepted), S opens the skip pop-up, and 1-5 go to that prompt. Shortcuts are ignored while typing or while a pop-up is open (2026-12-08; before, number keys pressed in the Microphone details dialog changed prompts behind it). Space/Enter on a focused button keep their normal behaviour. The list of shortcuts is hidden on touch screens.
+- **A picture of each take** (added 2026-12-08, `shared/audio-view/`), once a prompt is
+  recorded, to help spot noise: a waveform (clipped parts in red), a
   sentence with the length and loudest point plus a tip when it's clipped or very quiet,
-  and a "Show spectrogram" toggle (steady hum shows as horizontal lines, hiss as haze at
-  the top). Drawn on a canvas from the WAV itself (`decodeWav` in `core/audio/wav.ts`,
-  FFT in `core/audio/audio-analysis.ts`), with no extra library; colours come from the
-  theme's `--mat-sys-*` tokens. **Tried live (2026-12-08)** with real recordings.
+  and a Waveform / Spectrogram switch (steady hum shows as horizontal lines, hiss as haze at
+  the top). Since 2026-12-08 the spectrogram replaces the waveform rather than appearing
+  under it (on the Review page too), so switching doesn't change the height.
+  - **It's also the player** on the Record page (2026-12-08), replacing the browser's own
+    audio controls, which looked out of place: a round play/pause button, the picture as
+    the position bar (the played part tinted, with a line where playback is; click or drag
+    to move, or the arrow keys, Home and End when it has focus, as an ARIA slider), and
+    "0:01 / 0:02". It's the player when given a `src`; the Review page doesn't pass one
+    and keeps its own player. Drawn on a canvas from the WAV itself (`decodeWav` in `core/audio/wav.ts`,
+    FFT in `core/audio/audio-analysis.ts`), with no extra library; colours come from the
+    theme's `--mat-sys-*` tokens. **Tried live (2026-12-08)** with real recordings.
+- **Booth display** (added 2026-12-08, `features/record/booth/`), for sessions where one
+  person runs the Record page and the speaker reads from a monitor in a recording booth.
+  "Booth display" (next to Microphone details) opens a second window at `/record/booth`
+  showing only the prompt, its secondary text, "Prompt 2 of 5", and whether recording is
+  on: a red frame around the whole screen plus "Recording", or "Not recording". It
+  doesn't show listening back or accepted takes (decided 2026-12-08), and the operator's
+  page keeps its own full-size prompt. Between batches it says "Waiting for the next
+  prompt…".
+  - The windows talk over a `BroadcastChannel` (`booth-channel.ts`); `BoothBroadcaster`
+    is provided by the Record page. Each Record tab has an operator id (kept in
+    `sessionStorage`, so it survives a reload), and the booth URL carries it, so a booth
+    window follows only the tab that opened it. A booth window that opens or reloads asks
+    for the current state; leaving the Record page sets it back to waiting.
+  - In Chrome and Edge (which almost all studios use), the window is moved to fill
+    another screen once the operator allows "Window management" (`getScreenDetails()`).
+    Without that permission, or in other browsers, the operator drags it over. A "Full
+    screen" button finishes the job, since browsers only allow full screen after a click
+    in that window. After that click, the operator clicks back into the Record page for
+    the keyboard shortcuts.
+  - Not behind sign-in: it loads no data of its own, only what the Record page in the
+    same browser sends it. Routes with `data: { hideNav: true }` hide the app's
+    navigation bar (`app.ts`).
+  - The prompt is set as large as fits (2026-12-08, after the first version's fixed
+    sizes looked small on a booth screen): `fitText()` tries sizes until the prompt and
+    its secondary text (at 0.45 of the prompt's size) fill 85% of the space, again when
+    the window changes size. So a prompt without secondary text grows into the space, and
+    a bigger screen gets bigger text. Limits: at least 24 px, and at most 14% of the
+    screen's height, so "Yes." isn't huge. At 1920 × 1080 that's about 137 px for a short
+    prompt and 103 px for a 160-character one.
 - **Leaving with unsubmitted recordings asks first** (added 2026-12-08): moving to another
   page opens a "Leave without submitting?" dialog (Stay / Leave; the `confirmLeaving`
   route guard and `leave-recordings-dialog`), and closing or reloading the tab shows
   the browser's own "Leave site?" prompt. Someone who has just signed out isn't asked.
-- Split into `record-page` (container) + `prompt-filters`, `batch-progress`, `prompt-display`, and `recording-controls` (presentational). Confirmations use Angular Material's snackbar rather than ngx-toastr, whose latest release (20.0.5) only supports Angular 21.
+- Split into `record-page` (container) + `prompt-filters`, `batch-progress`, `prompt-display`, `recording-controls` (presentational), the `skip-prompt-dialog` pop-up, and the booth display (`booth/`). Confirmations use Angular Material's snackbar rather than ngx-toastr, whose latest release (20.0.5) only supports Angular 21.
 
 Not yet checked end to end against Supabase in a browser: the scratch pad has no users or prompts yet.
 
@@ -1006,6 +1051,9 @@ justifications for the tables now in the live database.
 - **The storage broker supports Supabase Storage, S3, WebDAV and Google Drive.** Each has
   been tried live (S3 and Drive by us, WebDAV by Delasie). Exports' zips have only been
   tried live on S3 and Supabase Storage.
+- **The booth display hasn't been tried on a real two-monitor setup yet.** Moving the
+  window to the second screen and the "Window management" permission prompt were only
+  checked in code; the browser tests cover the syncing between the two windows.
 - **Without Supabase, prompts are mock data with no history**, so recorded and skipped
   prompts come back in later batches.
 - **Skips have no "suggested correction" field yet**, although `prompt_skip_record.suggestion` exists.
@@ -1032,6 +1080,15 @@ justifications for the tables now in the live database.
 
 ## 3. Recently resolved
 
+- **Record page layout decisions** (2026-12-08): long prompts get a smaller text size
+  rather than a taller card (prompts stay short, as a recording is at most 30 s); skip
+  reasons are asked in a pop-up; progress and Submit sit in a bar stuck to the bottom of
+  the window; and there's a P shortcut to play the take, plus an elapsed-time counter
+  while recording. Then a **booth display** (2026-12-08): a second window with only the
+  prompt, its secondary text, the recording state and the place in the batch, for a
+  monitor in the recording booth; not listen-back or accepted states. Studios almost all
+  use Chrome, so it's placed on the second screen automatically there. See the Record
+  feature in §1.
 - **Storage decisions** (2026-12-02):
   - **Audio goes through a "storage broker" Edge Function** (§5 question 1). Real storage
     credentials live only as Edge Function secrets. The function checks the caller's
@@ -1262,7 +1319,11 @@ justifications for the tables now in the live database.
 
 ### `src/app/shared/audio-view/audio-view.ts`
 
-- ~~**TODO:** use it in the Review page's clip player too (PRD 6.4).~~ **Done (2026-12-08):** the Review page's waveform row (`clip-waveform.ts`).
+- ~~**TODO:** use it in the Review page's clip player too (PRD 6.4).~~ **Done (2026-12-08):** the Review page's "Waveform" row (`clip-waveform/`), see §1. Its player stays separate; only the Record page uses `AudioView` as the player.
+
+### `src/app/features/record/prompt-display/prompt-display.ts`
+
+- **TODO:** text sizes are picked by character count. Measuring whether the text fits would also handle wide scripts and many stacked diacritics.
 
 ### `src/app/features/record/record-page/record-page.ts`
 
@@ -1280,7 +1341,7 @@ justifications for the tables now in the live database.
 - ~~**TODO:** a waveform (PRD 6.4), in `clip-player/clip-player.ts`.~~ **Done (2026-12-08):** a row under the clip (`clip-waveform/`), see §1.
 - ~~**TODO:** keyboard shortcuts for faster review.~~ **Done (2026-12-08):** see §1.
 
-### `src/app/features/record/skip-prompt/skip-prompt.ts`
+### `src/app/features/record/skip-prompt-dialog/skip-prompt-dialog.ts` (was `skip-prompt/skip-prompt.ts`)
 
 - **QUESTION:** a skip reason stays optional. Should choosing one be required when the config lists reasons?
 - ~~**QUESTION:** where does PRD 6.4's "filter by contributor" go?~~ **Resolved (2026-10-29):** on the Review page. Reviewers now see who recorded each clip and can filter by speaker.

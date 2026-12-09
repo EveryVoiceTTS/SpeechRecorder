@@ -1,0 +1,40 @@
+<h2 mat-dialog-title>Skip this prompt?</h2>
+<mat-dialog-content class="skip-prompt">
+  <p id="skip-prompt-reason">
+    You'll get a new prompt in its place. Why are you skipping it? (optional)
+  </p>
+
+  @if (data.reasons.length > 0) {
+    <mat-radio-group
+      class="skip-prompt__reasons"
+      aria-labelledby="skip-prompt-reason"
+      [value]="choice()"
+      (change)="choice.set($event.value)"
+    >
+      @for (reason of data.reasons; track reason) {
+        <mat-radio-button [value]="reason">{{ reason }}</mat-radio-button>
+      }
+      @if (data.allowOther) {
+        <mat-radio-button [value]="other">Other</mat-radio-button>
+      }
+    </mat-radio-group>
+  }
+
+  @if (showText()) {
+    <mat-form-field appearance="outline" class="skip-prompt__other">
+      <mat-label>{{ data.reasons.length > 0 ? 'Your reason' : 'Reason' }}</mat-label>
+      <input
+        matInput
+        type="text"
+        [attr.maxlength]="maxLength"
+        [value]="otherText()"
+        (input)="otherText.set($any($event.target).value)"
+        (keydown.enter)="confirm()"
+      />
+    </mat-form-field>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button type="button" matButton (click)="cancel()">Cancel</button>
+  <button type="button" matButton="filled" cdkFocusInitial (click)="confirm()">Skip prompt</button>
+</mat-dialog-actions>

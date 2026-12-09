@@ -1,56 +1,70 @@
-<div class="prompt-filters">
-  <mat-form-field appearance="outline" subscriptSizing="dynamic">
-    <mat-label>Language</mat-label>
-    <mat-select
-      [value]="filter().languageId"
-      [disabled]="disabled()"
-      (selectionChange)="update({ languageId: $event.value })"
-    >
-      <mat-option [value]="null">Any language</mat-option>
-      @for (language of options().languages; track language.id) {
-        <mat-option [value]="language.id">{{ language.displayName }}</mat-option>
-      }
-    </mat-select>
-  </mat-form-field>
+<div class="prompt-filters__summary">
+  <mat-icon class="prompt-filters__icon" aria-hidden="true">filter_list</mat-icon>
+  <p class="prompt-filters__chosen">{{ summary() }}</p>
+  <!-- The same button when locked, so the line keeps its size; the tooltip says why. -->
+  <button
+    type="button"
+    matButton
+    disabledInteractive
+    aria-controls="prompt-filters-form"
+    [disabled]="disabled()"
+    [matTooltip]="disabled() ? lockedHint : ''"
+    [attr.aria-expanded]="open() && !disabled()"
+    (click)="toggleOpen()"
+  >
+    <mat-icon>{{ disabled() ? 'lock' : 'tune' }}</mat-icon>
+    {{ open() && !disabled() ? 'Hide filters' : 'Change filters' }}
+  </button>
+</div>
 
-  <mat-form-field appearance="outline" subscriptSizing="dynamic">
-    <mat-label>Dataset</mat-label>
-    <mat-select
-      [value]="filter().datasetId"
-      [disabled]="disabled()"
-      (selectionChange)="update({ datasetId: $event.value })"
-    >
-      <mat-option [value]="null">Any dataset</mat-option>
-      @for (dataset of options().datasets; track dataset.id) {
-        <mat-option [value]="dataset.id">{{ dataset.displayName }}</mat-option>
-      }
-    </mat-select>
-  </mat-form-field>
-
-  @if (options().categories.length > 0) {
+@if (open() && !disabled()) {
+  <div id="prompt-filters-form" class="prompt-filters__form">
     <mat-form-field appearance="outline" subscriptSizing="dynamic">
-      <mat-label>Category</mat-label>
+      <mat-label>Language</mat-label>
       <mat-select
-        [value]="filter().categoryId"
-        [disabled]="disabled()"
-        (selectionChange)="update({ categoryId: $event.value })"
+        [value]="filter().languageId"
+        (selectionChange)="update({ languageId: $event.value })"
       >
-        <mat-option [value]="null">Any category</mat-option>
-        @for (category of options().categories; track category.id) {
-          <mat-option [value]="category.id">{{ category.displayName }}</mat-option>
+        <mat-option [value]="null">Any language</mat-option>
+        @for (language of options().languages; track language.id) {
+          <mat-option [value]="language.id">{{ language.displayName }}</mat-option>
         }
       </mat-select>
     </mat-form-field>
-  }
 
-  <mat-slide-toggle
-    [checked]="filter().randomized"
-    [disabled]="disabled()"
-    (change)="update({ randomized: $event.checked })"
-  >
-    Random order
-  </mat-slide-toggle>
-</div>
-@if (disabled()) {
-  <p class="prompt-filters__hint">Submit this batch to change these filters.</p>
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Dataset</mat-label>
+      <mat-select
+        [value]="filter().datasetId"
+        (selectionChange)="update({ datasetId: $event.value })"
+      >
+        <mat-option [value]="null">Any dataset</mat-option>
+        @for (dataset of options().datasets; track dataset.id) {
+          <mat-option [value]="dataset.id">{{ dataset.displayName }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+
+    @if (options().categories.length > 0) {
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+        <mat-label>Category</mat-label>
+        <mat-select
+          [value]="filter().categoryId"
+          (selectionChange)="update({ categoryId: $event.value })"
+        >
+          <mat-option [value]="null">Any category</mat-option>
+          @for (category of options().categories; track category.id) {
+            <mat-option [value]="category.id">{{ category.displayName }}</mat-option>
+          }
+        </mat-select>
+      </mat-form-field>
+    }
+
+    <mat-slide-toggle
+      [checked]="filter().randomized"
+      (change)="update({ randomized: $event.checked })"
+    >
+      Random order
+    </mat-slide-toggle>
+  </div>
 }
