@@ -67,6 +67,14 @@
             prompt
           </p>
           <app-device-copy-toggle />
+          @if (lowRateMicrophone(); as microphone) {
+            <p class="record-page__notice">
+              Your microphone records at {{ microphone.savedSampleRate.toLocaleString() }} Hz, below
+              the {{ microphone.configuredSampleRate.toLocaleString() }} Hz this community asks for,
+              so your recordings are saved at the lower rate. Microphone details explains how to
+              change it.
+            </p>
+          }
           <div class="record-page__help-actions">
             <button type="button" matButton (click)="openBoothDisplay()">
               <mat-icon>present_to_all</mat-icon>

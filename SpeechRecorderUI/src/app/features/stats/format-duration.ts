@@ -1,6 +1,7 @@
 /**
  * A length of audio for people to read: "45 s", "12 min", or "3.4 h".
- * QUESTION: is one decimal place of hours precise enough for planning a TTS dataset?
+ * One decimal place of hours is enough for a speaker's own progress (decided
+ * 2026-12-09); exports give exact durations.
  */
 export function formatDuration(ms: number): string {
   const seconds = ms / 1000;

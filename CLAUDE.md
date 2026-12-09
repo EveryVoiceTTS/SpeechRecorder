@@ -22,13 +22,15 @@ confusing is not.
 ## Tooling — use these
 
 **Angular CLI MCP server (`angular-cli`):**
-- Call `get_best_practices` *before* writing Angular code, and follow what it returns.
+
+- Call `get_best_practices` _before_ writing Angular code, and follow what it returns.
 - Use `search_documentation` for any API you're unsure of, instead of guessing.
 - Use `list_projects` to understand the workspace layout.
 - Use `run_target` to run builds/tests and confirm your work actually compiles.
 - Prefer scaffolding via the CLI over hand-writing boilerplate.
 
 **Angular skills:**
+
 - Use `angular-new-app` when creating the project.
 - Use `angular-developer` for components, services, and architectural guidance.
 
@@ -82,7 +84,11 @@ follow-up.
 
 ## Scope discipline — don't gold-plate
 
-- Don't add auth, complex state libraries, CI, Docker, or infra unless the PRD/ADR calls for it.
+- Don't add complex state libraries, services, or infra unless the PRD/ADR calls for it. What
+  already exists is part of the design: Supabase sign-in, the container build (`Dockerfile`,
+  `compose.yaml`), and the GitHub Actions workflows (`test.yml`, `supabase-tests.yml`, and
+  `docs.yml` for the docs site). Keep the workflows passing and extend them when adding
+  tests; ask before adding a new workflow or service.
 - Don't build features that aren't described in the PRD.
 - Basic tests are welcome, but don't over-invest — `// TODO: expand tests` is acceptable.
 - Verify the app builds (`run_target` → build) before considering a task done.

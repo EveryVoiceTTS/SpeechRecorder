@@ -31,8 +31,9 @@ const OTHER = Symbol('other');
  * `mat-dialog-close` on Cancel: with no value, it closes with '', which here
  * means "skip without a reason".)
  *
- * QUESTION: a reason stays optional, as before. Should choosing one be
- * required when the config lists reasons?
+ * A reason stays optional, even when the config lists some (decided
+ * 2026-12-09): skipping should stay quick, and a required choice tends to get
+ * the first option clicked, which makes the reasons less trustworthy.
  */
 @Component({
   selector: 'app-skip-prompt-dialog',

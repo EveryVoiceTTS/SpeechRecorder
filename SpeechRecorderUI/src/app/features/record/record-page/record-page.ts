@@ -9,7 +9,10 @@ import { AuthenticationStateService } from '../../../core/auth/authentication-st
 import { RecordedTake } from '../../../core/models/clip';
 import { Prompt, PromptFilter, PromptFilterOptions } from '../../../core/models/prompt';
 import { DEFAULT_BATCH_SIZE } from '../../../core/models/session';
-import { AudioRecorderService } from '../../../core/services/audio-recorder';
+import {
+  AudioRecorderService,
+  savedBelowConfiguredRate,
+} from '../../../core/services/audio-recorder';
 import { ClipService } from '../../../core/services/clip';
 import { ConfigService } from '../../../core/services/config';
 import { PromptService } from '../../../core/services/prompt';
@@ -106,6 +109,12 @@ export class RecordPage implements ConfirmsLeaving {
   protected readonly recorder = inject(AudioRecorderService);
   private readonly booth = inject(BoothBroadcaster);
   private readonly deviceCopy = inject(DeviceCopyService);
+
+  /** The microphone, when its rate is below the community's (known after the first take). */
+  protected readonly lowRateMicrophone = computed(() => {
+    const info = this.recorder.microphone();
+    return savedBelowConfiguredRate(info) ? info : null;
+  });
 
   protected readonly status = signal<PageStatus>('loading');
   protected readonly errorMessage = signal('');

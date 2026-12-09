@@ -3,7 +3,10 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 
-import { AudioRecorderService } from '../../../core/services/audio-recorder';
+import {
+  AudioRecorderService,
+  savedBelowConfiguredRate,
+} from '../../../core/services/audio-recorder';
 
 export interface MicrophoneDetailsDialogData {
   /** The community's `recording.sampling_rate`. */
@@ -32,10 +35,7 @@ export class MicrophoneDetailsDialog {
   protected readonly recording = computed(() => this.recorder.state() === 'recording');
 
   /** True when files are saved below the configured rate (the microphone's rate is lower). */
-  protected readonly belowConfigured = computed(() => {
-    const info = this.info();
-    return info !== null && info.savedSampleRate < info.configuredSampleRate;
-  });
+  protected readonly belowConfigured = computed(() => savedBelowConfiguredRate(this.info()));
 
   protected async check(): Promise<void> {
     this.checking.set(true);

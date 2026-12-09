@@ -33,7 +33,7 @@ is 910 kB (914.0 kB after the 2026-12-08 booth display; 912.3 kB after the 2026-
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 61 files, 275 tests (2026-12-09, after the device-copy failure message). `StorageAdaptor/`:
+adaptors now. `ng test` passes: 62 files, 281 tests (2026-12-09, after the open-question decisions). `StorageAdaptor/`:
 `npm test` passes (11 files, 114 tests, 2026-12-08); `npm run typecheck`, `npm run lint` and
 `npm run build` pass. `supabase/functions/storage/` (2026-12-02): `deno check` passes and
 `deno test` passes (3 tests), run from the repo root without installing Deno via
@@ -194,6 +194,13 @@ fetches `community-config.yaml` at startup and validates it with
 `parseCommunityConfig()` from the StorageAdaptor package, exposing community/recording,
 authentication, and storage sections separately. QAT builds (`NG_BUILD_CONFIG=qat`) can
 override the config path via a `?communityConfig=` query parameter.
+
+**Startup errors** (`src/app/core/startup-error.ts`, 2026-12-09). If the app can't start
+(the config is missing or invalid, or a production build has no sign-in), `main.ts`
+shows the reason in place of the app, as plain HTML (Angular isn't running), with a
+link to the docs when there's one. Before, the page stayed blank. Production builds
+refuse `authentication: { type: none }` (decided 2026-12-09, §5) and link to the
+Supabase setup guide.
 
 **Storage adaptor composition** (`src/app/core/storage/provide-storage-adaptor.ts`;
 changed 2026-12-02). `community-config.yaml` no longer chooses a storage backend, and
@@ -427,7 +434,7 @@ S3-compatible endpoint (`https://<ref>.storage.supabase.co/storage/v1/s3`,
 - `AudioRecorderService` — records **lossless 16-bit mono WAV at the configured `recording.sampling_rate`** (decided 2026-10-29). It captures raw samples through an `AudioWorklet` at the device's own rate, then resamples with an `OfflineAudioContext` when recording stops, and encodes with `core/audio/wav.ts` (`encodeWav`). Converting afterwards avoids Firefox's refusal to connect a microphone to a context at a different rate. The browser's echo cancellation, noise suppression, and automatic gain are turned off, so the voice is recorded unprocessed for TTS data. It replaced `MediaRecorder`, which produced compressed WebM/Opus or MP4 audio at the device's rate, saved under a `.wav` name. There's also an `AnalyserNode`-based level meter, and the duration comes from the sample count.
   - **Never upsamples** (decided 2026-10-29). The capture context runs at the microphone's own rate (`getSettings().sampleRate`), not the output device's, so the browser doesn't convert the input. That falls back to the default rate if the browser doesn't report it. Files are saved at the lower of that rate and the configured one, and each clip stores its true rate. The microphone and its rate are re-read for every recording, so a newly connected audio interface or a changed system rate is picked up on the next take. The browser uses the system's default input device; there's no microphone picker.
   - **Microphone details** (Record page button, `microphone-details-dialog`): a sanity check showing the input device, its reported rate, the capture rate, the saved format and rate, the channel count, and whether echo cancellation, noise suppression, and auto gain are really off (as the browser applied them). It warns when files are saved below the configured rate. "Check microphone" reads the details without recording.
-  - **QUESTION:** a speaker whose microphone is below the configured rate produces lower-rate clips, so the dataset can have mixed rates. Block recording, flag those clips, or resample at export? (`audio-recorder.ts`)
+  - ~~**QUESTION:** a speaker whose microphone is below the configured rate produces lower-rate clips, so the dataset can have mixed rates. Block recording, flag those clips, or resample at export? (`audio-recorder.ts`)~~ **Decided (2026-12-09):** keep recording; the Record page tells the speaker (`savedBelowConfiguredRate`), and exports count clips per sample rate (shown after an export, and in `export.json` and the README).
   - **Partly done (2026-12-08):** the Playwright tests record in Chromium with its fake microphone, so capture works end to end in a real browser. **TODO:** test resampling between real rates (jsdom has no Web Audio). `encodeWav` is unit-tested, and its output was checked with Python's `wave` module and `afinfo`. The microphone details and the never-upsample rule are tested with a stubbed microphone and `AudioContext`.
 - `injectSupabaseClientIfConfigured()` (`src/app/core/supabase/`) — the Supabase client when the community uses Supabase, otherwise `null`.
 
@@ -817,6 +824,13 @@ are capped at 1 GB**.
   backend has `readLinks` (presigned for S3, transfer links for WebDAV and Drive). Tried
   live on S3 (2026-12-08); not yet on WebDAV or Drive.
 
+**Sample rates in exports** (2026-12-09). `writeExport` counts the clips at each sample
+rate (`countBySampleRate`) and returns them as `sampleRates`; `export.json` has
+`sample_rates` and the README lists them. The Export page points out mixed rates after
+an export. The Record page tells a speaker when their microphone is below the
+community's rate. **Not deployed yet:** the broker needs `supabase functions deploy
+storage`; the page copes with an older broker (the field is optional).
+
 **Daily snapshot** (2026-12-02, `20261202130100_daily_snapshot.sql`). A Supabase Cron
 job (`daily-storage-snapshot`, 09:00 UTC) calls the broker's `snapshot` action through
 `pg_net`, authenticated by the `x-snapshot-secret` header (function secret
@@ -1080,8 +1094,10 @@ justifications for the tables now in the live database.
   stylesheets style bare `h2`s. There's no shared page-layout class yet.
 - **No i18n implementation** (explicitly out of scope for v1 per PRD).
 - **No GitHub-triggered prompt upload** (PRD 5.2 Option B was not chosen).
-- **The docs site isn't hosted yet.** The app links to `https://speech-recorder.everyvoice.ca`
-  (`core/docs.ts`), which is planned but not set up.
+- **The docs site isn't live yet.** `.github/workflows/docs.yml` publishes it to GitHub
+  Pages (2026-12-09), but Pages has to be switched on for the repository and
+  everyvoice.ca needs the CNAME record before `https://speech-recorder.everyvoice.ca`
+  (linked from `core/docs.ts`) works.
 
 ---
 
@@ -1301,7 +1317,7 @@ justifications for the tables now in the live database.
 
 ### `src/app/features/stats/admin-analytics.ts`
 
-- **QUESTION:** the analytics spec asked for "reviewed / assigned" per reviewer, but clips aren't assigned; everyone reviews from one shared queue. Decided (2026-10-30) to rank reviewers by reviews submitted and show the shared backlog once. Revisit if review assignments are added.
+- ~~**QUESTION:** the analytics spec asked for "reviewed / assigned" per reviewer, but clips aren't assigned; everyone reviews from one shared queue. Decided (2026-10-30) to rank reviewers by reviews submitted and show the shared backlog once. Revisit if review assignments are added.~~ **Confirmed (2026-12-09):** keep the shared queue; add assignments only if a community asks.
 
 ### `src/app/features/stats/analytics/chart-theme.ts`
 
@@ -1313,7 +1329,7 @@ justifications for the tables now in the live database.
 
 ### `src/app/features/stats/format-duration.ts`
 
-- **QUESTION:** is one decimal place of hours precise enough for planning a TTS dataset? (Used by My activity only; the Admin analytics show "Xh Ym" via `analytics/format.ts`.)
+- ~~**QUESTION:** is one decimal place of hours precise enough for planning a TTS dataset? (Used by My activity only; the Admin analytics show "Xh Ym" via `analytics/format.ts`.)~~ **Decided (2026-12-09):** yes, for a speaker's own progress.
 
 ### `src/app/features/export/export-page.ts`
 
@@ -1339,7 +1355,7 @@ justifications for the tables now in the live database.
 
 ### `src/app/features/record/recording-controls/recording-controls.ts`
 
-- **QUESTION:** PRD 5.1 step 7 calls the per-prompt button "Submit", but step 9 also submits the whole batch. The per-prompt button is "Accept" and the batch button is "Submit recordings".
+- ~~**QUESTION:** PRD 5.1 step 7 calls the per-prompt button "Submit", but step 9 also submits the whole batch. The per-prompt button is "Accept" and the batch button is "Submit recordings".~~ **Confirmed (2026-12-09):** keep the names; the PRD's wording could be updated to match.
 
 ### `src/app/features/review/review-page.ts`
 
@@ -1350,7 +1366,7 @@ justifications for the tables now in the live database.
 
 ### `src/app/features/record/skip-prompt-dialog/skip-prompt-dialog.ts` (was `skip-prompt/skip-prompt.ts`)
 
-- **QUESTION:** a skip reason stays optional. Should choosing one be required when the config lists reasons?
+- ~~**QUESTION:** a skip reason stays optional. Should choosing one be required when the config lists reasons?~~ **Decided (2026-12-09):** keep it optional. Skipping should stay quick, and a required choice tends to get the first option clicked.
 - ~~**QUESTION:** where does PRD 6.4's "filter by contributor" go?~~ **Resolved (2026-10-29):** on the Review page. Reviewers now see who recorded each clip and can filter by speaker.
 
 ### `supabase/migrations/20261103120000_review_people.sql`
@@ -1387,8 +1403,8 @@ justifications for the tables now in the live database.
 
 ### `src/app/layout/storage-status.ts`
 
-- **QUESTION:** the PRD doesn't specify a storage status display. Assumed a toolbar icon for every signed-in user, checked on load, on click, on reconnecting and after each submit (no polling, since WebDAV's health check lists the root folder on each call). Should speakers see it, or only coordinators/admins?
-- **QUESTION:** a failed save also turns the icon red when the audio saved but the Supabase clip record didn't. Assumed that's right, since the batch wasn't saved either way. Should the icon cover only the storage backend?
+- ~~**QUESTION:** the PRD doesn't specify a storage status display. Assumed a toolbar icon for every signed-in user, checked on load, on click, on reconnecting and after each submit (no polling, since WebDAV's health check lists the root folder on each call). Should speakers see it, or only coordinators/admins?~~ **Decided (2026-12-09):** keep it for everyone; speakers lose work if storage is down.
+- ~~**QUESTION:** a failed save also turns the icon red when the audio saved but the Supabase clip record didn't. Assumed that's right, since the batch wasn't saved either way. Should the icon cover only the storage backend?~~ **Decided (2026-12-09):** keep it; the batch wasn't saved either way, and the tooltip gives the reason.
 - **FIXME:** Material has no "success" color role, so the "ok" icon uses `--mat-sys-primary`.
 
 ### `src/app/layout/storage-status.spec.ts`
@@ -1446,11 +1462,11 @@ justifications for the tables now in the live database.
 
 ### `src/app/core/docs.ts`
 
-- **TODO:** the docs site isn't hosted at `https://speech-recorder.everyvoice.ca` yet (planned 2026-12-02), so the app's links to it don't work.
+- ~~**TODO:** the docs site isn't hosted at `https://speech-recorder.everyvoice.ca` yet (planned 2026-12-02), so the app's links to it don't work.~~ **Decided (2026-12-09):** GitHub Pages, by `.github/workflows/docs.yml` (with `docs/static/CNAME`). **TODO:** switch Pages on (Settings > Pages > Source: GitHub Actions) and add the DNS records; the links work after that.
 
 ### `src/app/core/services/audio-recorder.ts` and `audio-recorder.spec.ts`
 
-- **QUESTION:** a speaker whose microphone is below the configured rate produces lower-rate clips, so the dataset can have mixed rates. Block recording, flag those clips, or resample at export?
+- ~~**QUESTION:** a speaker whose microphone is below the configured rate produces lower-rate clips, so the dataset can have mixed rates. Block recording, flag those clips, or resample at export?~~ **Decided (2026-12-09):** keep recording; the Record page tells the speaker (`savedBelowConfiguredRate`), and exports count clips per sample rate (shown after an export, and in `export.json` and the README).
 - **TODO:** test resampling between real rates in a browser (capture itself is covered by the Playwright tests since 2026-12-08).
 
 ### Previously listed, no longer tagged in code
@@ -1478,25 +1494,27 @@ These items appeared in the previous version of this list, but their comments ar
 
 ## 5. Top open questions needing a human decision
 
-**Open (2026-12-09)**, most consequential first. Each is also listed by file in §4.
+**Decided together on 2026-12-09** (each is also marked in §4):
 
-1. **Mixed sample rates.** A speaker whose microphone runs below `recording.sampling_rate`
-   produces lower-rate clips (audio is never upsampled), so a dataset can mix rates.
-   Block recording, flag those clips in review, or resample at export? (`audio-recorder.ts`)
-2. **A deployment without sign-in.** With `authentication: { type: none }` the no-op
-   provider grants every role and recordings stay in memory. Should production builds
-   refuse that config, or is it fine as a demo mode? (§2)
-3. **Where the docs site is hosted.** The app already links to
-   `https://speech-recorder.everyvoice.ca` (`core/docs.ts`).
-4. **Required skip reasons.** Should choosing a reason be required when the config lists
-   some? Optional for now. (`skip-prompt.ts`)
-5. **The storage status icon.** Should it turn red when the audio saved but the clip
-   record didn't, and is a toolbar icon for everyone right? (`storage-status.ts`)
-6. **CI in CLAUDE.md.** CLAUDE.md says not to add CI, but the team now relies on two
-   workflows. Update CLAUDE.md (and the ADR) to say so?
-7. Smaller ones: the precision of hours on My activity (`format-duration.ts`), ranking
-   reviewers without assignments (`admin-analytics.ts`), and the "Accept" / "Submit
-   recordings" button names (`recording-controls.ts`).
+1. **Mixed sample rates:** recording continues below the community's rate. The Record
+   page tells the speaker, and each export counts its clips per sample rate (shown on
+   the Export page when there's more than one, and written to `export.json` and the
+   README). EveryVoice resamples when preprocessing.
+2. **A deployment without sign-in:** production builds refuse `authentication:
+{ type: none }` with a startup error that links to the Supabase setup guide
+   (`core/startup-error.ts`). Development and QAT builds still allow it.
+3. **The docs site:** GitHub Pages at `speech-recorder.everyvoice.ca`, published by
+   `.github/workflows/docs.yml`. `speechrecorder.everyvoice.ca` should forward to it;
+   Pages serves only one custom domain, so the forwarding has to happen at the DNS
+   provider (a redirect rule), not with a plain CNAME.
+4. **Skip reasons:** stay optional.
+5. **The storage status icon:** stays as it is, for everyone, and red for any failed save.
+6. **CLAUDE.md:** now describes the existing sign-in, container build and workflows, and
+   asks before adding new ones.
+7. **Smaller ones:** "3.4 h" stays; the shared review queue stays (no assignments); the
+   "Accept" / "Submit recordings" names stay (the PRD's wording could be updated).
+
+No open questions remain in the code.
 
 **Earlier (all resolved)**, ranked by how much they blocked the Supabase + S3 MVP:
 
@@ -1518,11 +1536,12 @@ These items appeared in the previous version of this list, but their comments ar
    timeout before the broker replied. Apply `20261209120000_snapshot_timeout.sql`, then
    check the 2026-12-10 09:00 UTC run (setup guide, "Daily snapshot") and the bucket's
    `metadata/` folder.
-2. **Decide the open questions in §5**, above all mixed sample rates, which affects the
-   data itself.
+2. ~~**Decide the open questions in §5.**~~ **Done (2026-12-09).** The broker change
+   (sample-rate counts in exports) needs deploying: `supabase functions deploy storage`.
 3. **Get ready for a pilot community:**
-   - decide where the app and the docs site are hosted (the repo has a container build,
-     `Dockerfile` and `compose.yaml`, and the docs site in `docs/`);
+   - decide where the app is hosted (the repo has a container build, `Dockerfile` and
+     `compose.yaml`); the docs site goes on GitHub Pages (decided 2026-12-09), once Pages
+     is switched on and the DNS records are added;
    - walk through `docs/docs/supabase-setup.md` on a fresh Supabase project, as a new
      operator would, and fix what's unclear;
    - try a zip export on WebDAV and Google Drive (only S3 and Supabase Storage so far).

@@ -125,6 +125,18 @@
             <p>No clips match these choices, so nothing was written.</p>
           } @else {
             <p>Exported {{ done.clipCount }} {{ done.clipCount === 1 ? 'clip' : 'clips' }}.</p>
+            @if (done.sampleRates && done.sampleRates.length > 1) {
+              <p class="export-page__notice">
+                These clips have different sample rates:
+                @for (rate of done.sampleRates; track rate.sample_rate; let last = $last) {
+                  {{ rate.clip_count }} at {{ rate.sample_rate.toLocaleString() }} Hz{{
+                    last ? '.' : ','
+                  }}
+                }
+                Some speakers' microphones couldn't reach the community's rate. EveryVoice resamples
+                them when preprocessing.
+              </p>
+            }
             <button
               type="button"
               matButton="outlined"

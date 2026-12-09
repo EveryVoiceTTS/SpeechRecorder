@@ -91,6 +91,13 @@ app-prompt-filters {
   gap: 0.75rem;
 }
 
+.record-page__notice {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--mat-sys-error);
+}
+
 .record-page__shortcuts {
   margin: 0;
   font-size: 0.875rem;

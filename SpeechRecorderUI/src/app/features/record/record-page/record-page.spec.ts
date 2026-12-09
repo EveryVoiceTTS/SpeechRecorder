@@ -9,7 +9,7 @@ import { vi } from 'vitest';
 import { provideTestConfigService } from '../../../../testing/config-service.testing';
 import { AuthenticationStateService } from '../../../core/auth/authentication-state.service';
 import { AUTHENTICATION_PROVIDER } from '../../../core/auth/authentication-provider.token';
-import { AudioRecorderService } from '../../../core/services/audio-recorder';
+import { AudioRecorderService, type MicrophoneInfo } from '../../../core/services/audio-recorder';
 import { DeviceCopyService } from '../../../core/storage/device-copy';
 import { STORAGE_ADAPTOR } from '../../../core/storage/storage-adaptor.token';
 import { RecordPage } from './record-page';
@@ -30,6 +30,7 @@ describe('RecordPage', () => {
   let recorder: {
     state: ReturnType<typeof signal<'idle' | 'recording' | 'stopped'>>;
     level: ReturnType<typeof signal<number>>;
+    microphone: ReturnType<typeof signal<MicrophoneInfo | null>>;
     start: ReturnType<typeof vi.fn>;
     stop: ReturnType<typeof vi.fn>;
     reset: ReturnType<typeof vi.fn>;
@@ -44,6 +45,7 @@ describe('RecordPage', () => {
     recorder = {
       state,
       level: signal(0),
+      microphone: signal<MicrophoneInfo | null>(null),
       start: vi.fn(async () => state.set('recording')),
       stop: vi.fn(async () => {
         state.set('stopped');
@@ -166,6 +168,16 @@ describe('RecordPage', () => {
 
     expect(storage.recordings.size).toBe(5);
     expect(component['status']()).toBe('complete');
+  });
+
+  it('tells the speaker when their microphone is below the community rate', () => {
+    recorder.microphone.set({
+      savedSampleRate: 44100,
+      configuredSampleRate: 48000,
+    } as MicrophoneInfo);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Your microphone records at 44,100 Hz');
   });
 
   it('says so when the upload worked but the copy on this computer failed', async () => {

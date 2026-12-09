@@ -92,6 +92,12 @@ interface Manifest {
   created_at: string;
   initiated_by: Person;
   clip_count: number;
+  /**
+   * How many clips there are at each sample rate (Hz), highest first (added
+   * 2026-12-09). Recordings are saved below the community's rate when a
+   * microphone can't reach it, so a dataset can mix rates.
+   */
+  sample_rates: SampleRateCount[];
   storage_folder: string;
   zip_layout: ZipLayout | null;
   filters: {
@@ -102,6 +108,11 @@ interface Manifest {
     recorded_from: string | null;
     recorded_before: string | null;
   };
+}
+
+export interface SampleRateCount {
+  sample_rate: number;
+  clip_count: number;
 }
 
 /** What exports need: the database (as the service role) and the storage. */
@@ -132,24 +143,30 @@ export async function writeExport(
 ): Promise<{
   folder: string;
   clipCount: number;
+  sampleRates: SampleRateCount[];
   files: string[];
   zip?: ZipPlan;
 }> {
   const rows = await exportRows(root.admin, request.filters);
   const folder = `exports/${now.toISOString().replace(/[:.]/g, "-")}`;
   if (rows.length === 0) {
-    return { folder, clipCount: 0, files: [] };
+    return { folder, clipCount: 0, sampleRates: [], files: [] };
   }
 
   const people = await peopleFor(root.admin, rows, initiator);
-  const manifest = exportManifest(request, initiator, rows.length, now, folder);
+  const manifest = exportManifest(request, initiator, rows, now, folder);
 
   // The log in storage points at the stored audio, which is laid out "nested".
   const log = metadataFiles(rows, people, manifest, "nested", "storage");
   await writeFiles(root, folder, log);
   await writeRootReadme(root);
 
-  const result = { folder, clipCount: rows.length, files: Object.keys(log) };
+  const result = {
+    folder,
+    clipCount: rows.length,
+    sampleRates: manifest.sample_rates,
+    files: Object.keys(log),
+  };
   if (!request.zipLayout) {
     return result;
   }
@@ -222,10 +239,23 @@ function metadataFiles(
   };
 }
 
+/** How many clips there are at each sample rate, highest rate first. */
+export function countBySampleRate(
+  rows: { sample_rate: number }[],
+): SampleRateCount[] {
+  const counts = new Map<number, number>();
+  for (const row of rows) {
+    counts.set(row.sample_rate, (counts.get(row.sample_rate) ?? 0) + 1);
+  }
+  return [...counts]
+    .sort(([a], [b]) => b - a)
+    .map(([sample_rate, clip_count]) => ({ sample_rate, clip_count }));
+}
+
 function exportManifest(
   request: ExportRequest,
   initiator: Person,
-  clipCount: number,
+  rows: ExportRow[],
   now: Date,
   folder: string,
 ): Manifest {
@@ -233,7 +263,8 @@ function exportManifest(
   return {
     created_at: now.toISOString(),
     initiated_by: initiator,
-    clip_count: clipCount,
+    clip_count: rows.length,
+    sample_rates: countBySampleRate(rows),
     storage_folder: folder,
     zip_layout: request.zipLayout,
     filters: {
@@ -347,6 +378,16 @@ function clipJson(row: ExportRow, layout: ZipLayout) {
   return { ...row, audio_file: audioPath(row, layout) };
 }
 
+/** "48000 Hz (100 clips), 44100 Hz (20 clips)", for the README. */
+function sampleRateList(counts: SampleRateCount[]): string {
+  return counts
+    .map(
+      ({ sample_rate, clip_count }) =>
+        `${sample_rate} Hz (${clip_count} ${clip_count === 1 ? "clip" : "clips"})`,
+    )
+    .join(", ");
+}
+
 function exportReadme(
   manifest: Manifest,
   layout: ZipLayout,
@@ -386,6 +427,7 @@ metadata.psv, "basename" is relative to this folder.`;
 by ${who.display_name} (${who.id}).
 
 ${manifest.clip_count} clips. Review status: ${filters.review_statuses.join(", ")}.
+Sample rates: ${sampleRateList(manifest.sample_rates)}.
 Languages: ${list(filters.language_ids)}. Datasets: ${list(filters.dataset_ids)}.
 Speakers: ${list(filters.speaker_ids)}. Recorded: ${range}.
 

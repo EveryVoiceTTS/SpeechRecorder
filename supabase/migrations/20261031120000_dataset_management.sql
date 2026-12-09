@@ -166,8 +166,9 @@ $$;
 --   the key "" stands for prompts with no category.
 -- New languages and categories must already exist.
 --
--- QUESTION: a language or category that no prompts use after a move stays in
--- place. Should unused ones be cleaned up, or hidden from the dropdowns?
+-- A language or category that no prompts use after a move stays in place.
+-- Decided 2026-12-08: the Record page's filters hide those with no active
+-- prompts (recordable_prompt_groups); management pages still list them.
 create function public.update_dataset(
   p_id varchar,
   p_name text,

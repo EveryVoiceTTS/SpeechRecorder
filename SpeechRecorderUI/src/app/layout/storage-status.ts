@@ -18,14 +18,15 @@ type StorageState = { checking: true } | { checking: false; ok: boolean; message
  * the browser is offline, and after a batch fails to save until the next save
  * succeeds or the speaker re-checks.
  *
- * QUESTION: the PRD doesn't specify a storage status display. Assumed a toolbar icon
- * visible to every signed-in user, checked on load and on demand. There's no polling,
- * because some adaptors' health checks make network requests (WebDAV lists the root
- * folder each time). Should speakers see this, or only coordinators/admins?
+ * The PRD doesn't specify a storage status display. It's a toolbar icon for every
+ * signed-in user, checked on load and on demand. There's no polling, because health
+ * checks make network requests.
  *
- * QUESTION: a failed save also turns the icon red when the audio saved but the
- * Supabase clip record didn't, since either way the batch wasn't saved. Should the icon
- * cover only the storage backend instead?
+ * A failed save also turns the icon red when the audio saved but the Supabase clip
+ * record didn't, since either way the batch wasn't saved.
+ *
+ * Both kept as they are (decided 2026-12-09): speakers lose work if storage is down,
+ * so they benefit most from seeing it, and the tooltip gives the reason.
  */
 @Component({
   selector: 'app-storage-status',
