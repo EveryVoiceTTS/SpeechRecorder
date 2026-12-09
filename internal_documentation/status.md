@@ -70,7 +70,11 @@ production build. A third job runs the browser tests in `SpeechRecorderUI/e2e/`
     served with `supabase functions serve` on its default Supabase Storage backend. Its
     signed links use `http://kong:8000`, Supabase's address inside Docker, so the job maps
     `kong` to the runner and forwards port 8000 to 54321 with `socat`.
-  - **Not yet run:** written without Docker, so the first run will show what needs fixing.
+  - Passing since 2026-12-09 (run 48234243705: 18 database checks; the 4-step flow in
+    about 45 s; about 4.5 minutes in all, mostly starting Supabase). First-run fixes:
+    the broker's readiness check must POST `{"action":"health"}` (it only takes JSON);
+    the flow has no retries, since a retry starts again on a database the first try
+    changed; and a reviewed clip leaves the "Not reviewed yet" list after the reload.
     ~~**QUESTION:** CLAUDE.md says not to add CI unless the PRD/ADR calls for it, and neither
     does. The workflow was added with the WebDAV work (PR #22); keep it, and update
     CLAUDE.md/ADR to say so, or drop it?~~ **Partly resolved (2026-12-08):** kept, and extended
