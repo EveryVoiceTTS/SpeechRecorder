@@ -15,5 +15,8 @@ export default defineConfig({
   // One flow, in order: upload, record, review, export.
   fullyParallel: false,
   workers: 1,
+  // A retry would start the flow again on a database the first try already
+  // changed (the language and dataset would exist), so it can't pass.
+  retries: 0,
   globalSetup: './e2e-supabase/global-setup.ts',
 });
