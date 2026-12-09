@@ -42,19 +42,21 @@ test('a speaker records and submits a batch', async ({ page }) => {
   await expect(page.getByText('We saved your 5 recordings.')).toBeVisible({ timeout: 30_000 });
 });
 
-test('a reviewer marks a clip valid and sees its waveform', async ({ page }) => {
+test("a reviewer sees a clip's waveform and marks it valid", async ({ page }) => {
   await signIn(page, 'reviewer');
   await page.goto('/review');
 
-  const firstClip = page.locator('tr.mat-mdc-row:not(.review-page__waveform-row)').first();
-  await expect(firstClip).toBeVisible();
-  const valid = firstClip.getByRole('button', { name: 'Valid', exact: true });
-  await valid.click();
-  await expect(valid).toHaveAttribute('aria-pressed', 'true');
+  const clips = page.locator('tr.mat-mdc-row:not(.review-page__waveform-row)');
+  await expect(clips).toHaveCount(5);
 
   // The waveform reads the audio back from storage, through a broker link.
   await page.getByRole('button', { name: 'Waveform' }).first().click();
   await expect(page.locator('app-audio-view canvas').first()).toBeVisible({ timeout: 30_000 });
+
+  // A reviewed clip leaves the "Not reviewed yet" list.
+  await clips.first().getByRole('button', { name: 'Valid', exact: true }).click();
+  await expect(page.getByText('Marked valid')).toBeVisible();
+  await expect(clips).toHaveCount(4);
 });
 
 test('a coordinator exports the valid clip', async ({ page }) => {
