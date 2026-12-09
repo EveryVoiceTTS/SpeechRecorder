@@ -1,22 +1,31 @@
 # Status — SpeechRecorderUI and StorageAdaptor (basic first version)
 
-**Date:** 2026-10-29
+**Date:** 2026-12-09 (first written 2026-10-29)
 **Scope:** Angular front end (`SpeechRecorderUI/`), the `StorageAdaptor/` package it
-consumes (storage backends, config parsing, and the provider-agnostic browser
-authentication layer in `StorageAdaptor/src/auth/`), and the Supabase project in
-`supabase/`. Angular has provider composition, Supabase password sign-in, role-aware
-navigation, route-level RBAC re-verification, runtime-loaded community config, and clip
-a Record page that serves prompts from Supabase (`next_prompts`) and saves clip and skip
-records there. Coordinator administration is not built yet.
+consumes (config parsing, the browser's storage adaptors and authentication layer, and
+the S3, WebDAV and Google Drive folder code the storage broker shares), the Supabase
+project in `supabase/` (migrations, the `accounts` and `storage` Edge Functions, and
+database tests), and the docs site in `docs/`.
 
-**MVP target (decided 2026-10-28):** everything running on Supabase (Auth + Postgres as
-the application DB), with the existing S3 storage adaptor holding the audio and plugged
-in to the Supabase data model. Google Drive is parked (see §3).
+**Where things stand (2026-12-09):** every page in the PRD's main flows works on
+Supabase: invites and accounts, recording (with skip reasons, a picture of each take
+and a device copy), prompt upload and management, review (with keyboard shortcuts and
+waveforms), usage statistics, and exports. Audio goes through the storage broker to
+Supabase Storage, S3, WebDAV or a coordinator's Google Drive; all four have been tried
+live. Unit tests, browser tests and database tests run in GitHub Actions (see "CI").
+See §6 for the suggested next steps.
+
+**MVP target (decided 2026-10-28, updated 2026-12-02):** everything running on Supabase
+(Auth, Postgres as the application database, and an Edge Function storage broker), with
+the audio in the storage the broker's secrets choose. Google Drive was parked on
+2026-10-28 and brought back as a broker backend on 2026-12-02 (see §3).
 
 **Tooling:** Supabase CLI v2.122.0 (installed at `~/.local/bin/supabase`), linked to
-the hosted project. `supabase start` (a local stack) needs Docker, which isn't
-installed. The CLI's direct Postgres connection (ports 5432/6543) is blocked on the
-VPN, but `supabase db query --linked` still works there because it goes over HTTPS.
+the hosted test project. `supabase start` (a local stack) needs Docker, which can't be
+installed on the team's Macs for licensing reasons, so the local stack only runs in
+GitHub Actions (`supabase-tests.yml`). The CLI's direct Postgres connection (ports
+5432/6543) is blocked on the VPN, but `supabase db query --linked` still works there
+because it goes over HTTPS.
 
 **Build health (2026-12-08, `SpeechRecorderUI/`):** `ng build` passes. The initial bundle
 is 910 kB (912.3 kB after the 2026-12-08 review shortcuts, skip reasons, prompt font and upload matching; 1.05 MB until the unused browser adaptors were removed, 2026-12-08), so the
@@ -413,7 +422,7 @@ S3-compatible endpoint (`https://<ref>.storage.supabase.co/storage/v1/s3`,
   - **Never upsamples** (decided 2026-10-29). The capture context runs at the microphone's own rate (`getSettings().sampleRate`), not the output device's, so the browser doesn't convert the input. That falls back to the default rate if the browser doesn't report it. Files are saved at the lower of that rate and the configured one, and each clip stores its true rate. The microphone and its rate are re-read for every recording, so a newly connected audio interface or a changed system rate is picked up on the next take. The browser uses the system's default input device; there's no microphone picker.
   - **Microphone details** (Record page button, `microphone-details-dialog`): a sanity check showing the input device, its reported rate, the capture rate, the saved format and rate, the channel count, and whether echo cancellation, noise suppression, and auto gain are really off (as the browser applied them). It warns when files are saved below the configured rate. "Check microphone" reads the details without recording.
   - **QUESTION:** a speaker whose microphone is below the configured rate produces lower-rate clips, so the dataset can have mixed rates. Block recording, flag those clips, or resample at export? (`audio-recorder.ts`)
-  - **TODO:** browser-level tests of capture and resampling (jsdom has no Web Audio). `encodeWav` is unit-tested, and its output was checked with Python's `wave` module and `afinfo`. The microphone details and the never-upsample rule are tested with a stubbed microphone and `AudioContext`.
+  - **Partly done (2026-12-08):** the Playwright tests record in Chromium with its fake microphone, so capture works end to end in a real browser. **TODO:** test resampling between real rates (jsdom has no Web Audio). `encodeWav` is unit-tested, and its output was checked with Python's `wave` module and `afinfo`. The microphone details and the never-upsample rule are tested with a stubbed microphone and `AudioContext`.
 - `injectSupabaseClientIfConfigured()` (`src/app/core/supabase/`) — the Supabase client when the community uses Supabase, otherwise `null`.
 
 **Record feature** (`src/app/features/record/`) — the full PRD 5.1 flow, modelled on CommonVoice:
@@ -753,8 +762,10 @@ are capped at 1 GB**.
 - ~~**TODO:** download the next clip while the current one is written into the zip (faster).~~
   **Done (2026-12-08):** up to 3 clips download at once, ahead of the one being written;
   they still go into the zip in order. Not timed against a real export.
-- **TODO:** zip downloads for S3/WebDAV/Google Drive need the broker's read path for those
-  backends (presigned links for S3; pass-through for WebDAV and Drive).
+- ~~**TODO:** zip downloads for S3/WebDAV/Google Drive need the broker's read path for those
+  backends (presigned links for S3; pass-through for WebDAV and Drive).~~ **Done:** every
+  backend has `readLinks` (presigned for S3, transfer links for WebDAV and Drive). Tried
+  live on S3 (2026-12-08); not yet on WebDAV or Drive.
 
 **Daily snapshot** (2026-12-02, `20261202130100_daily_snapshot.sql`). A Supabase Cron
 job (`daily-storage-snapshot`, 09:00 UTC) calls the broker's `snapshot` action through
@@ -989,13 +1000,12 @@ justifications for the tables now in the live database.
   are no QR codes for invites yet.
 - **There's no self-service password reset** (there's no email to send one to). People
   ask their coordinator for a reset link.
-- **Authorization is browser-side only.** Route guards protect navigation, not data;
-  RLS policies for future tables are still to be written.
 - **Auth0 and Google are not supported by Angular provider composition.** The no-op
   provider grants every role; what a production deployment with auth disabled should do
   still needs a human decision.
-- **The storage broker supports Supabase Storage, S3 and WebDAV so far** (Google Drive is
-  next); S3 and WebDAV haven't been tried live yet.
+- **The storage broker supports Supabase Storage, S3, WebDAV and Google Drive.** Each has
+  been tried live (S3 and Drive by us, WebDAV by Delasie). Exports' zips have only been
+  tried live on S3 and Supabase Storage.
 - **Without Supabase, prompts are mock data with no history**, so recorded and skipped
   prompts come back in later batches.
 - **Skips have no "suggested correction" field yet**, although `prompt_skip_record.suggestion` exists.
@@ -1014,7 +1024,9 @@ justifications for the tables now in the live database.
   padding (48rem for Record, 72rem for the data pages, 40rem for messages), and some
   stylesheets style bare `h2`s. There's no shared page-layout class yet.
 - **No i18n implementation** (explicitly out of scope for v1 per PRD).
-- **No GitHub-triggered prompt upload (PRD 5.2 Option B was not chosen), no dataset export generation.**
+- **No GitHub-triggered prompt upload** (PRD 5.2 Option B was not chosen).
+- **The docs site isn't hosted yet.** The app links to `https://speech-recorder.everyvoice.ca`
+  (`core/docs.ts`), which is planned but not set up.
 
 ---
 
@@ -1195,6 +1207,7 @@ justifications for the tables now in the live database.
 ### `src/app/core/storage/device-copy-storage-adaptor.ts`
 
 - ~~**TODO:** write the same per-clip JSON as the broker.~~ **Done (2026-12-08):** both use `clipMetadata` from `StorageAdaptor/src/clip-metadata.ts`.
+- **TODO:** tell the speaker when the device copy fails but the upload works (only the upload's failure is shown today).
 
 ### `src/app/core/services/clip.ts`
 
@@ -1249,7 +1262,7 @@ justifications for the tables now in the live database.
 
 ### `src/app/shared/audio-view/audio-view.ts`
 
-- **TODO:** use it in the Review page's clip player too (PRD 6.4).
+- ~~**TODO:** use it in the Review page's clip player too (PRD 6.4).~~ **Done (2026-12-08):** the Review page's waveform row (`clip-waveform.ts`).
 
 ### `src/app/features/record/record-page/record-page.ts`
 
@@ -1356,20 +1369,30 @@ justifications for the tables now in the live database.
 
 - ~~**TODO:** should constructor errors be thrown or handled by the caller?~~ **Resolved:** neither. Failures become an error status that saves and `healthCheck()` report (shown by the storage status indicator), and `healthCheck()` re-checks so the adaptor can recover. Unknown failures (network/CORS, 5xx) now map to `connection_failed` instead of leaving saves waiting forever.
 - ~~**TODO:** get the token (token auth).~~ **Removed for now:** the stub sent an empty bearer token. Replaced by a TODO in the constructor to add token auth, so passwords needn't sit in the public config.
+- **TODO** (`StorageAdaptor/src/webdav-folder.ts`, reworded 2026-12-09): token auth only if a WebDAV server requires it. The password is now a broker secret, not in the public config, so it's no longer needed to keep it private.
 - ~~**FIXME:** servers without LOCK support get no protection against a metadata write from another tab or device.~~ **Gone (2026-12-08):** the adaptor and its per-speaker file were removed; the broker writes one JSON file per clip.
 
 ### `StorageAdaptor/src/config.ts`
 
 - ~~**QUESTION:** the WebDAV username/password are read from the public community config.~~ **Resolved (2026-12-02):** no storage settings are read from the public config any more; WebDAV will sit behind the storage broker, with its credentials as broker secrets.
 
+### `src/app/core/docs.ts`
+
+- **TODO:** the docs site isn't hosted at `https://speech-recorder.everyvoice.ca` yet (planned 2026-12-02), so the app's links to it don't work.
+
+### `src/app/core/services/audio-recorder.ts` and `audio-recorder.spec.ts`
+
+- **QUESTION:** a speaker whose microphone is below the configured rate produces lower-rate clips, so the dataset can have mixed rates. Block recording, flag those clips, or resample at export?
+- **TODO:** test resampling between real rates in a browser (capture itself is covered by the Playwright tests since 2026-12-08).
+
 ### Previously listed, no longer tagged in code
 
 These items appeared in the previous version of this list, but their comments are no longer in the code. They're kept here so they aren't lost, since the work is still outstanding:
 
-- Data APIs and Supabase RLS must enforce the same authorization as the route guards (was `authentication-state.service.ts`).
+- ~~Data APIs and Supabase RLS must enforce the same authorization as the route guards (was `authentication-state.service.ts`).~~ **Resolved:** all 12 tables have row-level security, the Edge Functions check roles themselves, and since 2026-12-08 the database tests in CI check some of the policies (prompt uploads, skips).
 - ~~Should coordinators, reviewers, or operators also be allowed to record?~~ **Resolved (2026-12-02):** only speakers record, which is what `authorization-policy.ts` already enforces. Someone who needs to record as well gets the speaker role too.
 - ~~Password reset and OAuth on the login page.~~ **Resolved:** coordinator reset links replace email resets. OAuth remains a possible add-on (see §2).
-- Browser clients must only use a Supabase anon/publishable key, and coordinator user administration needs a server-side/Edge Function path with the service-role key (was `StorageAdaptor/src/auth/types.ts`).
+- ~~Browser clients must only use a Supabase anon/publishable key, and coordinator user administration needs a server-side/Edge Function path with the service-role key (was `StorageAdaptor/src/auth/types.ts`).~~ **Resolved:** the browser only has the publishable key; account administration goes through the `accounts` Edge Function, and storage through the `storage` broker, both with the service-role key on the server.
 - `ConfigService` config was hardcoded (was `config.ts`). **Resolved:** config is now fetched at runtime.
 
 ### `supabase/migrations/20261028120100_create_prompt_and_clip_tables.sql`
@@ -1387,9 +1410,29 @@ These items appeared in the previous version of this list, but their comments ar
 
 ## 5. Top open questions needing a human decision
 
-Ranked by how much they block the Supabase + S3 MVP:
+**Open (2026-12-09)**, most consequential first. Each is also listed by file in §4.
 
-1. **Direction decided (2026-12-02): a storage broker Edge Function (§3); not built yet.** **S3 (and WebDAV) credentials are exposed to the browser.** The S3 adaptor runs client-side with
+1. **Mixed sample rates.** A speaker whose microphone runs below `recording.sampling_rate`
+   produces lower-rate clips (audio is never upsampled), so a dataset can mix rates.
+   Block recording, flag those clips in review, or resample at export? (`audio-recorder.ts`)
+2. **A deployment without sign-in.** With `authentication: { type: none }` the no-op
+   provider grants every role and recordings stay in memory. Should production builds
+   refuse that config, or is it fine as a demo mode? (§2)
+3. **Where the docs site is hosted.** The app already links to
+   `https://speech-recorder.everyvoice.ca` (`core/docs.ts`).
+4. **Required skip reasons.** Should choosing a reason be required when the config lists
+   some? Optional for now. (`skip-prompt.ts`)
+5. **The storage status icon.** Should it turn red when the audio saved but the clip
+   record didn't, and is a toolbar icon for everyone right? (`storage-status.ts`)
+6. **CI in CLAUDE.md.** CLAUDE.md says not to add CI, but the team now relies on two
+   workflows. Update CLAUDE.md (and the ADR) to say so?
+7. Smaller ones: the precision of hours on My activity (`format-duration.ts`), ranking
+   reviewers without assignments (`admin-analytics.ts`), and the "Accept" / "Submit
+   recordings" button names (`recording-controls.ts`).
+
+**Earlier (all resolved)**, ranked by how much they blocked the Supabase + S3 MVP:
+
+1. ~~**S3 (and WebDAV) credentials are exposed to the browser.**~~ **Resolved (2026-12-02 to 2026-12-08):** the storage broker Edge Function is built and holds every backend's credentials as secrets; the browser gets only short-lived links. Original text: The S3 adaptor runs client-side with
    `access_key_id`/`secret_access_key` read from `community-config.yaml`, which the app
    fetches publicly. Any visitor could read the bucket keys. Before the MVP ships, audio
    uploads need per-user credentials. Options: Supabase Storage's S3-compatible endpoint
@@ -1398,3 +1441,26 @@ Ranked by how much they block the Supabase + S3 MVP:
    This choice also determines how RLS ties clip objects to `auth.users.id`.
 2. ~~**Role matrix for recording.** Can non-speaker roles record?~~ **Resolved (2026-12-02):** no, only speakers record (§3).
 3. ~~**Export flow: in-app vs. external (Q6).**~~ **Resolved (2026-12-02):** in the app (§3).
+
+---
+
+## 6. Suggested next steps (2026-12-09)
+
+1. **Check the first daily snapshot on S3** (2026-12-09, 09:00 UTC) in the broker's logs
+   and the bucket's `metadata/` folder. It's the only part of the S3 backend that lists
+   and deletes, and it hasn't run yet.
+2. **Decide the open questions in §5**, above all mixed sample rates, which affects the
+   data itself.
+3. **Get ready for a pilot community:**
+   - decide where the app and the docs site are hosted (the repo has a container build,
+     `Dockerfile` and `compose.yaml`, and the docs site in `docs/`);
+   - walk through `docs/docs/supabase-setup.md` on a fresh Supabase project, as a new
+     operator would, and fix what's unclear;
+   - try a zip export on WebDAV and Google Drive (only S3 and Supabase Storage so far).
+4. **Usability with real speakers and reviewers**: one recording session and one review
+   session, then adjust. Their feedback should drive what's built next, rather than the
+   items in §2.
+5. **Smaller follow-ups**, when convenient: tell speakers when the device copy fails
+   (`device-copy-storage-adaptor.ts`); time an upload batch and a large export; a shared
+   page-layout class (§2); storage status icon tests.
+6. **Clean-up:** delete merged branches (locally, and `dev.ap/fix-supabase-ci` on GitHub).

@@ -36,8 +36,10 @@ export class WebDAVFolder {
 
   /** @throws if the client can't be created (e.g. a malformed end point). */
   constructor(private readonly config: WebDAVFolderConfig) {
-    // TODO: support token auth (a token generator URL that returns a short-lived token),
-    // so communities don't have to put a password in the public community config.
+    // The password is a storage broker secret, not in the public community config
+    // (2026-12-02), so token auth (a URL returning a short-lived token) is no longer
+    // needed to keep it private.
+    // TODO: support token auth if a WebDAV server requires it.
     let connectionOptions: WebDAVClientOptions = { authType: AuthType.None };
     if (config.username && config.password) {
       connectionOptions = {

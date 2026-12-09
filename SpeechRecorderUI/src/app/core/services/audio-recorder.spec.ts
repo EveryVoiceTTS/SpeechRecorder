@@ -7,7 +7,10 @@ import { AudioRecorderService } from './audio-recorder';
  * jsdom has no microphone or Web Audio, so these tests stand in a microphone
  * reporting `settings`, and an AudioContext that runs at whatever rate it's
  * asked for (or 44100 by default, like a typical output device).
- * TODO: test capture and resampling in a real browser.
+ * Capture in a real browser is covered by the Playwright tests (e2e/), with
+ * Chromium's fake microphone.
+ * TODO: test resampling between real rates (e.g. a 44.1 kHz microphone saved
+ * at 48 kHz) in a browser; the fake microphone runs at one rate.
  */
 function fakeMicrophone(settings: MediaTrackSettings, label = 'Test Interface') {
   const stop = vi.fn();
