@@ -1098,6 +1098,9 @@ justifications for the tables now in the live database.
   Pages (2026-12-09), but Pages has to be switched on for the repository and
   everyvoice.ca needs the CNAME record before `https://speech-recorder.everyvoice.ca`
   (linked from `core/docs.ts`) works.
+- **The docs site says it's under construction**: an announcement bar on every page
+  that can't be closed (`docs/docusaurus.config.ts`, 2026-12-09). **TODO:** remove it
+  once SpeechRecorder is ready for communities to use.
 
 ---
 

@@ -47,6 +47,14 @@ const config: Config = {
   ],
 
   themeConfig: {
+    // Shown on every page until the first release (added 2026-12-09).
+    // TODO: remove once SpeechRecorder is ready for communities to use.
+    announcementBar: {
+      id: "under-construction",
+      content:
+        "🚧 SpeechRecorder and this documentation are under construction. Things may change or not work yet.",
+      isCloseable: false,
+    },
     colorMode: {
       respectPrefersColorScheme: true,
     },
