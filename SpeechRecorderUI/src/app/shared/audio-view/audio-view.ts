@@ -24,8 +24,8 @@ const QUIET_LEVEL = 0.1;
  * horizontal lines, hiss as haze across the top). A sentence below says the
  * same in words, for screen readers and anyone unsure how to read them.
  *
- * Used on the Record page after each take.
- * TODO: use it in the Review page's clip player too (PRD 6.4).
+ * Used on the Record page after each take, and on the Review page in a
+ * clip's waveform row (`ClipWaveform`, 2026-12-08).
  */
 @Component({
   selector: 'app-audio-view',
