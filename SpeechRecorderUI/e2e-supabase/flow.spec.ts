@@ -48,7 +48,7 @@ test('a reviewer marks a clip valid and sees its waveform', async ({ page }) => 
 
   const firstClip = page.locator('tr.mat-mdc-row:not(.review-page__waveform-row)').first();
   await expect(firstClip).toBeVisible();
-  const valid = firstClip.getByRole('button', { name: 'Valid' });
+  const valid = firstClip.getByRole('button', { name: 'Valid', exact: true });
   await valid.click();
   await expect(valid).toHaveAttribute('aria-pressed', 'true');
 
