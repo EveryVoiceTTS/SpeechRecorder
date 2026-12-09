@@ -17,9 +17,10 @@ const CLOCK_INTERVAL_MS = 250;
  * one line for a message under it and the buttons below that. So nothing on
  * the page moves when recording starts or stops.
  *
- * QUESTION: PRD 5.1 step 7 calls the per-prompt button "Submit", but step 9
- * also has the speaker submit the whole batch. To keep the two apart, the
- * per-prompt button is "Accept" and the batch button is "Submit recordings".
+ * PRD 5.1 step 7 calls the per-prompt button "Submit", but step 9 also has
+ * the speaker submit the whole batch. To keep the two apart, the per-prompt
+ * button is "Accept" and the batch button is "Submit recordings" (confirmed
+ * 2026-12-09; the PRD's wording could be updated to match).
  */
 @Component({
   selector: 'app-recording-controls',

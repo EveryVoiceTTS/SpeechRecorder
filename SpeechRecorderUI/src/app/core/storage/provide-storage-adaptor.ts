@@ -31,7 +31,9 @@ export function provideStorageAdaptor(): EnvironmentProviders {
             : new MemoryStorageAdaptor(!environment.production);
 
         const deviceCopy = inject(DeviceCopyService);
-        return new DeviceCopyStorageAdaptor(remote, deviceCopy.active);
+        return new DeviceCopyStorageAdaptor(remote, deviceCopy.active, (error) =>
+          deviceCopy.reportResult(error),
+        );
       },
     },
   ]);

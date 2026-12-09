@@ -47,7 +47,8 @@ recording:
 ##     a Supabase Edge Function whose secrets choose the bucket or service.
 ##     See "Setting up Supabase" in the docs site (docs/).
 ##   - Without it (`authentication: { type: none }`, development only),
-##     recordings are kept in memory and gone on reload.
+##     recordings are kept in memory and gone on reload. Production builds
+##     refuse to start with it, and link to the setup guide.
 ##
 ## device_copy: also save each recording to a folder on the speaker's computer.
 ##   off      - never (the default).

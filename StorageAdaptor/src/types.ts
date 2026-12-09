@@ -57,10 +57,22 @@ export interface ExportZipPlan {
   estimatedBytes: number;
 }
 
+/** How many of an export's clips are at one sample rate (Hz). */
+export interface SampleRateCount {
+  sample_rate: number;
+  clip_count: number;
+}
+
 export interface ExportResult {
   /** The export's folder, relative to the storage root. */
   folder: string;
   clipCount: number;
+  /**
+   * How many clips there are at each sample rate, highest first (2026-12-09).
+   * More than one means the dataset mixes rates. Missing from brokers older
+   * than that.
+   */
+  sampleRates?: SampleRateCount[];
   /** The metadata files written to storage, with short-lived download links. */
   files: { name: string; url: string }[];
   /** Present when `zipLayout` was given and some clips matched. */
@@ -83,6 +95,8 @@ export interface ExportManifest {
   created_at: string;
   initiated_by: { id: string; display_name: string };
   clip_count: number;
+  /** Missing from exports made before 2026-12-09. */
+  sample_rates?: SampleRateCount[];
   storage_folder: string;
   zip_layout: ZipLayout | null;
   filters: {

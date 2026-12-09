@@ -12,10 +12,9 @@
 
 -- A person's display name, for reviewers and coordinators (null otherwise).
 --
--- QUESTION: create_profile_for_new_user() sets a new account's display name
--- to its email address, so reviewers effectively see emails until display
--- names are changed. Should coordinators set one when creating users, or
--- should the default be something else?
+-- create_profile_for_new_user() set a new account's display name to its email
+-- address here. Resolved later: invited people get the display name the
+-- coordinator chose (20261104120000_accounts.sql).
 create function public.display_name_of(p_id uuid)
 returns text
 language sql

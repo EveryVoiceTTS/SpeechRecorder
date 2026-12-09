@@ -7,6 +7,7 @@ import { parseCommunityConfig } from '@speech-recorder/storage-adaptor';
 import { environment } from '@/environments/environment';
 import type { CommunityConfig, AuthConfig, StorageConfig } from '../models/config';
 import { applyPromptFont } from '../prompt-font';
+import { refuseNoSignInInProduction } from '../startup-error';
 
 const DEV_CONFIG_KEY = 'speechrecorder.dev.communityConfigPath';
 
@@ -36,6 +37,7 @@ export class ConfigService {
 
     parseResult.match(
       (parsed) => {
+        refuseNoSignInInProduction(parsed.authentication.type, environment.production);
         this.config = { community: parsed.community, recording: parsed.recording };
         this.authConfig = parsed.authentication;
         this.storageConfig = parsed.storage;

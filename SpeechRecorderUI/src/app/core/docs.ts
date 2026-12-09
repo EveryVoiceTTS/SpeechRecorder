@@ -1,7 +1,9 @@
 /**
  * Where the SpeechRecorder documentation (the `docs/` Docusaurus site) lives.
  *
- * TODO: the site isn't hosted at this address yet (planned, 2026-12-02).
+ * Published to GitHub Pages by `.github/workflows/docs.yml` (decided 2026-12-09).
+ * TODO: live once Pages is switched on for the repository and everyvoice.ca has the
+ * CNAME record (see the workflow).
  */
 export const DOCS_URL = 'https://speech-recorder.everyvoice.ca';
 

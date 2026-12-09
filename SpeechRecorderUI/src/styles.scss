@@ -135,3 +135,21 @@ body {
 .mat-mdc-input-element.prompt-text {
   font-family: var(--app-prompt-font, 'BC Sans'), 'BC Sans', 'Noto Sans', sans-serif;
 }
+
+// Shown in place of the app when it can't start (`core/startup-error.ts`), so
+// plain HTML rather than Material components.
+.startup-error {
+  max-width: 40rem;
+  margin: 4rem auto;
+  padding: 0 1.5rem;
+  font: var(--mat-sys-body-large);
+  color: var(--mat-sys-on-surface);
+
+  h1 {
+    font: var(--mat-sys-headline-small);
+  }
+
+  a {
+    color: var(--mat-sys-primary);
+  }
+}

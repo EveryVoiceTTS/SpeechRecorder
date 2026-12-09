@@ -55,7 +55,10 @@ async function render(result: ExportResult | Error, available = true) {
 
 describe('ExportPage', () => {
   it('explains that exporting needs Supabase', async () => {
-    const { element } = await render({ folder: '', clipCount: 0, files: [] }, false);
+    const { element } = await render(
+      { folder: '', clipCount: 0, sampleRates: [], files: [] },
+      false,
+    );
     expect(element.textContent).toContain('Exporting needs a Supabase project');
   });
 
@@ -63,6 +66,10 @@ describe('ExportPage', () => {
     const { element, exportDataset, clickCreate } = await render({
       folder: 'exports/2026-12-02T10-00-00-000Z',
       clipCount: 3,
+      sampleRates: [
+        { sample_rate: 48000, clip_count: 2 },
+        { sample_rate: 44100, clip_count: 1 },
+      ],
       files: [{ name: 'metadata.psv', url: 'https://signed/metadata.psv' }],
     });
 
@@ -75,6 +82,8 @@ describe('ExportPage', () => {
       speakerIds: [],
     });
     expect(element.textContent).toContain('Exported 3 clips');
+    // Mixed rates are pointed out (decided 2026-12-09).
+    expect(element.textContent).toMatch(/2 at 48,000 Hz,\s+1 at 44,100 Hz\./);
     // One button downloads all the metadata files, instead of a link for each.
     expect(element.querySelector('a[href="https://signed/metadata.psv"]')).toBeNull();
     const download = Array.from(element.querySelectorAll('button')).find((b) =>
@@ -87,6 +96,7 @@ describe('ExportPage', () => {
     const { element, exportDataset, clickCreate, tick } = await render({
       folder: 'exports/2026-12-02T10-00-00-000Z',
       clipCount: 1,
+      sampleRates: [],
       files: [],
       zip: {
         layout: 'flat',
@@ -107,6 +117,7 @@ describe('ExportPage', () => {
     const { exportDataset, clickCreate, tick } = await render({
       folder: 'x',
       clipCount: 0,
+      sampleRates: [],
       files: [],
     });
 
@@ -118,13 +129,23 @@ describe('ExportPage', () => {
   });
 
   it('says when nothing matches', async () => {
-    const { element, clickCreate } = await render({ folder: 'x', clipCount: 0, files: [] });
+    const { element, clickCreate } = await render({
+      folder: 'x',
+      clipCount: 0,
+      sampleRates: [],
+      files: [],
+    });
     await clickCreate();
     expect(element.textContent).toContain('No clips match these choices');
   });
 
   it('fills in the form from an earlier export', async () => {
-    const { fixture } = await render({ folder: 'exports/x', clipCount: 0, files: [] });
+    const { fixture } = await render({
+      folder: 'exports/x',
+      clipCount: 0,
+      sampleRates: [],
+      files: [],
+    });
     const component = fixture.componentInstance;
     component['useFilters']({
       created_at: '2026-12-08T10:00:00.000Z',

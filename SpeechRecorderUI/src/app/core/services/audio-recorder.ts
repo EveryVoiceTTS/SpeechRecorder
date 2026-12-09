@@ -259,12 +259,18 @@ function createCaptureContext(stream: MediaStream): AudioContext {
 }
 
 /**
- * QUESTION: because audio is never upsampled, a speaker whose microphone runs
- * below the configured rate produces clips at a lower rate than everyone else
- * (each clip_record stores its true rate). Should recording be blocked in that
- * case, should clips be flagged for review, or should export resample to one
- * rate?
+ * Whether recordings are saved below the community's rate, because the
+ * microphone's rate is lower (audio is never upsampled).
+ *
+ * Decided 2026-12-09: such a speaker can still record, so a dataset can mix rates
+ * (each clip_record stores its true rate). The Record page tells the speaker, and
+ * the Export page lists how many clips there are at each rate, so the coordinator
+ * knows before training; EveryVoice resamples when preprocessing.
  */
+export function savedBelowConfiguredRate(info: MicrophoneInfo | null): boolean {
+  return info !== null && info.savedSampleRate < info.configuredSampleRate;
+}
+
 function describeMicrophone(
   stream: MediaStream,
   context: AudioContext,

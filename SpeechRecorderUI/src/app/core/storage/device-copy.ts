@@ -20,6 +20,7 @@ export class DeviceCopyService {
   readonly supported = typeof window !== 'undefined' && 'showDirectoryPicker' in window;
 
   private readonly chosen = signal(readPreference());
+  private readonly failure = signal<string | null>(null);
 
   /** Whether the speaker has turned the copy on (only meaningful when `optional`). */
   readonly enabled = this.chosen.asReadonly();
@@ -28,6 +29,16 @@ export class DeviceCopyService {
   readonly active = computed(
     () => this.supported && (this.mode === 'always' || (this.mode === 'optional' && this.chosen())),
   );
+
+  /** Why the last save's copy on this device failed, or null if it didn't. */
+  readonly lastFailure = this.failure.asReadonly();
+
+  /** Called by the storage adaptor after each save. */
+  reportResult(error: unknown): void {
+    this.failure.set(
+      error === null ? null : error instanceof Error ? error.message : String(error),
+    );
+  }
 
   setEnabled(enabled: boolean): void {
     this.chosen.set(enabled);

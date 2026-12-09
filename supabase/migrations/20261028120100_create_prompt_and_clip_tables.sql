@@ -61,8 +61,9 @@ create table public.prompt (
   retired_by uuid references public.profile (id),
   retired_reason text,
 
-  -- QUESTION: is an external id unique within a dataset? Assumed yes, since a
-  -- duplicate couldn't be linked back unambiguously. Multiple NULLs are allowed.
+  -- An external id is unique within a dataset, since a duplicate couldn't be
+  -- linked back unambiguously; re-uploads match on it (2026-12-08). Multiple
+  -- NULLs are allowed.
   constraint prompt_external_id_unique_per_dataset
     unique (dataset_id, external_id),
 

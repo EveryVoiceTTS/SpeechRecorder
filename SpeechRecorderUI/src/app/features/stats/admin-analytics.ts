@@ -71,10 +71,10 @@ export class AdminAnalytics {
     params: () => (this.available && this.showPeople() ? true : undefined),
     loader: () => this.stats.reviewerStats(),
   });
-  // QUESTION: the spec asked for "reviewed / assigned" per reviewer, but clips
-  // aren't assigned; everyone reviews from one shared queue. Decided
-  // (2026-10-30) to rank reviewers by reviews submitted and show the shared
-  // backlog once. Revisit if review assignments are ever added.
+  // The spec asked for "reviewed / assigned" per reviewer, but clips aren't
+  // assigned; everyone reviews from one shared queue. Decided (2026-10-30,
+  // confirmed 2026-12-09) to rank reviewers by reviews submitted and show the
+  // shared backlog once. Revisit only if a community asks for assignments.
   private readonly backlog = resource({
     params: () => (this.available && this.showPeople() ? true : undefined),
     loader: () => this.stats.reviewBacklog(),
