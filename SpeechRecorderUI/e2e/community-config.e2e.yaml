@@ -1,0 +1,18 @@
+# The community config the browser tests run with (see fixtures.ts): no
+# sign-in, so recordings are kept in memory and the mock prompts are used.
+community:
+  name: 'E2E Community'
+  language_code: xyz
+  contact_email: e2e@example.com
+
+recording:
+  min_clip_duration_ms: 1000
+  max_clip_duration_ms: 15000
+  sampling_rate: 48000
+  skip_reasons:
+    - The prompt has a mistake in it
+    - I don't know how to say it
+  allow_other_skip_reason: true
+
+authentication:
+  type: none

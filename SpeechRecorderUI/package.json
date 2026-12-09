@@ -8,6 +8,8 @@
     "postbuild": "node scripts/write-third-party-notices.mjs",
     "watch": "ng build --watch --configuration development",
     "test": "ng test",
+    "e2e": "playwright test",
+    "e2e:supabase": "playwright test --config playwright.supabase.config.ts",
     "postinstall": "npm run build --prefix ../StorageAdaptor"
   },
   "private": true,
@@ -36,6 +38,7 @@
     "@angular/build": "^22.2.7",
     "@angular/cli": "^22.2.7",
     "@angular/compiler-cli": "^22.2.6",
+    "@playwright/test": "1.65.2",
     "@types/wicg-file-system-access": "^2023.10.7",
     "@vitest/coverage-v8": "^4.1.12",
     "concurrently": "^10.0.4",
