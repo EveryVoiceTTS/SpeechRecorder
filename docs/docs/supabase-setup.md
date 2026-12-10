@@ -5,7 +5,7 @@ title: Setting up Supabase
 
 # Setting up Supabase
 
-Each SpeechRecorder deployment needs its own Supabase project, which provides
+Each EveryVoice SpeechRecorder deployment needs its own Supabase project, which provides
 user accounts (Supabase Auth) and the application database (prompts, clip
 records, skips, and review decisions). Audio itself is stored by the storage
 backend chosen in `community-config.yaml`, not in the database.
@@ -13,18 +13,42 @@ backend chosen in `community-config.yaml`, not in the database.
 This guide creates a new project, applies the schema, and connects the app to
 it.
 
+## Pricing
+
+The EveryVoice SpeechRecorder software is free, open-source software distributed under an MIT license.
+Hosting the site, could incur costs, however we have tried to design the site to be inexpensive to run.
+As of writing (December 2026), many sites will be able to simply use the Supabase
+**Free** plan. It includes, per project, a 500 MB database, 1 GB of file storage,
+5 GB of data transfer ("egress") a month and 500,000 Edge Function calls a month,
+which is plenty for accounts, prompts and review decisions.
+
+Two limits are worth knowing about:
+
+- **Free projects are paused after a week of inactivity.** A paused site stops
+  working until someone restores the project from the Supabase dashboard. If
+  speakers might go more than a week without recording, consider a paid plan. Alternatively,
+  the Supabase administrator could go into the Supabase dashboard and restart the project after
+  a week of inactivity.
+- **Recordings are large.** At 44.1 kHz, 1 GB holds only about three hours of
+  audio, and downloading a large export can use up the month's egress. Keep
+  recordings in Supabase Storage only for small or trial projects, save them
+  elsewhere (see [Storage options](./storage.md), or upgrade to the Supabase Pro plan).
+
+The **Pro** plan (from US$25 a month) is never paused, and includes 8 GB of
+database disk, 100 GB of file storage (around 300 hours of audio at 44.1 kHz) and
+250 GB of egress a month. Its spend cap is on by default: usage beyond these
+amounts is limited rather than charged, unless you turn the cap off.
+
+Prices and limits change: check [Supabase's pricing page](https://supabase.com/pricing)
+before choosing.
+
 ## Before you start
 
-- **Supabase CLI.** See the
-  [installation guide](https://supabase.com/docs/guides/local-development/cli/getting-started).
-  On macOS without Homebrew, download the `darwin_arm64` (Apple silicon) or
-  `darwin_amd64` archive from the
-  [CLI releases page](https://github.com/supabase/cli/releases), check it
-  against `checksums.txt`, and put the `supabase` binary on your `PATH`.
-- **Direct database access.** `supabase link` and `supabase db push` connect
-  to Postgres on ports 5432 and 6543. Some VPNs and firewalls block these
-  ports, which shows up as a `Connection timed out` error. Disconnect from the
-  VPN, or use a network that allows them.
+- **A Supabase account**, at [supabase.com](https://supabase.com).
+- **The Supabase CLI.** See Supabase's
+  [installation guide](https://supabase.com/docs/guides/local-development/cli/getting-started);
+  on macOS, `brew install supabase/tap/supabase`.
+- **A copy of this repository.** The commands below run from its root.
 
 ## 1. Create the project
 
@@ -76,7 +100,7 @@ plan, and this one runs once per sign-up, approval, or password reset.
 
 ## 4. Turn off self sign-up
 
-Users are created by a coordinator; people can't register themselves. Hosted
+Users are created by a [**coordinator**](./using/index.md#coordinator); people can't register themselves. Hosted
 Supabase projects allow sign-up by default, and the app's publishable key is
 public (it's in `community-config.yaml`), so leaving sign-up on would let
 anyone create an account and receive a speaker profile.
@@ -91,7 +115,7 @@ configures a local Supabase stack unless it's pushed with
 ## 5. Create the first coordinator
 
 The first coordinator is set up by hand. Everyone else is invited from the app (see
-step 9).
+[People and activity](./using/people-and-activity.md)).
 
 1. In the dashboard, go to **Authentication → Users → Add user** and create
    the account with an email and password. A database trigger automatically
@@ -121,291 +145,29 @@ authentication:
 
 :::warning
 
-Never put the **secret** (service-role) key in `community-config.yaml`. The
-file is served publicly, and the secret key bypasses every access rule in the
-database.
+Never put the **secret** (service-role) key in `community-config.yaml` or anywhere else public facing.
+The secret key bypasses every access rule in the database and should be kept very safe.
 
 :::
 
 ### Recording storage
 
-Recordings are saved through a second function, the **storage broker**
-(`supabase/functions/storage`). It holds the storage credentials, so they never
-reach the browser, and it only hands out upload links to signed-in speakers.
-It can save to Supabase Storage in the same project (the simplest choice), to
-any S3-compatible storage, to a WebDAV server, or to a coordinator's Google
-Drive (see below).
+Then choose where recordings are saved, and deploy the storage broker: see
+[Storage options](./storage.md). Supabase Storage in this same project is the
+simplest choice.
 
-#### Supabase Storage
+If the app shows **"The app couldn't start"**, its `community-config.yaml` is
+missing or invalid, or (in a production build) has no `authentication` block: the
+message says which. Production builds won't run without sign-in, because
+recordings would only be kept in the browser's memory.
 
-1. In the dashboard, go to **Storage → New bucket** and create a **private**
-   bucket, for example `recordings`.
-2. Tell the broker which bucket to use, and the folder (prefix) inside it that
-   holds this community's recordings:
+## 7. Load prompts and invite people
 
-   ```bash
-   supabase secrets set STORAGE_BACKEND=supabase STORAGE_BUCKET=recordings STORAGE_PREFIX=my-community
-   supabase functions deploy storage --use-api
-   ```
+Sign in as the coordinator, then:
 
-#### S3-compatible storage
+1. Load prompts on the **Prompts** page: see
+   [Managing prompts](./using/managing-prompts.md).
+2. Invite [**speakers**](./using/index.md#speaker) and [**reviewers**](./using/index.md#reviewer) from the **Admin** page: see
+   [People and activity](./using/people-and-activity.md).
 
-The broker can instead save to AWS S3, or to any storage with an S3-compatible
-API (for example Backblaze B2, Cloudflare R2, MinIO, or Supabase Storage's own
-S3 endpoint). The browser uploads and plays recordings through short-lived
-links, so the audio doesn't pass through the broker.
-
-1. Create a **private** bucket, and an access key that can read, write, list and
-   delete in it.
-2. Allow this site's address to `PUT` and `GET` in the bucket's **CORS** settings
-   (Supabase's S3 endpoint already allows this).
-3. Give the broker the details:
-
-   ```bash
-   supabase secrets set STORAGE_BACKEND=s3 STORAGE_BUCKET=recordings STORAGE_PREFIX=my-community \
-     S3_REGION=<region> S3_ACCESS_KEY_ID=<key id> S3_SECRET_ACCESS_KEY=<secret>
-   # STORAGE_PREFIX may use letters, digits, - _ . and /; anything else becomes _.
-   # Leave S3_ENDPOINT out for AWS; set it for other providers, for example
-   # https://<ref>.storage.supabase.co/storage/v1/s3 for Supabase's S3 endpoint.
-   supabase secrets set S3_ENDPOINT=<endpoint>
-   supabase functions deploy storage --use-api
-   ```
-
-#### WebDAV
-
-The broker can also save to a WebDAV server, such as Nextcloud or ownCloud.
-WebDAV has no short-lived links, so recordings pass through the broker on their
-way in and out; the server doesn't need any browser (CORS) settings.
-
-1. Create an account (or an app password, where the server offers them) that can
-   write to the community's folder.
-2. Give the broker the details. `STORAGE_PREFIX` is the folder on the server:
-
-   ```bash
-   supabase secrets set STORAGE_BACKEND=webdav STORAGE_PREFIX=speech-recorder/my-community \
-     WEBDAV_URL=https://cloud.example.org/remote.php/dav/files/<user> \
-     WEBDAV_USERNAME=<user> WEBDAV_PASSWORD=<app password>
-   supabase functions deploy storage --use-api
-   ```
-
-#### Google Drive
-
-The broker can save recordings to a folder in a coordinator's Google Drive. A
-coordinator connects their Drive once, from the Admin page; the broker keeps the
-connection (encrypted, in the project's Vault) and nobody else needs a Google
-account. Uploads go straight to Google; playback and zips pass through the
-broker.
-
-The app only asks for access to **files it creates**, so it can't see anything
-else in that Drive. Recordings count against that account's storage.
-
-First, create a Google Cloud project and a sign-in client for the broker, at
-[console.cloud.google.com](https://console.cloud.google.com):
-
-1. **Create a project**: open the project picker at the top, then **New project**.
-2. **Turn on the Drive API**: **APIs & Services → Library**, search for
-   **Google Drive API**, and press **Enable**.
-3. **Set up the sign-in screen**: **Google Auth Platform** (called **OAuth
-   consent screen** in older consoles):
-   - **Branding**: an app name (for example "Speech Recorder") and a support email.
-   - **Audience**: **External**. Then **Publish app**, so it's **In production**.
-     While it's still in "Testing", only the test users you list can connect,
-     and the connection stops working after 7 days.
-   - **Data access**: **Add or remove scopes**, and add
-     `https://www.googleapis.com/auth/drive.file`. Google treats this scope as
-     non-sensitive, so the app shouldn't need Google's review.
-4. **Create the client**: **Clients → Create client**, type **Web application**.
-   Under **Authorized redirect URIs**, add the broker's address:
-
-   ```text
-   https://<project-ref>.supabase.co/functions/v1/storage/drive-callback
-   ```
-
-   Then copy the **Client ID** and **Client secret**.
-
-Then give the broker the client, and the name of the folder to create in the
-coordinator's Drive:
-
-```bash
-supabase secrets set STORAGE_BACKEND=drive STORAGE_PREFIX="Speech Recorder - My Community" \
-  GOOGLE_CLIENT_ID=<client id> GOOGLE_CLIENT_SECRET=<client secret>
-supabase functions deploy storage --use-api
-```
-
-Finally, sign in to the app as a coordinator and go to **Admin → Google Drive →
-Connect Google Drive**. Pick the Google account to save to and allow access. The
-folder appears at the top of that account's Drive. Until this is done, speakers
-can't save recordings.
-
-- Don't move or delete the folder; it can be shared with other people in Drive
-  as usual.
-- To switch accounts, press **Connect a different account**. The new account
-  gets a new, empty folder; recordings already saved stay in the old one.
-  Connecting the same account again keeps its folder.
-- If access is removed (in the account's Google settings, or because the account
-  wasn't used for six months), the Admin page says so; connect again.
-
-#### The app's settings
-
-There's nothing to add to `community-config.yaml`: with Supabase sign-in, the app
-always saves through the broker. Storage credentials never go in that file, since
-it's public. Its only storage setting is whether speakers also keep a copy on their
-own computer (Chrome and Edge only):
-
-```yaml
-storage:
-  device_copy: optional # off (default), optional (speakers choose), or always
-```
-
-Each recording is saved as `<prefix>/recordings/<prompt id>/<clip id>.wav`, with a
-`<clip id>.json` file beside it describing what was recorded (the prompt text, its
-language, dataset and category, the speaker's id, the date, and the audio format).
-The JSON file is always written before the audio, so the folder makes sense on its
-own, even without this app.
-
-Recordings are large: about 5 MB per minute at 44.1 kHz and 11.5 MB per minute
-at 96 kHz. Check your Supabase plan's storage allowance.
-
-#### Daily snapshot
-
-Some of what describes the recordings lives only in the database: review
-decisions, corrected text, and the names behind speaker ids. So that the storage
-folder stays usable even if this site goes away, the broker writes a snapshot of
-it every day at 09:00 UTC to `<prefix>/metadata/snapshot-<date>/`, and keeps the
-last 30. The schedule is created by the migrations; it needs a shared secret,
-set once:
-
-1. Make up a long random secret, for example with `openssl rand -hex 32`, and
-   give it to the broker:
-
-   ```bash
-   supabase secrets set SNAPSHOT_SECRET=<the secret>
-   ```
-
-2. In the dashboard's **SQL Editor**, store the project's URL and the same
-   secret in Vault, where the scheduled job reads them:
-
-   ```sql
-   select vault.create_secret('https://<ref>.supabase.co', 'project_url');
-   select vault.create_secret('<the secret>', 'snapshot_secret');
-   ```
-
-The storage root also gets a `README.txt` describing its folders, for anyone who
-finds the files without this app.
-
-To check that the last snapshot worked, look for today's folder in your storage, or
-run this in the **SQL Editor** (the database keeps responses for about six hours):
-
-```sql
-select status_code, content, error_msg, created
-from net._http_response order by created desc limit 5;
-```
-
-A `status_code` of 200 means the snapshot was written. An `error_msg` says why the
-request failed, for example a missing Vault secret.
-
-## 7. Load prompts
-
-Sign in to the app as the coordinator and open **Prompts** in the header. It's
-only shown to coordinators. Open the **Upload** tab, then:
-
-1. **Choose a file.** A `.txt` file has one prompt per line. A `.tsv`
-   (tab-separated) or `.psv` (pipe-separated) file has one prompt per row and a
-   header row with a `text` column, plus optional `secondary_text` and
-   `external_id` columns. There's no quoting, so prompts can contain commas and
-   quotes freely (but not the separator). CSV isn't supported; save as TSV
-   instead. Use `external_id` for an
-   identifier from another system, if you need to link recordings back to it.
-   The page shows how many prompts it found and previews the first few.
-2. **Describe the prompts.** Choose their language and dataset (a batch of
-   prompts, such as one file), and optionally a category (a theme or kind of
-   prompt, such as "numbers"). Each dropdown lets you create a new entry. A new
-   language needs its code (such as `crk`) and name. A new dataset or category
-   only needs a name: its id, used in exports, is made from the name ("Farm
-   Animals" becomes `farm-animals`) and never changes, even if you rename it.
-   If the name has no Latin letters, as in syllabics, you're asked for the id.
-3. Select **Add prompts**. Speakers can record them straight away.
-
-An `external_id` can only be used once in a dataset, so a corrected file can be
-uploaded again into the same dataset. The page lists, with a few examples, the
-prompts that are already there:
-
-- **Same `external_id` and same text:** left as they are.
-- **Same `external_id`, different text:** updated to the file's text if you
-  tick **Update these prompts**, and otherwise left as they are. Updating works
-  like editing a prompt (see below): recordings keep the text that was read.
-
-Prompts without an `external_id` are always added. A file that repeats an
-`external_id` is refused.
-
-The **Browse and edit** tab lists existing prompts, and can show only prompts speakers have skipped. Coordinators can edit a prompt's text
-and metadata, retire prompts with a reason or make them active again (one at a time, or
-several at once with one reason for all), change the language,
-dataset, or category of several prompts at once, and read speakers' skip reasons and
-suggested corrections. Editing the text of a prompt that has already been recorded or
-skipped retires it and creates a new, linked version, so speakers record the corrected
-text and existing recordings keep the text they were read from.
-
-The **Datasets** tab lists datasets. Coordinators can retire a dataset (or several at once)
-so none of its prompts are offered to speakers, and make it active again later; each
-prompt keeps its own status. Editing a dataset changes its name and source, and moves its
-prompts to a different language or category, or to a new one created just for that
-dataset. Other datasets aren't affected.
-
-You can also add rows with the dashboard's **Table Editor** or **SQL Editor**.
-Add them in this order, since each table refers to the ones before it:
-`language`, `category` (optional), `dataset`, then `prompt`. For example:
-
-```sql
-insert into public.language (id, display_name) values ('en', 'English');
-
-insert into public.dataset (id, name, created_by)
-select 'starter', 'Starter prompts', id
-from public.profile where username = 'coordinator@example.org';
-
-insert into public.prompt (text, language_id, dataset_id) values
-  ('The quick brown fox jumps over the lazy dog.', 'en', 'starter'),
-  ('How are you today?', 'en', 'starter');
-```
-
-## 8. Reviewers
-
-Give anyone who reviews recordings the `reviewer` role (see step 9). The **Review** page
-lists clips that haven't been reviewed yet. A reviewer marks each one **Valid** or
-**Invalid** (with an optional reason), or corrects its text to match what the speaker
-actually said, which marks it valid. Invalid clips are offered back to the speaker to
-record again and aren't exported. Reviewers can filter by language and speaker, and see
-who recorded and who reviewed each clip by **display name**, which coordinators choose
-when inviting someone (see step 9). Audio playback on the Review page isn't available
-yet.
-
-## 9. Adding people
-
-Coordinators manage people on the **Admin** page. No email is sent at any point.
-
-1. **Invite someone.** Enter their display name (shown to reviewers) and roles, and
-   choose how many days the link stays valid (7 by default). Copy the link that appears
-   and share it with that person, for example by text message or in person. It's shown
-   only once, because only a scrambled form of it is stored.
-2. **They create their account.** The link lets them choose a username and password.
-   Each link works once.
-3. **Approve them.** Their account waits as "Waiting for approval" until a coordinator
-   selects **Approve**, so a link that ends up with the wrong person can't be used to get
-   in. They can then sign in with their username.
-
-On the same page, coordinators can change someone's display name or roles, disable or
-re-enable an account (disabling signs the person out straight away, even if they're in
-the middle of using the app; their recordings are kept),
-cancel unused invites, and **create a password reset link** for someone who has forgotten
-their password. Reset links also work once, and expire after 24 hours.
-
-The available roles are `speaker`, `reviewer`, `coordinator`, and `operator`. There must
-always be at least one active coordinator, and coordinators can't remove their own
-coordinator role.
-
-## Later
-
-If email-based features are ever added (for example, Supabase's own password reset
-emails), add the deployed site's
-address under **Authentication → URL Configuration** (Site URL and Redirect
-URLs) so emailed links point to the right place.
+[Using the EveryVoice SpeechRecorder](./using/index.md) describes every page of the app.

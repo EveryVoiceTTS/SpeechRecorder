@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe } from '@angular/common';
+import { DatePipe } from '@angular/common';
 import {
   afterNextRender,
   Component,
@@ -10,6 +10,7 @@ import {
   viewChildren,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCardModule } from '@angular/material/card';
 import { provideNativeDateAdapter } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
@@ -25,13 +26,18 @@ import { MatTableModule } from '@angular/material/table';
 import { firstValueFrom } from 'rxjs';
 
 import { ReviewableClip, ReviewInput, ReviewQuery } from '../../core/models/review';
+import { ConfigService } from '../../core/services/config';
 import { PromptService } from '../../core/services/prompt';
 import { ReviewService } from '../../core/services/review';
 import { isActivatable, isTextEntry } from '../../shared/keyboard';
 import { ClipPlayer } from './clip-player/clip-player';
 import { ClipWaveform } from './clip-waveform/clip-waveform';
 import { CorrectTextDialog } from './dialogs/correct-text-dialog';
-import { InvalidReasonDialog, InvalidReasonResult } from './dialogs/invalid-reason-dialog';
+import {
+  InvalidReasonDialog,
+  InvalidReasonDialogData,
+  InvalidReasonResult,
+} from './dialogs/invalid-reason-dialog';
 import { NeedsSupabase } from '../../shared/needs-supabase/needs-supabase';
 
 /** The review reason recorded when a clip's audio isn't in storage. */
@@ -45,15 +51,18 @@ const SEARCH_DELAY_MS = 300;
  * text to match what was said (PRD 5.3, 6.4). An invalid clip sends its prompt
  * back to the speaker and isn't exported; a corrected clip counts as valid.
  *
- * Each clip shows who recorded it and, once reviewed, who reviewed it, and can
- * be played (`ClipPlayer`, through the storage broker), and its waveform shown
- * in a row under it (`ClipWaveform`, PRD 6.4).
+ * Each row shows only what a reviewer judges with: the player, the prompt
+ * text, the speaker, and the decision (redesigned 2026-12-10). The pressed
+ * Valid / Invalid button is the clip's status, so there's no separate status
+ * column. Everything else (the waveform, `ClipWaveform`, PRD 6.4; when it was
+ * recorded; its language and dataset; when it was reviewed) is in a details
+ * row under the clip, open for one clip at a time.
  *
  * Keyboard shortcuts (added 2026-12-08) act on the current clip, which is
  * highlighted: J / K move to the next / previous clip (clicking a row also
  * chooses it), Space plays or pauses, V marks it valid, I invalid, C corrects
- * its text, and W shows or hides its waveform. They're ignored while typing or
- * while a dialog is open.
+ * its text, and D shows or hides its details. They're ignored while typing or
+ * while a dialog is open. The list of them is behind a button.
  */
 @Component({
   selector: 'app-review-page',
@@ -62,8 +71,8 @@ const SEARCH_DELAY_MS = 300;
     ClipPlayer,
     ClipWaveform,
     DatePipe,
-    DecimalPipe,
     MatButtonModule,
+    MatButtonToggleModule,
     MatCardModule,
     MatDatepickerModule,
     MatFormFieldModule,
@@ -84,12 +93,14 @@ const SEARCH_DELAY_MS = 300;
 export class ReviewPage {
   private readonly reviewService = inject(ReviewService);
   private readonly promptService = inject(PromptService);
+  private readonly configService = inject(ConfigService);
   private readonly dialog = inject(MatDialog);
   private readonly snackBar = inject(MatSnackBar);
   private readonly injector = inject(Injector);
 
   protected readonly available = this.reviewService.available;
-  protected readonly columns = ['audio', 'prompt', 'speaker', 'details', 'status', 'actions'];
+  protected readonly columns = ['audio', 'prompt', 'speaker', 'decision'];
+  protected readonly showShortcuts = signal(false);
 
   protected readonly status = signal<ReviewQuery['status']>('unreviewed');
   /** What's typed in the search box; `search` follows it after a short pause. */
@@ -130,15 +141,15 @@ export class ReviewPage {
     source: () => this.page.value().clips,
     computation: (clips, previous) => Math.max(0, Math.min(previous?.value ?? 0, clips.length - 1)),
   });
-  /** The clip whose waveform row is open, if any. */
-  protected readonly waveformClipId = signal<string | null>(null);
+  /** The clip whose details row is open, if any. */
+  protected readonly detailsClipId = signal<string | null>(null);
   private readonly players = viewChildren(ClipPlayer);
 
-  /** The choices for the language and speaker filters. */
-  protected readonly languages = resource({
+  /** The languages (for the filter) and the datasets' names (for the details). */
+  protected readonly filterOptions = resource({
     params: () => (this.available ? true : undefined),
-    loader: async () => (await this.promptService.filterOptions()).languages,
-    defaultValue: [],
+    loader: () => this.promptService.filterOptions(),
+    defaultValue: { languages: [], datasets: [], categories: [] },
   });
   protected readonly speakers = resource({
     params: () => (this.available ? true : undefined),
@@ -190,11 +201,12 @@ export class ReviewPage {
   }
 
   protected async markInvalid(clip: ReviewableClip): Promise<void> {
+    const { invalidReasons, allowOtherInvalidReason } = this.configService.getConfig().review;
     const result = await firstValueFrom(
       this.dialog
-        .open<InvalidReasonDialog, { clip: ReviewableClip }, InvalidReasonResult>(
+        .open<InvalidReasonDialog, InvalidReasonDialogData, InvalidReasonResult>(
           InvalidReasonDialog,
-          { data: { clip } },
+          { data: { clip, reasons: invalidReasons, allowOther: allowOtherInvalidReason } },
         )
         .afterClosed(),
     );
@@ -243,8 +255,8 @@ export class ReviewPage {
     );
   }
 
-  protected toggleWaveform(clip: ReviewableClip): void {
-    this.waveformClipId.update((open) => (open === clip.clipId ? null : clip.clipId));
+  protected toggleDetails(clip: ReviewableClip): void {
+    this.detailsClipId.update((open) => (open === clip.clipId ? null : clip.clipId));
   }
 
   protected onKeydown(event: KeyboardEvent): void {
@@ -280,8 +292,8 @@ export class ReviewPage {
       case 'c':
         void this.correctText(clip);
         break;
-      case 'w':
-        this.toggleWaveform(clip);
+      case 'd':
+        this.toggleDetails(clip);
         break;
     }
   }
@@ -311,6 +323,10 @@ export class ReviewPage {
   }
 
   protected languageName(id: string): string {
-    return this.languages.value().find((language) => language.id === id)?.displayName ?? id;
+    return this.filterOptions.value().languages.find((l) => l.id === id)?.displayName ?? id;
+  }
+
+  protected datasetName(id: string): string {
+    return this.filterOptions.value().datasets.find((d) => d.id === id)?.displayName ?? id;
   }
 }

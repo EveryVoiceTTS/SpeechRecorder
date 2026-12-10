@@ -38,7 +38,11 @@ export class ConfigService {
     parseResult.match(
       (parsed) => {
         refuseNoSignInInProduction(parsed.authentication.type, environment.production);
-        this.config = { community: parsed.community, recording: parsed.recording };
+        this.config = {
+          community: parsed.community,
+          recording: parsed.recording,
+          review: parsed.review,
+        };
         this.authConfig = parsed.authentication;
         this.storageConfig = parsed.storage;
         applyPromptFont(parsed.community.promptFont, new URL(configPath, document.baseURI));

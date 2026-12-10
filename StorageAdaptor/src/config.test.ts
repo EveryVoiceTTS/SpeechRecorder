@@ -56,6 +56,43 @@ describe("parseCommunityConfig()", () => {
       expect(config.recording.allowOtherSkipReason).toBe(false);
     });
 
+    it("offers only a free-text invalid reason unless the config lists some", () => {
+      const config = parseCommunityConfig(base)._unsafeUnwrap();
+
+      expect(config.review.invalidReasons).toEqual([]);
+      expect(config.review.allowOtherInvalidReason).toBe(true);
+    });
+
+    it("reads the invalid reasons, and whether to allow another", () => {
+      const config = parseCommunityConfig(
+        `${base}
+    review:
+      invalid_reasons:
+        - Background noise
+        - "  Cut off at the end  "
+      allow_other_invalid_reason: false
+`,
+      )._unsafeUnwrap();
+
+      expect(config.review.invalidReasons).toEqual([
+        "Background noise",
+        "Cut off at the end",
+      ]);
+      expect(config.review.allowOtherInvalidReason).toBe(false);
+    });
+
+    it("refuses an empty invalid reason", () => {
+      const result = parseCommunityConfig(
+        `${base}
+    review:
+      invalid_reasons:
+        - "   "
+`,
+      );
+
+      expect(result.isErr()).toBe(true);
+    });
+
     it("reads an optional prompt font, and leaves it out by default", () => {
       expect(
         parseCommunityConfig(base)._unsafeUnwrap().community.promptFont,

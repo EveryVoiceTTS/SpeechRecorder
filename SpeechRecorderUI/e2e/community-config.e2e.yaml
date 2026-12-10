@@ -14,5 +14,11 @@ recording:
     - I don't know how to say it
   allow_other_skip_reason: true
 
+review:
+  invalid_reasons:
+    - Background noise
+    - Doesn't match the text
+  allow_other_invalid_reason: true
+
 authentication:
   type: none

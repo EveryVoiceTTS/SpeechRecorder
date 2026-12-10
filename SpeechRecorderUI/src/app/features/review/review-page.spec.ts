@@ -4,6 +4,7 @@ import { of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { createReviewableClip } from '../../../testing/reviewable-clip.fixture';
+import { ConfigService } from '../../core/services/config';
 import { PromptService } from '../../core/services/prompt';
 import { ReviewService } from '../../core/services/review';
 import { STORAGE_ADAPTOR } from '../../core/storage/storage-adaptor.token';
@@ -11,7 +12,10 @@ import { ReviewPage } from './review-page';
 import { RecordingNotFoundError, StorageAdaptor } from '@speech-recorder/storage-adaptor';
 
 /** The clips' own rows, not the waveform rows under them. */
-const CLIP_ROWS = 'tr.mat-mdc-row:not(.review-page__waveform-row)';
+const CLIP_ROWS = 'tr.mat-mdc-row:not(.review-page__details-row)';
+
+/** The community config's review settings, as the invalid-reason dialog gets them. */
+const reviewConfig = { invalidReasons: ['Background noise'], allowOtherInvalidReason: true };
 
 /** Lets pending promise callbacks run. */
 const settle = () => new Promise((resolve) => setTimeout(resolve));
@@ -20,10 +24,12 @@ describe('ReviewPage', () => {
   let fixture: ComponentFixture<ReviewPage>;
   let review: ReturnType<typeof vi.fn>;
   let dialogResult: unknown;
+  let openDialog: ReturnType<typeof vi.fn>;
   let storage: Partial<StorageAdaptor> = {};
 
   async function createPage(available = true): Promise<void> {
     review = vi.fn(async () => undefined);
+    openDialog = vi.fn(() => ({ afterClosed: () => of(dialogResult) }));
     const clips = [
       createReviewableClip(),
       createReviewableClip({
@@ -53,15 +59,16 @@ describe('ReviewPage', () => {
           useValue: {
             filterOptions: async () => ({
               languages: [{ id: 'crk', displayName: 'Plains Cree' }],
-              datasets: [],
+              datasets: [{ id: 'animals', displayName: 'Animal sentences' }],
               categories: [],
             }),
           },
         },
         {
           provide: MatDialog,
-          useValue: { openDialogs: [], open: () => ({ afterClosed: () => of(dialogResult) }) },
+          useValue: { openDialogs: [], open: openDialog },
         },
+        { provide: ConfigService, useValue: { getConfig: () => ({ review: reviewConfig }) } },
         { provide: STORAGE_ADAPTOR, useValue: storage },
       ],
     }).compileComponents();
@@ -83,15 +90,26 @@ describe('ReviewPage', () => {
     expect(fixture.nativeElement.textContent).toContain('Reviewing clips needs a Supabase project');
   });
 
-  it('lists clips with their prompt, speaker, language, and reviewer', async () => {
+  it('lists clips with their prompt, speaker, and reviewer', async () => {
     await createPage();
     const text = fixture.nativeElement.textContent;
-    expect(text).toContain('#7');
     expect(text).toContain('The dog runs.');
     expect(text).toContain('The prompt now reads: "The cat sleeps."');
     expect(text).toContain('Mary Speaker');
-    expect(text).toContain('Plains Cree');
-    expect(text).toContain('by Rita Reviewer');
+    expect(text).toContain('Reviewed by Rita Reviewer');
+    // The rest waits in the details row.
+    expect(text).not.toContain('Plains Cree');
+  });
+
+  it("shows a clip's prompt number, language, and dataset in its details", async () => {
+    storage = { getRecordingUrl: vi.fn(() => new Promise<string>(() => undefined)) };
+    await createPage();
+    clickInRow(0, 'Details');
+    fixture.detectChanges();
+    const details = fixture.nativeElement.querySelector('.review-page__details').textContent;
+    expect(details).toContain('#7');
+    expect(details).toContain('Plains Cree');
+    expect(details).toContain('Animal sentences');
   });
 
   it("shows each clip's current decision as the pressed button", async () => {
@@ -123,6 +141,11 @@ describe('ReviewPage', () => {
     await createPage();
     clickInRow(0, 'Invalid');
     await settle();
+    expect(openDialog.mock.calls[0][1].data).toEqual({
+      clip: createReviewableClip(),
+      reasons: ['Background noise'],
+      allowOther: true,
+    });
     expect(review).toHaveBeenCalledWith(createReviewableClip().clipId, {
       status: 'invalid',
       reason: 'Background noise',
@@ -199,19 +222,19 @@ describe('ReviewPage', () => {
       expect(review).not.toHaveBeenCalled();
     });
 
-    it('opens and closes the current clip’s waveform with W', async () => {
+    it('opens and closes the current clip’s details and waveform with D', async () => {
       storage = { getRecordingUrl: vi.fn(() => new Promise<string>(() => undefined)) };
       await createPage();
       const openRows = () =>
-        fixture.nativeElement.querySelectorAll('.review-page__waveform-row--open').length;
+        fixture.nativeElement.querySelectorAll('.review-page__details-row--open').length;
 
       // The download never finishes here, so redraw rather than wait for it.
-      press('w');
+      press('d');
       fixture.detectChanges();
       expect(openRows()).toBe(1);
       expect(storage.getRecordingUrl).toHaveBeenCalledWith(createReviewableClip().clipId);
 
-      press('w');
+      press('d');
       fixture.detectChanges();
       expect(openRows()).toBe(0);
     });

@@ -20,6 +20,10 @@ export function createTestCommunityConfig(): CommunityConfig {
       skipReasons: [],
       allowOtherSkipReason: true,
     },
+    review: {
+      invalidReasons: [],
+      allowOtherInvalidReason: true,
+    },
   };
 }
 

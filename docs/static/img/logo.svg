@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <!-- SpeechRecorder's icon: Material Icons' graphic_eq (Apache 2.0) in white on the
+       app's primary seed colour, #2E6B5E (see SpeechRecorderUI/src/styles.scss). -->
+  <rect width="24" height="24" rx="5" fill="#2E6B5E"/>
+  <path transform="translate(2.4 2.4) scale(0.8)" fill="#fff"
+        d="M18.98 9.98H21V14.02H18.98ZM15 18V6H17.02V18ZM3 14.02V9.98H5.02V14.02ZM11.02 21.98V2.02H12.98V21.98ZM6.98 18V6H9V18Z"/>
+</svg>

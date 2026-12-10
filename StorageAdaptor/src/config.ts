@@ -99,6 +99,18 @@ const NoAuthenticationSchema = v.pipe(
   v.transform((input) => camelCaseKeys(input) as Camelized<typeof input>),
 );
 
+/**
+ * One reason a person can choose from a list (a skip reason or an invalid
+ * reason): trimmed, not empty, and at most 150 characters.
+ */
+const ReasonSchema = (what: string) =>
+  v.pipe(
+    v.string(),
+    v.trim(),
+    v.nonEmpty(`${what} can't be empty.`),
+    v.maxLength(150, `${what} can be at most 150 characters.`),
+  );
+
 /** Schema for the community configuration. */
 const CommunityConfigSchema = v.pipe(
   v.object({
@@ -181,17 +193,7 @@ const CommunityConfigSchema = v.pipe(
         // Reasons a speaker can choose when skipping a prompt (added
         // 2026-12-08). None by default, which leaves only the "Other" text box.
         // Each fits the 150 characters a skip reason is stored with.
-        skip_reasons: v.optional(
-          v.array(
-            v.pipe(
-              v.string(),
-              v.trim(),
-              v.nonEmpty("A skip reason can't be empty."),
-              v.maxLength(150, "A skip reason can be at most 150 characters."),
-            ),
-          ),
-          [],
-        ),
+        skip_reasons: v.optional(v.array(ReasonSchema("A skip reason")), []),
         // Also offer "Other", with a text box for the speaker's own reason.
         // On by default, so a config without skip_reasons still has a text box.
         allow_other_skip_reason: v.optional(v.boolean(), true),
@@ -206,6 +208,26 @@ const CommunityConfigSchema = v.pipe(
         ["max_clip_duration_ms"],
       ),
       camelCaseTransform(),
+    ),
+
+    // The Review page (added 2026-12-10). Optional: without it, a reviewer
+    // marking a clip invalid gets only a text box for the reason.
+    review: v.optional(
+      v.pipe(
+        v.object({
+          // Reasons a reviewer can choose when marking a clip invalid. None
+          // by default, which leaves only the "Other" text box.
+          invalid_reasons: v.optional(
+            v.array(ReasonSchema("An invalid reason")),
+            [],
+          ),
+          // Also offer "Other", with a text box for the reviewer's own
+          // reason. On by default, like allow_other_skip_reason.
+          allow_other_invalid_reason: v.optional(v.boolean(), true),
+        }),
+        camelCaseTransform(),
+      ),
+      { invalid_reasons: [], allow_other_invalid_reason: true },
     ),
   }),
 
