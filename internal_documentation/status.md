@@ -1064,7 +1064,10 @@ links to it. Pages (reorganised 2026-12-10):
   parts fit together (it wrongly said `community-config.yaml` chose the storage
   backend, and listed only S3, local and memory storage).
 - **Setting up Supabase**: create a project, apply the schema, deploy the accounts
-  function, turn off self sign-up, create the first coordinator, connect the app.
+  function, turn off self sign-up, create the first coordinator, connect the app. Its
+  "Before you start" lists only a Supabase account, the CLI (Homebrew on macOS) and the
+  repository; the manual CLI download and VPN notes were specific to one machine
+  (removed 2026-12-10).
 - **Storage options** (`storage.md`, moved out of the setup guide): a comparison
   table, then Supabase Storage, S3-compatible storage, WebDAV and Google Drive, how
   recordings are saved, and the daily snapshot.

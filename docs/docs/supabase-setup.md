@@ -13,18 +13,17 @@ backend chosen in `community-config.yaml`, not in the database.
 This guide creates a new project, applies the schema, and connects the app to
 it.
 
+## Pricing
+
+As of writing, many sites will be able to simply use the Supabase free plan...
+
 ## Before you start
 
-- **Supabase CLI.** See the
-  [installation guide](https://supabase.com/docs/guides/local-development/cli/getting-started).
-  On macOS without Homebrew, download the `darwin_arm64` (Apple silicon) or
-  `darwin_amd64` archive from the
-  [CLI releases page](https://github.com/supabase/cli/releases), check it
-  against `checksums.txt`, and put the `supabase` binary on your `PATH`.
-- **Direct database access.** `supabase link` and `supabase db push` connect
-  to Postgres on ports 5432 and 6543. Some VPNs and firewalls block these
-  ports, which shows up as a `Connection timed out` error. Disconnect from the
-  VPN, or use a network that allows them.
+- **A Supabase account**, at [supabase.com](https://supabase.com).
+- **The Supabase CLI.** See Supabase's
+  [installation guide](https://supabase.com/docs/guides/local-development/cli/getting-started);
+  on macOS, `brew install supabase/tap/supabase`.
+- **A copy of this repository.** The commands below run from its root.
 
 ## 1. Create the project
 
@@ -121,9 +120,8 @@ authentication:
 
 :::warning
 
-Never put the **secret** (service-role) key in `community-config.yaml`. The
-file is served publicly, and the secret key bypasses every access rule in the
-database.
+Never put the **secret** (service-role) key in `community-config.yaml` or anywhere else public facing.
+The secret key bypasses every access rule in the database and should be kept very safe.
 
 :::
 
