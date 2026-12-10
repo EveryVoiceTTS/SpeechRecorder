@@ -5,7 +5,7 @@ title: Setting up Supabase
 
 # Setting up Supabase
 
-Each SpeechRecorder deployment needs its own Supabase project, which provides
+Each EveryVoice SpeechRecorder deployment needs its own Supabase project, which provides
 user accounts (Supabase Auth) and the application database (prompts, clip
 records, skips, and review decisions). Audio itself is stored by the storage
 backend chosen in `community-config.yaml`, not in the database.
@@ -15,6 +15,8 @@ it.
 
 ## Pricing
 
+The EveryVoice SpeechRecorder software is free, open-source software distributed under an MIT license.
+Hosting the site, could incur costs, however we have tried to design the site to be inexpensive to run.
 As of writing (December 2026), many sites will be able to simply use the Supabase
 **Free** plan. It includes, per project, a 500 MB database, 1 GB of file storage,
 5 GB of data transfer ("egress") a month and 500,000 Edge Function calls a month,
@@ -24,11 +26,13 @@ Two limits are worth knowing about:
 
 - **Free projects are paused after a week of inactivity.** A paused site stops
   working until someone restores the project from the Supabase dashboard. If
-  speakers might go more than a week without recording, consider a paid plan.
+  speakers might go more than a week without recording, consider a paid plan. Alternatively,
+  the Supabase administrator could go into the Supabase dashboard and restart the project after
+  a week of inactivity.
 - **Recordings are large.** At 44.1 kHz, 1 GB holds only about three hours of
   audio, and downloading a large export can use up the month's egress. Keep
-  recordings in Supabase Storage only for small or trial projects, or save them
-  elsewhere (see [Storage options](./storage.md)).
+  recordings in Supabase Storage only for small or trial projects, save them
+  elsewhere (see [Storage options](./storage.md), or upgrade to the Supabase Pro plan).
 
 The **Pro** plan (from US$25 a month) is never paused, and includes 8 GB of
 database disk, 100 GB of file storage (around 300 hours of audio at 44.1 kHz) and
@@ -166,11 +170,4 @@ Sign in as the coordinator, then:
 2. Invite [**speakers**](./using/index.md#speaker) and [**reviewers**](./using/index.md#reviewer) from the **Admin** page: see
    [People and activity](./using/people-and-activity.md).
 
-[Using SpeechRecorder](./using/index.md) describes every page of the app.
-
-## Later
-
-If email-based features are ever added (for example, Supabase's own password reset
-emails), add the deployed site's
-address under **Authentication → URL Configuration** (Site URL and Redirect
-URLs) so emailed links point to the right place.
+[Using the EveryVoice SpeechRecorder](./using/index.md) describes every page of the app.

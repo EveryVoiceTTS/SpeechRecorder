@@ -10,9 +10,9 @@ on it; operators see only the [analytics](#analytics).
 
 ## People
 
-Coordinators manage people on the **Admin** page. No email is sent at any point.
+Coordinators manage people on the **Admin** page.
 
-1. **Invite someone.** Enter their display name (shown to reviewers) and [roles](./index.md#roles), and
+1. **Invite someone.** Enter their display name and [roles](./index.md#roles), and
    choose how many days the link stays valid (7 by default). Copy the link that appears
    and share it with that person, for example by text message or in person. It's shown
    only once, because only a scrambled form of it is stored.

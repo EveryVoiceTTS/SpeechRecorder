@@ -1,9 +1,9 @@
 ---
 sidebar_position: 1
-title: Using SpeechRecorder
+title: Using the EveryVoice SpeechRecorder
 ---
 
-# Using SpeechRecorder
+# Using the EveryVoice SpeechRecorder
 
 Once a community's site is [set up](../supabase-setup.md), everyone signs in with
 the username and password they chose from their invite link. The pages in the
@@ -11,38 +11,23 @@ header depend on each person's [roles](#roles).
 
 ## Roles
 
-Someone can have several roles. Coordinators give people their roles when inviting
-them, and can change them later.
+These roles describe the various permissions a user of the site can have. In practise, a single person might have multiple roles. For example, a person who records (i.e. a Speaker) could also have the role of reviewing (i.e. a Reviewer) - or, you could be a one-person show managing everything on the site. A person with the 'Coordinator' role gives people their roles when inviting them, and can change them later.
 
 ### Speaker
 
-Records prompts on the **Record** page. See
-[Recording](./recording.md).
+Is able to record prompts on the **Record** page. See [Recording](./recording.md).
 
 ### Reviewer
 
-Listens to recordings on the **Review** page, and marks each one valid or invalid,
+Is able to listen to recordings on the **Review** page, and marks each one valid or invalid,
 or corrects its text. See [Reviewing](./reviewing.md).
 
 ### Coordinator
 
-Runs the community's site: manages prompts on the **Prompts** page, exports
-recordings on the **Export** page, and invites and manages people on the **Admin**
-page. There's always at least one. See [Managing prompts](./managing-prompts.md),
-[Exporting recordings](./exporting.md) and
-[People and activity](./people-and-activity.md).
+The person with this role runs the community's site: they manage prompts on the **Prompts** page,
+export recordings on the **Export** page, and invite and manage people on the **Admin**
+page. Your site must always have at least one person with a Coordinator role. See [Managing prompts](./managing-prompts.md), [Exporting recordings](./exporting.md) and [People and activity](./people-and-activity.md).
 
 ### Operator
 
-Keeps an eye on progress: sees the **Admin** page's
-[analytics](./people-and-activity.md#analytics), but not its people or storage
-settings.
-
-## On every page
-
-- **The cloud icon** in the header shows whether recordings can be saved right now.
-  It turns red when the connection is lost or a save fails; point at it for the
-  reason, and click it to check again.
-- **The account menu** (the person icon) shows who's signed in, and has
-  **My activity** (see [People and activity](./people-and-activity.md#my-activity))
-  and **Logout**.
+The Operator is the person responsible for setting up and configuring the website; in other words they are the website administrator. They are able to see the **Admin** page's [analytics](./people-and-activity.md#analytics), but not its people or storage settings.

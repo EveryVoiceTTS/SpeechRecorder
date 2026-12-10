@@ -5,6 +5,8 @@ title: Storage options
 
 # Storage options
 
+We've designed the EveryVoice SpeechRecorder to allow for multiple possible storage solutions for your audio. The reason we did this is to allow a variety of possibilities that suit your preferences in terms of privacy, ownership, access, and control.
+
 Recordings are saved by the **storage broker**, a server-side function in your
 Supabase project (`supabase/functions/storage`). It holds the storage credentials,
 so they never reach the browser, and it only hands out upload links to signed-in
@@ -94,7 +96,7 @@ First, create a Google Cloud project and a sign-in client for the broker, at
    **Google Drive API**, and press **Enable**.
 3. **Set up the sign-in screen**: **Google Auth Platform** (called **OAuth
    consent screen** in older consoles):
-   - **Branding**: an app name (for example "Speech Recorder") and a support email.
+   - **Branding**: an app name (for example "EveryVoice SpeechRecorder") and a support email.
    - **Audience**: **External**. Then **Publish app**, so it's **In production**.
      While it's still in "Testing", only the test users you list can connect,
      and the connection stops working after 7 days.
@@ -114,7 +116,7 @@ Then give the broker the client, and the name of the folder to create in the
 coordinator's Drive:
 
 ```bash
-supabase secrets set STORAGE_BACKEND=drive STORAGE_PREFIX="Speech Recorder - My Community" \
+supabase secrets set STORAGE_BACKEND=drive STORAGE_PREFIX="EveryVoice SpeechRecorder - My Community" \
   GOOGLE_CLIENT_ID=<client id> GOOGLE_CLIENT_SECRET=<client secret>
 supabase functions deploy storage --use-api
 ```
