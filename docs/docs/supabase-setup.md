@@ -15,7 +15,28 @@ it.
 
 ## Pricing
 
-As of writing, many sites will be able to simply use the Supabase free plan...
+As of writing (December 2026), many sites will be able to simply use the Supabase
+**Free** plan. It includes, per project, a 500 MB database, 1 GB of file storage,
+5 GB of data transfer ("egress") a month and 500,000 Edge Function calls a month,
+which is plenty for accounts, prompts and review decisions.
+
+Two limits are worth knowing about:
+
+- **Free projects are paused after a week of inactivity.** A paused site stops
+  working until someone restores the project from the Supabase dashboard. If
+  speakers might go more than a week without recording, consider a paid plan.
+- **Recordings are large.** At 44.1 kHz, 1 GB holds only about three hours of
+  audio, and downloading a large export can use up the month's egress. Keep
+  recordings in Supabase Storage only for small or trial projects, or save them
+  elsewhere (see [Storage options](./storage.md)).
+
+The **Pro** plan (from US$25 a month) is never paused, and includes 8 GB of
+database disk, 100 GB of file storage (around 300 hours of audio at 44.1 kHz) and
+250 GB of egress a month. Its spend cap is on by default: usage beyond these
+amounts is limited rather than charged, unless you turn the cap off.
+
+Prices and limits change: check [Supabase's pricing page](https://supabase.com/pricing)
+before choosing.
 
 ## Before you start
 
