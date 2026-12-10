@@ -29,7 +29,7 @@ export const routes: Routes = [
   // Record page. No sign-in needed: it only shows what that page sends it.
   {
     path: 'record/booth',
-    title: 'Booth display',
+    title: 'Booth display · EveryVoice SpeechRecorder',
     loadComponent: () => import('./features/record/booth/booth-page').then((m) => m.BoothPage),
     data: { hideNav: true },
   },

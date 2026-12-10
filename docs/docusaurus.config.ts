@@ -7,8 +7,9 @@ import type * as Preset from "@docusaurus/preset-classic";
 const repoUrl = "https://github.com/EveryVoiceTTS/SpeechRecorder";
 
 const config: Config = {
-  title: "SpeechRecorder",
-  tagline: "Documentation for running and developing SpeechRecorder",
+  title: "EveryVoice SpeechRecorder",
+  tagline:
+    "Documentation for running and developing the EveryVoice SpeechRecorder",
   favicon: "img/favicon.ico",
 
   // Future flags, see https://docusaurus.io/docs/api/docusaurus-config#future
@@ -52,14 +53,16 @@ const config: Config = {
     announcementBar: {
       id: "under-construction",
       content:
-        "🚧 SpeechRecorder and this documentation are under construction. Things may change or not work yet.",
+        "🚧 The EveryVoice SpeechRecorder and this documentation are under construction. Things may change or not work yet.",
       isCloseable: false,
     },
     colorMode: {
       respectPrefersColorScheme: true,
     },
     navbar: {
-      title: "SpeechRecorder",
+      title: "EveryVoice SpeechRecorder",
+      // The same graphic_eq icon as the app (SpeechRecorderUI/public/favicon.svg).
+      logo: { alt: "", src: "img/logo.svg" },
       items: [
         {
           type: "docSidebar",

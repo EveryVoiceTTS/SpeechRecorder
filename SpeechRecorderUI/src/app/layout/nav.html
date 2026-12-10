@@ -1,5 +1,8 @@
 <mat-toolbar class="nav">
-  <span class="nav__brand">{{ communityName }}</span>
+  <span class="nav__brand">
+    <mat-icon class="nav__logo" aria-hidden="true">graphic_eq</mat-icon>
+    {{ communityName }}
+  </span>
   <nav class="nav__links" aria-label="Main">
     @if (authenticationState(); as state) {
       @if (state.status === 'authenticated') {
