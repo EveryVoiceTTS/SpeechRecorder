@@ -76,7 +76,7 @@ plan, and this one runs once per sign-up, approval, or password reset.
 
 ## 4. Turn off self sign-up
 
-Users are created by a coordinator; people can't register themselves. Hosted
+Users are created by a [**coordinator**](./using/index.md#coordinator); people can't register themselves. Hosted
 Supabase projects allow sign-up by default, and the app's publishable key is
 public (it's in `community-config.yaml`), so leaving sign-up on would let
 anyone create an account and receive a speaker profile.
@@ -144,7 +144,7 @@ Sign in as the coordinator, then:
 
 1. Load prompts on the **Prompts** page: see
    [Managing prompts](./using/managing-prompts.md).
-2. Invite speakers and reviewers from the **Admin** page: see
+2. Invite [**speakers**](./using/index.md#speaker) and [**reviewers**](./using/index.md#reviewer) from the **Admin** page: see
    [People and activity](./using/people-and-activity.md).
 
 [Using SpeechRecorder](./using/index.md) describes every page of the app.

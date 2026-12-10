@@ -5,7 +5,7 @@ title: Recording
 
 # Recording
 
-Speakers record on the **Record** page. Prompts come in batches of five: record
+[**Speakers**](./index.md#speaker) record on the **Record** page. Prompts come in batches of five: record
 each one, listen back, and submit the batch when all five are accepted.
 
 ## Choosing prompts
@@ -15,7 +15,7 @@ choices that have prompts to record are listed. The filters lock once you've
 recorded something in a batch; submit it first to change them.
 
 Prompts you've already recorded, or skipped, aren't offered again. A prompt
-whose recording a reviewer marked **invalid** comes back, so you can record it
+whose recording a [**reviewer**](./index.md#reviewer) marked **invalid** comes back, so you can record it
 again.
 
 ## Recording a prompt
@@ -39,7 +39,7 @@ progress bar at the bottom of the page.
 If you can't read a prompt (a word you don't know, a mistake in the text, or
 anything else), press **Skip this prompt** (or <kbd>S</kbd>). You can choose a reason from
 the community's list, or write your own; giving one is optional, but it helps
-coordinators fix prompts. A new prompt takes its place.
+[**coordinators**](./index.md#coordinator) fix prompts. A new prompt takes its place.
 
 ## Submitting
 

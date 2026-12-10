@@ -1068,7 +1068,9 @@ links to it. Pages (reorganised 2026-12-10):
 - **Storage options** (`storage.md`, moved out of the setup guide): a comparison
   table, then Supabase Storage, S3-compatible storage, WebDAV and Google Drive, how
   recordings are saved, and the daily snapshot.
-- **Using SpeechRecorder** (`docs/docs/using/`): an overview of roles and pages, then
+- **Using SpeechRecorder** (`docs/docs/using/`): an overview with a "Roles" section (one
+  heading per role, so other pages link to `/using#coordinator` and so on; each page bolds
+  and links its first mention of a role), then
   Recording, Reviewing, Managing prompts (moved from the setup guide), Exporting
   recordings (still at `/exporting`, which the app links to; now with earlier exports
   and sample rates), and People and activity (the Admin page, analytics and My

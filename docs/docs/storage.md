@@ -8,17 +8,17 @@ title: Storage options
 Recordings are saved by the **storage broker**, a server-side function in your
 Supabase project (`supabase/functions/storage`). It holds the storage credentials,
 so they never reach the browser, and it only hands out upload links to signed-in
-speakers. Deploy it, and choose where it saves, after
+[**speakers**](./using/index.md#speaker). Deploy it, and choose where it saves, after
 [setting up Supabase](./supabase-setup.md).
 
 You choose one of four places, with the broker's secrets:
 
-| Option                                          | Good for                                                    | Audio passes through the broker?    | You need                                                   |
-| ----------------------------------------------- | ----------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------- |
-| [Supabase Storage](#supabase-storage)           | The simplest start: same project, no other account          | No                                  | Nothing else                                               |
-| [S3-compatible storage](#s3-compatible-storage) | AWS S3, Backblaze B2, Cloudflare R2, MinIO                  | No                                  | A bucket, an access key, and CORS settings                 |
-| [WebDAV](#webdav)                               | Nextcloud, ownCloud, or a server the community already runs | Yes                                 | An account or app password on the server                   |
-| [Google Drive](#google-drive)                   | A community that already keeps its files in Google Drive    | Uploads: no. Playback and zips: yes | A Google Cloud project, and a coordinator's Google account |
+| Option                                          | Good for                                                    | Audio passes through the broker?    | You need                                                                                       |
+| ----------------------------------------------- | ----------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------- |
+| [Supabase Storage](#supabase-storage)           | The simplest start: same project, no other account          | No                                  | Nothing else                                                                                   |
+| [S3-compatible storage](#s3-compatible-storage) | AWS S3, Backblaze B2, Cloudflare R2, MinIO                  | No                                  | A bucket, an access key, and CORS settings                                                     |
+| [WebDAV](#webdav)                               | Nextcloud, ownCloud, or a server the community already runs | Yes                                 | An account or app password on the server                                                       |
+| [Google Drive](#google-drive)                   | A community that already keeps its files in Google Drive    | Uploads: no. Playback and zips: yes | A Google Cloud project, and a [**coordinator**](./using/index.md#coordinator)'s Google account |
 
 Whichever you choose, the recordings are plain WAV files in folders that make sense
 without this app (see [How recordings are saved](#how-recordings-are-saved)).
@@ -77,7 +77,7 @@ way in and out; the server doesn't need any browser (CORS) settings.
 
 ## Google Drive
 
-The broker can save recordings to a folder in a coordinator's Google Drive. A
+The broker can save recordings to a folder in a [**coordinator**](./using/index.md#coordinator)'s Google Drive. A
 coordinator connects their Drive once, from the Admin page; the broker keeps the
 connection (encrypted, in the project's Vault) and nobody else needs a Google
 account. Uploads go straight to Google; playback and zips pass through the

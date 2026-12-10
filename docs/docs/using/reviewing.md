@@ -5,7 +5,7 @@ title: Reviewing
 
 # Reviewing
 
-Reviewers check recordings on the **Review** page. It lists clips that haven't
+[**Reviewers**](./index.md#reviewer) check recordings on the **Review** page. It lists clips that haven't
 been reviewed yet, oldest first; any reviewer can review any clip.
 
 ## Finding clips
@@ -23,7 +23,7 @@ full. Then:
 - **Valid**: the speaker read the prompt clearly, and the recording is usable.
 - **Invalid**: something's wrong (noise, a cut-off word, the wrong text). You
   can give a reason. The prompt is offered back to that speaker to record again,
-  and invalid clips aren't exported unless a coordinator asks for them.
+  and invalid clips aren't exported unless a [**coordinator**](./index.md#coordinator) asks for them.
 - **Correct text**: the recording is good, but the speaker said something
   slightly different from the prompt. Type what they actually said; the clip is
   marked valid, and exports use your text. The prompt itself doesn't change.

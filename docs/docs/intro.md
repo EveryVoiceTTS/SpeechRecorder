@@ -7,8 +7,9 @@ title: Introduction
 # SpeechRecorder
 
 SpeechRecorder is a web application for collecting speech recordings for
-language communities. Speakers read prompts aloud and record them, reviewers
-mark each clip as valid or invalid, and coordinators manage prompts and users.
+language communities. [**Speakers**](./using/index.md#speaker) read prompts aloud and record them,
+[**reviewers**](./using/index.md#reviewer) mark each clip as valid or invalid, and [**coordinators**](./using/index.md#coordinator)
+manage prompts and users.
 
 ## Guides
 
@@ -22,16 +23,16 @@ mark each clip as valid or invalid, and coordinators manage prompts and users.
   - [S3-compatible storage](./storage.md#s3-compatible-storage) (AWS S3,
     Backblaze B2, Cloudflare R2, MinIO);
   - [WebDAV](./storage.md#webdav) (Nextcloud, ownCloud);
-  - [Google Drive](./storage.md#google-drive), in a coordinator's account.
+  - [Google Drive](./storage.md#google-drive), in a [**coordinator**](./using/index.md#coordinator)'s account.
 
 **Using the app:** [Using SpeechRecorder](./using/index.md) explains the pages
 for each role:
 
-- [Recording](./using/recording.md), for speakers;
-- [Reviewing](./using/reviewing.md), for reviewers;
+- [Recording](./using/recording.md), for [**speakers**](./using/index.md#speaker);
+- [Reviewing](./using/reviewing.md), for [**reviewers**](./using/index.md#reviewer);
 - [Managing prompts](./using/managing-prompts.md),
   [Exporting recordings](./using/exporting.md) and
-  [People and activity](./using/people-and-activity.md), for coordinators.
+  [People and activity](./using/people-and-activity.md), for [**coordinators**](./using/index.md#coordinator).
 
 For running the app locally or in a container, see the repository's
 [README](https://github.com/EveryVoiceTTS/SpeechRecorder#readme).

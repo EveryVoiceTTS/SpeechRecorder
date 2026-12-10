@@ -7,7 +7,7 @@ slug: /exporting
 
 # Exporting recordings
 
-Coordinators export recordings from the app's **Export** page, as a dataset in
+[**Coordinators**](./index.md#coordinator) export recordings from the app's **Export** page, as a dataset in
 [EveryVoice](https://github.com/EveryVoiceTTS) format.
 
 ## Choosing what to export

@@ -5,14 +5,14 @@ title: People and activity
 
 # People and activity
 
-The **Admin** page is for coordinators and operators. Coordinators see everything
+The **Admin** page is for [**coordinators**](./index.md#coordinator) and [**operators**](./index.md#operator). Coordinators see everything
 on it; operators see only the [analytics](#analytics).
 
 ## People
 
 Coordinators manage people on the **Admin** page. No email is sent at any point.
 
-1. **Invite someone.** Enter their display name (shown to reviewers) and roles, and
+1. **Invite someone.** Enter their display name (shown to reviewers) and [roles](./index.md#roles), and
    choose how many days the link stays valid (7 by default). Copy the link that appears
    and share it with that person, for example by text message or in person. It's shown
    only once, because only a scrambled form of it is stored.

@@ -5,7 +5,7 @@ title: Managing prompts
 
 # Managing prompts
 
-Coordinators manage what speakers read on the **Prompts** page. It has three tabs:
+[**Coordinators**](./index.md#coordinator) manage what [**speakers**](./index.md#speaker) read on the **Prompts** page. It has three tabs:
 **Browse and edit**, **Datasets** and **Upload**.
 
 Prompts are grouped by **language**, **dataset** (a batch of prompts, such as one
