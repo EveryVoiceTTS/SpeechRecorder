@@ -10,22 +10,47 @@
     @if (!available) {
       <app-needs-supabase feature="Reviewing clips" />
     } @else {
-      <div class="review-page__filters">
-        <mat-form-field appearance="outline" subscriptSizing="dynamic">
-          <mat-label>Status</mat-label>
-          <mat-select [value]="status()" (selectionChange)="setStatus($event.value)">
-            <mat-option value="unreviewed">Not reviewed yet</mat-option>
-            <mat-option value="valid">Valid</mat-option>
-            <mat-option value="invalid">Invalid</mat-option>
-            <mat-option value="all">All</mat-option>
-          </mat-select>
-        </mat-form-field>
+      <div class="review-page__toolbar">
+        <!-- Status is the filter reviewers change most, so it's set apart. -->
+        <mat-button-toggle-group
+          class="review-page__status-filter"
+          aria-label="Show clips"
+          hideSingleSelectionIndicator
+          [value]="status()"
+          (change)="setStatus($event.value)"
+        >
+          <mat-button-toggle value="unreviewed">Not reviewed</mat-button-toggle>
+          <mat-button-toggle value="valid">Valid</mat-button-toggle>
+          <mat-button-toggle value="invalid">Invalid</mat-button-toggle>
+          <mat-button-toggle value="all">All</mat-button-toggle>
+        </mat-button-toggle-group>
 
+        <button
+          type="button"
+          matButton
+          aria-controls="review-shortcuts"
+          [attr.aria-expanded]="showShortcuts()"
+          (click)="showShortcuts.set(!showShortcuts())"
+        >
+          <mat-icon aria-hidden="true">keyboard</mat-icon>
+          Keyboard shortcuts
+        </button>
+      </div>
+
+      @if (showShortcuts()) {
+        <p id="review-shortcuts" class="review-page__hint review-page__shortcuts">
+          <kbd>J</kbd> / <kbd>K</kbd> next / previous clip, <kbd>Space</kbd> play or pause,
+          <kbd>V</kbd> valid, <kbd>I</kbd> invalid, <kbd>C</kbd> correct text, <kbd>D</kbd> details
+          and waveform.
+        </p>
+      }
+
+      <div class="review-page__filters">
         <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Language</mat-label>
           <mat-select [value]="languageId()" (selectionChange)="setLanguage($event.value)">
             <mat-option [value]="null">Any language</mat-option>
-            @for (language of languages.value(); track language.id) {
+            @for (language of filterOptions.value().languages; track language.id) {
               <mat-option [value]="language.id">{{ language.displayName }}</mat-option>
             }
           </mat-select>
@@ -81,11 +106,6 @@
         <p class="review-page__error" role="alert">{{ errorMessage() }}</p>
       }
 
-      <p class="review-page__hint review-page__shortcuts">
-        Keyboard: <kbd>J</kbd> / <kbd>K</kbd> next / previous clip, <kbd>Space</kbd> play or pause,
-        <kbd>V</kbd> valid, <kbd>I</kbd> invalid, <kbd>C</kbd> correct text, <kbd>W</kbd> waveform.
-      </p>
-
       <div class="review-page__scroll">
         <table mat-table [dataSource]="page.value().clips" multiTemplateDataRows>
           <ng-container matColumnDef="audio">
@@ -100,30 +120,58 @@
               <button
                 type="button"
                 matButton
-                class="review-page__waveform-button"
-                [attr.aria-expanded]="waveformClipId() === clip.clipId"
-                (click)="toggleWaveform(clip)"
+                class="review-page__details-button"
+                [attr.aria-expanded]="detailsClipId() === clip.clipId"
+                [attr.aria-controls]="'review-details-' + clip.clipId"
+                (click)="toggleDetails(clip)"
               >
-                <mat-icon aria-hidden="true">graphic_eq</mat-icon>
-                {{ waveformClipId() === clip.clipId ? 'Hide waveform' : 'Waveform' }}
+                <mat-icon aria-hidden="true">{{
+                  detailsClipId() === clip.clipId ? 'expand_less' : 'expand_more'
+                }}</mat-icon>
+                Details
               </button>
             </td>
           </ng-container>
 
           <!-- A full-width row under each clip, open for at most one clip at a time. -->
-          <ng-container matColumnDef="waveform">
+          <ng-container matColumnDef="details">
             <td mat-cell *matCellDef="let clip" [attr.colspan]="columns.length">
-              @if (waveformClipId() === clip.clipId) {
-                <app-clip-waveform [clipId]="clip.clipId" [label]="'prompt #' + clip.promptId" />
+              @if (detailsClipId() === clip.clipId) {
+                <div class="review-page__details" [id]="'review-details-' + clip.clipId">
+                  <app-clip-waveform [clipId]="clip.clipId" [label]="'prompt #' + clip.promptId" />
+                  <dl class="review-page__facts">
+                    <div>
+                      <dt>Prompt</dt>
+                      <dd>#{{ clip.promptId }}</dd>
+                    </div>
+                    <div>
+                      <dt>Recorded</dt>
+                      <dd>{{ clip.recordedAt | date: 'd MMM y, h:mm a' }}</dd>
+                    </div>
+                    <div>
+                      <dt>Language</dt>
+                      <dd>{{ languageName(clip.languageId) }}</dd>
+                    </div>
+                    <div>
+                      <dt>Dataset</dt>
+                      <dd>{{ datasetName(clip.datasetId) }}</dd>
+                    </div>
+                    @if (clip.reviewedAt) {
+                      <div>
+                        <dt>Reviewed</dt>
+                        <dd>{{ clip.reviewedAt | date: 'd MMM y, h:mm a' }}</dd>
+                      </div>
+                    }
+                  </dl>
+                </div>
               }
             </td>
           </ng-container>
 
           <ng-container matColumnDef="prompt">
             <th mat-header-cell *matHeaderCellDef>Prompt</th>
-            <td mat-cell *matCellDef="let clip">
-              <div class="review-page__hint">#{{ clip.promptId }}</div>
-              <div class="prompt-text">{{ clip.textRecorded }}</div>
+            <td mat-cell *matCellDef="let clip" class="review-page__prompt-cell">
+              <div class="prompt-text review-page__prompt">{{ clip.textRecorded }}</div>
               @if (clip.promptText !== clip.textRecorded) {
                 <div class="review-page__hint">
                   The prompt now reads: "<span class="prompt-text">{{ clip.promptText }}</span
@@ -144,50 +192,12 @@
             <td mat-cell *matCellDef="let clip">{{ clip.speakerName ?? '—' }}</td>
           </ng-container>
 
-          <ng-container matColumnDef="details">
-            <th mat-header-cell *matHeaderCellDef>Recording</th>
-            <td mat-cell *matCellDef="let clip">
-              <div>{{ clip.recordedAt | date: 'medium' }}</div>
-              <div class="review-page__hint">
-                {{ clip.durationMs / 1000 | number: '1.1-1' }} s &middot;
-                {{ languageName(clip.languageId) }} &middot; {{ clip.datasetId }}
-              </div>
-            </td>
-          </ng-container>
-
-          <ng-container matColumnDef="status">
-            <th mat-header-cell *matHeaderCellDef>Status</th>
-            <td mat-cell *matCellDef="let clip">
-              @switch (clip.status) {
-                @case ('valid') {
-                  <span class="review-page__status review-page__status--valid">Valid</span>
-                }
-                @case ('invalid') {
-                  <span class="review-page__status review-page__status--invalid">Invalid</span>
-                }
-                @default {
-                  <span class="review-page__status">Not reviewed</span>
-                }
-              }
-              @if (clip.reason) {
-                <div class="review-page__hint">{{ clip.reason }}</div>
-              }
-              @if (clip.reviewedAt) {
-                <div class="review-page__hint">
-                  by {{ clip.reviewerName ?? 'unknown' }},
-                  {{ clip.reviewedAt | date: 'mediumDate' }}
-                </div>
-              }
-            </td>
-          </ng-container>
-
-          <ng-container matColumnDef="actions">
-            <th mat-header-cell *matHeaderCellDef>
-              <span class="cdk-visually-hidden">Actions</span>
-            </th>
+          <ng-container matColumnDef="decision">
+            <th mat-header-cell *matHeaderCellDef>Decision</th>
             <td mat-cell *matCellDef="let clip">
               <div class="review-page__actions">
-                <!-- The button matching the clip's current decision is filled and pressed. -->
+                <!-- The button matching the clip's current decision is filled and pressed,
+                     so it doubles as the clip's status. -->
                 <div class="review-page__decision" role="group" aria-label="Decision">
                   <button
                     type="button"
@@ -201,6 +211,7 @@
                   <button
                     type="button"
                     [matButton]="clip.status === 'invalid' ? 'tonal' : 'outlined'"
+                    class="review-page__invalid"
                     [attr.aria-pressed]="clip.status === 'invalid'"
                     (click)="markInvalid(clip)"
                   >
@@ -213,6 +224,14 @@
                   Correct text
                 </button>
               </div>
+              @if (clip.reason) {
+                <div class="review-page__hint review-page__review">{{ clip.reason }}</div>
+              }
+              @if (clip.status) {
+                <div class="review-page__hint">
+                  Reviewed by {{ clip.reviewerName ?? 'unknown' }}
+                </div>
+              }
             </td>
           </ng-container>
 
@@ -227,9 +246,9 @@
           ></tr>
           <tr
             mat-row
-            *matRowDef="let row; columns: ['waveform']"
-            class="review-page__waveform-row"
-            [class.review-page__waveform-row--open]="waveformClipId() === row.clipId"
+            *matRowDef="let row; columns: ['details']"
+            class="review-page__details-row"
+            [class.review-page__details-row--open]="detailsClipId() === row.clipId"
           ></tr>
           <tr class="mat-mdc-row" *matNoDataRow>
             <td class="mat-mdc-cell review-page__empty" [attr.colspan]="columns.length">

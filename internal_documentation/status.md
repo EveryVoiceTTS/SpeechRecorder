@@ -41,8 +41,8 @@ is 910 kB (914.0 kB after the 2026-12-08 booth display; 912.3 kB after the 2026-
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 62 files, 281 tests (2026-12-09, after the open-question decisions). `StorageAdaptor/`:
-`npm test` passes (11 files, 114 tests, 2026-12-08); `npm run typecheck`, `npm run lint` and
+adaptors now. `ng test` passes: 63 files, 289 tests (2026-12-10, after the Review page redesign). `StorageAdaptor/`:
+`npm test` passes (11 files, 117 tests, 2026-12-10); `npm run typecheck`, `npm run lint` and
 `npm run build` pass. `supabase/functions/storage/` (2026-12-02): `deno check` passes and
 `deno test` passes (3 tests), run from the repo root without installing Deno via
 `npx -y deno check --no-lock --node-modules-dir=none --config supabase/functions/storage/deno.json supabase/functions/storage/index.ts`
@@ -617,24 +617,35 @@ _Upload_ (`prompt-upload/`, PRD 5.2 Option A):
   saves an invalid decision with the reason "The audio file is missing from storage."
   (attributed to the reviewer who pressed play), which sends the prompt back to the
   speaker.
-- **Waveform** (PRD 6.4, added 2026-12-08): "Waveform" under each player opens a full-width
-  row under that clip (one at a time) with the Record page's `AudioView`: waveform,
-  loudness note and spectrogram toggle (`clip-waveform/`). The audio is downloaded only
+- **Details and waveform** (PRD 6.4, added 2026-12-08 as "Waveform"; "Details" since
+  2026-12-10): "Details" under each player opens a full-width row under that clip (one
+  at a time) with the Record page's `AudioView` (waveform, loudness note and spectrogram
+  toggle, `clip-waveform/`), then the prompt number, recorded and reviewed times,
+  language, and dataset name. The audio is downloaded only
   when the row is opened, through the same short-lived link as playback.
 - **Keyboard shortcuts** (added 2026-12-08), on the current clip, which is highlighted:
   J / K next / previous (clicking a row also chooses it), Space play or pause, V valid,
-  I invalid, C correct text, W waveform. Listed above the table. Ignored while typing or
+  I invalid, C correct text, D details (W until 2026-12-10). Listed behind a "Keyboard
+  shortcuts" button since 2026-12-10 (a permanent line before). Ignored while typing or
   with a dialog open; Space on a focused button keeps its normal behaviour. After a
   decision takes a clip out of the list, the clip that moves into its place is current.
   `isTextEntry` / `isActivatable` moved to `shared/keyboard.ts`, shared with the Record page.
 - A paginated table of clips from the `clip_overview` view, oldest first. Filters: status
-  (not reviewed yet by default, valid, invalid, or all), language, speaker, text search,
-  and recorded date range (`mat-date-range-picker`).
-- Each row shows the prompt ID, the text the speaker was shown (plus the prompt's current
-  text if it was edited since), any correction, recorded date, duration, dataset, and the
-  review status and reason. It also shows who recorded the clip and, once reviewed, who
-  reviewed it and when, by display name only.
-- **Valid** (one click), **Invalid** (optional reason, `invalid-reason-dialog`), and
+  (not reviewed yet by default, valid, invalid, or all) as a button toggle set apart
+  from the rest, then language, speaker, text search, and recorded date range
+  (`mat-date-range-picker`).
+- **Trimmed rows** (redesigned 2026-12-10): four columns (Listen, Prompt, Speaker,
+  Decision) instead of six, so the table fits a laptop without scrolling sideways.
+  Each row shows the text the speaker was shown, at a larger regular weight (plus the
+  prompt's current text if it was edited since, and any correction), who recorded it,
+  and the decision. The pressed Valid / Invalid button is the status (a pressed Invalid
+  uses the error colours), with the reason and "Reviewed by" under it. The duration
+  (already in the player), recorded time, language, dataset and prompt number moved to
+  the details row. Display names only.
+- **Valid** (one click), **Invalid** (optional reason, `invalid-reason-dialog`; since
+  2026-12-10 the reasons come from the community config's `review.invalid_reasons`, as
+  radio buttons, plus "Other" with a text box unless `review.allow_other_invalid_reason`
+  is false, like the skip dialog; a clip already invalid opens with its reason), and
   **Correct text** (`correct-text-dialog`; saves the clip as valid with what was actually
   said). Decisions can be changed. `ReviewService` saves them as an upsert on
   `review_decision`.
@@ -1134,6 +1145,13 @@ justifications for the tables now in the live database.
 
 ## 3. Recently resolved
 
+- **An icon instead of the framework defaults** (2026-12-10): Material Icons'
+  `graphic_eq` in white on the primary seed colour (#2E6B5E), in
+  `SpeechRecorderUI/public/favicon.svg`, with `favicon.ico` and `apple-touch-icon.png`
+  made from it. It replaces Angular's favicon in the app and Docusaurus's dinosaur in the
+  docs, sits in the docs navbar, and shows in the app's toolbar before the community's name.
+  Public-facing text calls the product the **EveryVoice SpeechRecorder** (docs title,
+  navbar, headings and banner; the app's tab title); code and paths keep `SpeechRecorder`.
 - **Record page layout decisions** (2026-12-08): long prompts get a smaller text size
   rather than a taller card (prompts stay short, as a recording is at most 30 s); skip
   reasons are asked in a pop-up; progress and Submit sit in a bar stuck to the bottom of

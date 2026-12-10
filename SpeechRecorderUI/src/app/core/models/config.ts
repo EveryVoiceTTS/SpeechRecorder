@@ -20,7 +20,7 @@ import { type CommunityConfig as StorageCommunityConfig } from '@speech-recorder
  * per the ADR, application logic outside the adaptor layer should never
  * reference a storage provider directly.
  */
-export type CommunityConfig = Pick<StorageCommunityConfig, 'community' | 'recording'>;
+export type CommunityConfig = Pick<StorageCommunityConfig, 'community' | 'recording' | 'review'>;
 
 /**
  * The subset of `community-config.yaml` to configure authentication services.

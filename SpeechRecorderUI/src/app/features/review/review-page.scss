@@ -1,8 +1,21 @@
+@use '@angular/material' as mat;
+
 :host {
   display: block;
   max-width: 72rem;
   margin: 0 auto;
   padding: 2rem 1rem;
+}
+
+// The status toggle on the left, the shortcuts button on the right; the other
+// filters on the line below.
+.review-page__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
 }
 
 .review-page__filters {
@@ -25,29 +38,20 @@
   color: var(--mat-sys-on-surface-variant);
 }
 
+// The text being judged: the largest thing in the row.
+// Regular weight, like prompts elsewhere.
+.review-page__prompt {
+  font-size: var(--mat-sys-title-medium-size);
+  line-height: var(--mat-sys-title-medium-line-height);
+}
+
+.review-page__prompt-cell {
+  min-width: 12rem;
+}
+
 .review-page__correction {
   font-size: 0.875rem;
   color: var(--mat-sys-tertiary);
-}
-
-.review-page__status {
-  display: inline-block;
-  padding: 0.25rem 0.75rem;
-  line-height: 1.25rem;
-  white-space: nowrap;
-  border-radius: var(--mat-sys-corner-full);
-  font-size: 0.875rem;
-  background: var(--mat-sys-surface-container-high);
-}
-
-.review-page__status--valid {
-  background: var(--mat-sys-secondary-container);
-  color: var(--mat-sys-on-secondary-container);
-}
-
-.review-page__status--invalid {
-  background: var(--mat-sys-error-container);
-  color: var(--mat-sys-on-error-container);
 }
 
 // Valid / Invalid sit together as one decision, with Correct text after them.
@@ -59,9 +63,30 @@
   gap: 0.75rem;
 }
 
+.review-page__actions button {
+  white-space: nowrap;
+}
+
 .review-page__decision {
   display: flex;
   gap: 0.25rem;
+}
+
+// A pressed Invalid uses the theme's error colours, so the two decisions
+// differ by more than their label.
+.review-page__invalid[aria-pressed='true'] {
+  @include mat.button-overrides(
+    (
+      tonal-container-color: var(--mat-sys-error-container),
+      tonal-label-text-color: var(--mat-sys-on-error-container),
+    )
+  );
+}
+
+// The reason a clip is invalid (or any other review note), then who reviewed it.
+.review-page__review {
+  margin-top: 0.5rem;
+  color: var(--mat-sys-on-surface);
 }
 
 .review-page__empty {
@@ -72,6 +97,10 @@
 
 .review-page__error {
   color: var(--mat-sys-error);
+}
+
+.review-page__shortcuts {
+  margin: 0 0 1rem;
 }
 
 .review-page__shortcuts kbd {
@@ -87,11 +116,32 @@
   box-shadow: inset 4px 0 0 var(--mat-sys-primary);
 }
 
-.review-page__waveform-button {
+.review-page__details-button {
   margin-top: 0.25rem;
 }
 
-// Waveform rows take no space until opened.
-.review-page__waveform-row:not(.review-page__waveform-row--open) {
+// Details rows take no space until opened.
+.review-page__details-row:not(.review-page__details-row--open) {
   display: none;
+}
+
+.review-page__details {
+  padding: 0.5rem 0 1rem;
+}
+
+// Label above value, laid out in a row that wraps.
+.review-page__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin: 0.75rem 0 0;
+
+  dt {
+    font-size: 0.875rem;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  dd {
+    margin: 0;
+  }
 }

@@ -40,6 +40,19 @@ recording:
   ## (optional, true by default).
   # allow_other_skip_reason: true
 
+## The Review page (optional).
+# review:
+## Reasons a reviewer can choose when marking a clip invalid (optional).
+## Leave out for just a text box. Each can be up to 150 characters.
+# invalid_reasons:
+#   - Background noise
+#   - Cut off at the start or end
+#   - Doesn't match the text
+#   - Mispronounced
+## Also offer "Other", with a text box for the reviewer's own reason
+## (optional, true by default).
+# allow_other_invalid_reason: true
+
 ## Storage. Where recordings go isn't set here: this file is public, so it
 ## must never hold storage credentials.
 ##
