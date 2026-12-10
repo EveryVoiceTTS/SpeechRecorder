@@ -345,7 +345,7 @@ holds no storage credentials:
     The section shows the connected account, and a warning when the connection has
     stopped working (`drive_status` also runs the health check). Setup steps (Google
     Cloud project, consent screen published to production, client with the redirect
-    address) are in `docs/docs/supabase-setup.md` → "Google Drive". Deployed to the
+    address) are in `docs/docs/storage.md` → "Google Drive". Deployed to the
     test project (still on Supabase Storage); a forged sign-in state gets 400.
 - **Shared storage code** (decided 2026-12-02: reuse Delasie's adaptors as much as
   possible, split so the broker can use them). The connection and file operations of
@@ -409,7 +409,7 @@ holds no storage credentials:
   Supabase. It uploads the audio to
   the signed links and reports broker errors to the storage status icon. Its
   `getRecordingUrl()` is ready for review playback, but nothing calls it yet.
-- The setup guide (`docs/docs/supabase-setup.md`, "Recording storage") covers the
+- The Storage options page (`docs/docs/storage.md`; in the setup guide until 2026-12-10) covers the
   bucket, the secrets and the deploy.
 
 **S3 backend tested live against Supabase Storage** (2026-12-02), through its
@@ -795,7 +795,7 @@ are capped at 1 GB**.
   other browsers build a Blob in memory and refuse zips over 1 GB.
 - `ZipDownload` (`features/export/zip-download/`) shows the size and the barriers before
   saving: egress allowance, disk space, keeping the tab open, the browser limit, with a
-  link to the "Exporting recordings" docs page (`docs/docs/exporting.md`). It shows
+  link to the "Exporting recordings" docs page (`docs/docs/using/exporting.md`). It shows
   progress ("Adding recording 41 of 230…").
   Saving is labelled "Save audio zip".
 - Dates are days in the coordinator's time zone (`core/dates.ts`, shared with Review),
@@ -850,7 +850,7 @@ job (`daily-storage-snapshot`, 09:00 UTC) calls the broker's `snapshot` action t
 `people.json`, `prompts.json`, `datasets.json`, `languages.json`, `categories.json`),
 deletes snapshots older than 30 days, and rewrites the storage-root `README.txt`.
 Applied to the scratch pad and run by hand and through `pg_net`: 64 clips, all files
-written; a wrong secret is refused. The setup guide covers the secrets, and (2026-12-09)
+written; a wrong secret is refused. The Storage options docs page covers the secrets, and (2026-12-09)
 how to check the last run. **2026-12-09:** the job now waits up to 5 minutes for the
 broker (`20261209120000_snapshot_timeout.sql`); pg_net's default 5 s cut off the S3 run.
 
@@ -1057,13 +1057,25 @@ use the signed-in user's UUID.
 **Tests** — one spec per model-backed service/component, mostly "creates successfully" plus some behavior assertions, and focused coverage for auth provider composition, the Supabase client token, and `defaultRouteForRoles()`. Intentionally not exhaustive, per `CLAUDE.md`.
 
 **Documentation site** (`docs/`) — a Docusaurus 3.10.2 (TypeScript) site, with the
-docs served at the site root. Pages: an introduction, and "Setting up Supabase" (create
-a project, `supabase db push`, turn off self sign-up, create the first coordinator,
-load prompts, connect the app). `npm run build` and `npm run typecheck` pass. The
-README links to it. Hosting isn't set up yet.
+docs served at the site root. `npm run build` and `npm run typecheck` pass. The README
+links to it. Pages (reorganised 2026-12-10):
+
+- **Introduction**: links to each guide, including each storage option, and how the
+  parts fit together (it wrongly said `community-config.yaml` chose the storage
+  backend, and listed only S3, local and memory storage).
+- **Setting up Supabase**: create a project, apply the schema, deploy the accounts
+  function, turn off self sign-up, create the first coordinator, connect the app.
+- **Storage options** (`storage.md`, moved out of the setup guide): a comparison
+  table, then Supabase Storage, S3-compatible storage, WebDAV and Google Drive, how
+  recordings are saved, and the daily snapshot.
+- **Using SpeechRecorder** (`docs/docs/using/`): an overview of roles and pages, then
+  Recording, Reviewing, Managing prompts (moved from the setup guide), Exporting
+  recordings (still at `/exporting`, which the app links to; now with earlier exports
+  and sample rates), and People and activity (the Admin page, analytics and My
+  activity). The setup guide's old note that the Review page can't play audio is gone.
 
 - ~~**TODO:** set `url` in `docs/docusaurus.config.ts` once the docs are hosted.~~ **Resolved (2026-12-02):** the planned address is `https://speech-recorder.everyvoice.ca` (pages are at the root, e.g. `/supabase-setup`). The app links there through `SpeechRecorderUI/src/app/core/docs.ts`.
-- **TODO:** host the docs site at `https://speech-recorder.everyvoice.ca`; until then the app's docs links don't resolve.
+- ~~**TODO:** host the docs site at `https://speech-recorder.everyvoice.ca`; until then the app's docs links don't resolve.~~ **Decided (2026-12-09):** GitHub Pages, once the repository is public (see §2).
 
 **Data model notes** (`layout.md`, untracked at repo root) — design notes and
 justifications for the tables now in the live database.
@@ -1548,7 +1560,7 @@ No open questions remain in the code.
 
 1. **Check the daily snapshot on S3.** The first run (2026-12-09) hit pg_net's 5 s
    timeout before the broker replied. Apply `20261209120000_snapshot_timeout.sql`, then
-   check the 2026-12-10 09:00 UTC run (setup guide, "Daily snapshot") and the bucket's
+   check the 2026-12-10 09:00 UTC run (Storage options page, "Daily snapshot") and the bucket's
    `metadata/` folder.
 2. ~~**Decide the open questions in §5.**~~ **Done (2026-12-09).** The broker change
    (sample-rate counts in exports) needs deploying: `supabase functions deploy storage`.

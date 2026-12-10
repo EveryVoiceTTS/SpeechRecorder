@@ -1,6 +1,8 @@
 ---
-sidebar_position: 3
+sidebar_position: 5
 title: Exporting recordings
+# The app links to this address, so it stays at /exporting.
+slug: /exporting
 ---
 
 # Exporting recordings
@@ -45,6 +47,25 @@ with the recordings and the same metadata. Choose where the audio goes in it:
 
 If a clip's audio isn't in storage, the zip leaves it out and lists it in
 `missing-audio.txt`.
+
+### Sample rates
+
+Most clips are saved at the community's sample rate, but a speaker whose
+microphone can't reach it is recorded at their microphone's rate instead (the
+Record page tells them). If an export mixes rates, the Export page says how many
+clips there are at each, and `export.json` and `README.txt` list them too.
+EveryVoice resamples audio when preprocessing, so mixed rates still train, but
+clips below the community's rate carry less detail.
+
+## Earlier exports
+
+Below the form, **Earlier exports** lists the ten most recent exports saved in
+your storage, newest first: when each was made, how many clips it has, who made it,
+and what was chosen.
+
+- **Download metadata (zip)** downloads that export's metadata files again.
+- **Use these choices** fills in the form with that export's choices, to repeat
+  it (for example, to get the clips recorded since) or to adjust it.
 
 ## Limits to know about
 
