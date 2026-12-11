@@ -489,7 +489,7 @@ fi
 if [[ -n "$site_url" ]]; then
   if [[ "$site_url" != https://* ]]; then
     fail "$site_url isn't HTTPS: browsers only allow the microphone on HTTPS sites"
-  elif grep -q "$project_url" <<< "$(curl -fsS "${site_url}/config/community-config.yaml" 2>/dev/null)"; then
+  elif grep -q "$project_url" <<< "$(curl -fsSL "${site_url}/config/community-config.yaml" 2>/dev/null)"; then
     pass "$site_url serves a config for this project"
   else
     fail "$site_url doesn't serve a config for this project at ${site_url}/config/community-config.yaml"

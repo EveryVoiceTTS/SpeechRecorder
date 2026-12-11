@@ -102,8 +102,8 @@ storytelling, and transcribe the recordings afterwards. For that we recommend
 
 **Setting up a community's site:**
 
-- [Setting up Supabase](./supabase-setup.md): create and configure the Supabase
-  project that holds accounts and the database, and connect the app to it.
+- [Setting up a site](./supabase-setup.md): copy the starter template, run the
+  setup script, and publish the site on GitHub Pages. Start here.
 - [Storage options](./storage.md): choose where recordings are saved:
   - [Supabase Storage](./storage.md#supabase-storage), in the same project (the
     simplest);
@@ -111,6 +111,10 @@ storytelling, and transcribe the recordings afterwards. For that we recommend
     Backblaze B2, Cloudflare R2, MinIO);
   - [WebDAV](./storage.md#webdav) (Nextcloud, ownCloud);
   - [Google Drive](./storage.md#google-drive), in a [**coordinator**](./using/index.md#coordinator)'s account.
+- [Other hosting](./hosting.md): run the site on your own server, or another
+  host.
+- [Setting up by hand](./manual-setup.md): each step the setup script takes, and
+  how to do it yourself.
 
 **Using the app:** [Using the EveryVoice SpeechRecorder](./using/index.md) explains the pages
 for each role:

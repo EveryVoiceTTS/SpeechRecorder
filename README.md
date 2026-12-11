@@ -27,14 +27,15 @@ The documentation is at
 
 - [Introduction](https://speech-recorder.everyvoice.ca/): what the app is for,
   and other tools that may suit your project better.
-- [Setting up Supabase](https://speech-recorder.everyvoice.ca/supabase-setup):
-  creating a site for your community, including what it costs to run.
+- [Setting up a site](https://speech-recorder.everyvoice.ca/supabase-setup):
+  creating a site for your community from the
+  [speech-recorder-starter](https://github.com/EveryVoiceTTS/speech-recorder-starter)
+  template, with a setup script, and what it costs to run.
 - [Storage options](https://speech-recorder.everyvoice.ca/storage): where the
   recordings are kept, and how to set each option up.
-- [Hosting the app](https://speech-recorder.everyvoice.ca/hosting): publishing
-  your site, most simply on GitHub Pages with the
-  [speech-recorder-starter](https://github.com/EveryVoiceTTS/speech-recorder-starter)
-  template.
+- [Other hosting](https://speech-recorder.everyvoice.ca/hosting) and
+  [Setting up by hand](https://speech-recorder.everyvoice.ca/manual-setup): for
+  running the site on your own server, or setting it up step by step.
 - [Using the EveryVoice SpeechRecorder](https://speech-recorder.everyvoice.ca/using):
   guides to recording, reviewing, managing prompts, exporting, and people and
   activity.
@@ -101,7 +102,7 @@ configuration options.
 To host a site, build the app into a container. Set up its Supabase project
 first: `scripts/setup-site.sh --config config/community-config.yaml` does it and
 checks it (see
-[Setting up Supabase](https://speech-recorder.everyvoice.ca/supabase-setup)).
+[Setting up by hand](https://speech-recorder.everyvoice.ca/manual-setup)).
 
 1. Copy the example community configuration into a `config/` folder at the
    repository root, and fill it in.

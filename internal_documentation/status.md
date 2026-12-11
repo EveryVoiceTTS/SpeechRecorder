@@ -1172,6 +1172,19 @@ justifications for the tables now in the live database.
 
 ## 3. Recently resolved
 
+- **Setup docs lead with the easiest path** (2026-12-11): "Setting up a site"
+  (`docs/docs/supabase-setup.md`, URL unchanged) now walks through copying the starter,
+  turning on Pages, creating the Supabase project, installing the tools, running
+  `./setup.sh`, naming the site, pushing, and finding the address; it answers public vs
+  private repositories (public is safe: it only holds what the site shows anyway; private
+  needs a paid plan and the site is still public). The step-by-step manual setup moved to
+  a new "Setting up by hand" page; "Hosting the app" became "Other hosting" (container and
+  other static hosts). The starter's publish workflow no longer fails before setup: it
+  lists what's left (Pages off, config not filled in) in the run summary and publishes
+  nothing, and once published it puts the address in the summary. GitHub can't set the
+  repository's About website from a workflow token, so the docs say to tick "Use your
+  GitHub Pages website". The starter's `./setup.sh --check` also checks the published
+  site at the github.io address (following the redirect to a custom domain).
 - **A setup script that checks its own work** (2026-12-11): `scripts/setup-site.sh`
   (also in each release, and run by the starter's `setup.sh`) links a Supabase project,
   pushes migrations, deploys both functions, sets up Supabase Storage (other backends'

@@ -10,8 +10,13 @@ We've designed the EveryVoice SpeechRecorder to allow for multiple possible stor
 Recordings are saved by the **storage broker**, a server-side function in your
 Supabase project (`supabase/functions/storage`). It holds the storage credentials,
 so they never reach the browser, and it only hands out upload links to signed-in
-[**speakers**](./using/index.md#speaker). Deploy it, and choose where it saves, after
-[setting up Supabase](./supabase-setup.md).
+[**speakers**](./using/index.md#speaker).
+
+The [setup script](./supabase-setup.md#5-run-the-setup-script) deploys the broker
+and the daily snapshot, and sets up Supabase Storage for you. For the other
+options, run only the `supabase secrets set` commands below, adding
+`--project-ref <ref>`, then run `./setup.sh` again: it checks that every setting
+is there. The other commands are for [setting up by hand](./manual-setup.md).
 
 You choose one of four places, with the broker's secrets:
 

@@ -1,19 +1,207 @@
 ---
 sidebar_position: 2
-title: Setting up Supabase
+title: Setting up a site
 ---
 
-# Setting up Supabase
+# Setting up a site
 
-Each EveryVoice SpeechRecorder deployment needs its own Supabase project, which provides
-user accounts (Supabase Auth) and the application database (prompts, clip
-records, skips, and review decisions). Audio itself is stored by the storage
-backend chosen in `community-config.yaml`, not in the database.
+This guide sets up a community's site from start to finish:
 
-This guide creates a new project, applies the schema, and connects the app to
-it.
+- the site itself, published for free on **GitHub Pages**;
+- a **Supabase** project, which holds accounts, prompts and reviews, and saves the
+  recordings.
 
-## Pricing
+It takes about half an hour. Most of the work is done by a setup script, which
+ends by checking that every part works.
+
+## Before you start
+
+You'll need:
+
+- a [GitHub](https://github.com) account;
+- a [Supabase](https://supabase.com) account. Many sites can use the free plan:
+  see [What it costs](#what-it-costs);
+- a computer running macOS or Linux, with a terminal. On Windows, use
+  [WSL](https://learn.microsoft.com/windows/wsl/install).
+
+## 1. Make your copy of the starter
+
+The [speech-recorder-starter](https://github.com/EveryVoiceTTS/speech-recorder-starter)
+template holds everything a site needs, apart from your settings. On its page,
+select **Use this template → Create a new repository**, and give it a name, such
+as `speech-recorder`.
+
+**Public or private?** Public is safe, and it's free. The repository only holds
+settings that the published site shows every visitor anyway:
+
+- your community's name and contact email;
+- your Supabase project's address and **publishable** key. This key only allows
+  what the database's rules allow: people still have to sign in.
+
+Secrets never go in the repository: the setup script keeps them in Supabase.
+
+Commits do show their author's name and email address. To keep yours private,
+turn on **Keep my email addresses private** in your GitHub
+[email settings](https://github.com/settings/emails).
+
+A private repository needs a paid GitHub plan (Pro, Team or Enterprise) to
+publish with Pages. Even then, the site itself is public; only the settings and
+their history are hidden.
+
+## 2. Turn on GitHub Pages
+
+In your new repository, go to **Settings → Pages**, and under **Build and
+deployment** set **Source** to **GitHub Actions**.
+
+To use your own domain, such as `record.example.org`, add it under **Custom
+domain** on the same page. Otherwise, the site's address will be
+`https://<owner>.github.io/<repository>/`.
+
+## 3. Create a Supabase project
+
+In the [Supabase dashboard](https://supabase.com/dashboard), select **New
+project**. Choose a region close to the community, and keep the **database
+password** somewhere safe: the setup script asks for it.
+
+## 4. Install the tools
+
+You'll need these programs:
+
+- **Git**, to copy your repository to your computer. On macOS, run
+  `xcode-select --install`.
+- **[Node.js](https://nodejs.org)**, version 20 or newer.
+- **The Supabase CLI.** On macOS, run `brew install supabase/tap/supabase`. For
+  other systems, see Supabase's
+  [installation guide](https://supabase.com/docs/guides/local-development/cli/getting-started).
+
+Then sign in to Supabase:
+
+```bash
+supabase login
+```
+
+## 5. Run the setup script
+
+Copy your repository to your computer, and run its setup script:
+
+```bash
+git clone https://github.com/<owner>/<repository>.git
+cd <repository>
+./setup.sh
+```
+
+The script asks for:
+
+- your **project ref**, the 20-letter ID in the dashboard's address
+  (`supabase.com/dashboard/project/<ref>`);
+- the **database password**;
+- **where to save recordings.** Supabase Storage is the simplest, and the script
+  sets it up for you. To use S3, WebDAV or Google Drive, see
+  [Using other storage](#using-other-storage);
+- to turn off **self sign-up** in the dashboard, so that only coordinators can
+  create accounts. The script shows you where, and waits;
+- the **email address and password** of the first coordinator: you.
+
+It then sets up the database, functions and storage, and fills in your Supabase
+details in `config/community-config.yaml`. It ends with a report that checks each
+part:
+
+```
+== Report for https://<ref>.supabase.co
+  ✓ All 21 migrations are applied
+  ✓ The accounts function is deployed
+  ✓ The storage function is deployed
+  ✓ Storage is set up for supabase
+  ✓ The daily snapshot's secrets are set, and match
+  ✓ The daily snapshot is scheduled
+  ✓ Self sign-up is off
+  ✓ There's at least one coordinator (1)
+  ✓ The storage broker refuses requests without a sign-in
+  ✓ The storage broker can reach the storage
+  ✓ config/community-config.yaml is valid, with this project's url and publishable key
+
+All checks passed.
+```
+
+If a check fails, the report says what to do. You can run `./setup.sh` again at
+any time: it skips whatever is already done.
+
+### Using other storage
+
+To save recordings in S3-compatible storage, WebDAV or Google Drive, choose it
+when the script asks. Then follow that option's part of
+[Storage options](./storage.md), but only run its `supabase secrets set`
+command, adding `--project-ref <ref>`. Finally, run `./setup.sh` again: it
+deploys the storage function, and checks that all the settings are there.
+
+## 6. Name your site
+
+Open `config/community-config.yaml` and set at least your community's `name`,
+and a `contact_email`, which the sign-in page shows for questions. The file
+explains its other settings, such as the languages and a font for the prompts.
+
+## 7. Publish
+
+Save the settings to GitHub:
+
+```bash
+git add config
+git commit -m "Set up our site"
+git push
+```
+
+Pushing publishes the site. Follow it in your repository's **Actions** tab: it
+takes about a minute.
+
+If the run stops at **Check community-config.yaml**, its log says which settings
+to fix. Fix them, then commit and push again.
+
+## 8. Open your site
+
+Your repository's page shows the site's address in two places:
+
+- on the right, under **Deployments**: select **github-pages**;
+- in the summary of each **Publish the site** run, in the **Actions** tab.
+
+To show the address at the top of the repository's page too, select the ⚙ next
+to **About**, and tick **Use your GitHub Pages website**.
+
+Open the site and sign in as the coordinator. To check that everything works,
+including the published site, run:
+
+```bash
+./setup.sh --check
+```
+
+## 9. Add prompts and invite people
+
+1. Load prompts on the **Prompts** page: see
+   [Managing prompts](./using/managing-prompts.md).
+2. Invite [**speakers**](./using/index.md#speaker) and
+   [**reviewers**](./using/index.md#reviewer) from the **Admin** page: see
+   [People and activity](./using/people-and-activity.md).
+
+[Using the EveryVoice SpeechRecorder](./using/index.md) describes every page of
+the app.
+
+## Updating your site
+
+Each [release](https://github.com/EveryVoiceTTS/SpeechRecorder/releases) of the
+app has a version number, such as `v0.1.0`. To move to a newer one:
+
+1. Change the version in your repository's `speech-recorder-version` file.
+2. Run `./setup.sh`. It applies the release's database changes and redeploys
+   the functions, then checks that everything works.
+3. Commit and push. This publishes the new version of the app.
+
+## Other ways to set up a site
+
+- [Setting up by hand](./manual-setup.md) explains each step the script takes,
+  and how to do it yourself.
+- [Other hosting](./hosting.md) covers running the site on your own server or on
+  another host, instead of GitHub Pages.
+
+## What it costs
 
 The EveryVoice SpeechRecorder software is free, open-source software distributed under an MIT license.
 Hosting the site, could incur costs, however we have tried to design the site to be inexpensive to run.
@@ -41,187 +229,3 @@ amounts is limited rather than charged, unless you turn the cap off.
 
 Prices and limits change: check [Supabase's pricing page](https://supabase.com/pricing)
 before choosing.
-
-## Before you start
-
-- **A Supabase account**, at [supabase.com](https://supabase.com).
-- **The Supabase CLI.** See Supabase's
-  [installation guide](https://supabase.com/docs/guides/local-development/cli/getting-started);
-  on macOS, `brew install supabase/tap/supabase`.
-- **A copy of this repository.** The commands below run from its root.
-
-## The setup script
-
-Steps 2 to 6 below can be done with one command. First create the project
-(step 1) and run `supabase login`. Then, from a copy of the
-[speech-recorder-starter](https://github.com/EveryVoiceTTS/speech-recorder-starter)
-template (see [Hosting the app](./hosting.md)):
-
-```bash
-./setup.sh
-```
-
-or from a copy of this repository:
-
-```bash
-scripts/setup-site.sh --config config/community-config.yaml
-```
-
-It links the project, applies the schema, deploys both functions, sets up
-storage (Supabase Storage, or checks the secrets for another option), sets up
-the daily snapshot's secret, turns off self sign-up, creates the first
-coordinator, and fills in the Supabase details in `community-config.yaml`. Each
-step is skipped if it's already done, so it's safe to run again, for example
-after updating to a newer release.
-
-It ends with a report that checks each part on the project itself:
-
-```
-== Report for https://<ref>.supabase.co
-  ✓ All 21 migrations are applied
-  ✓ The accounts function is deployed
-  ✓ The storage function is deployed
-  ✓ Storage is set up for supabase
-  ✓ The daily snapshot's secrets are set, and match
-  ✓ The daily snapshot is scheduled
-  ✓ Self sign-up is off
-  ✓ There's at least one coordinator (1)
-  ✓ The storage broker refuses requests without a sign-in
-  ✓ The storage broker can reach the storage
-  ✓ config/community-config.yaml is valid, with this project's url and publishable key
-  - Published site not checked (give --site <url> to check it)
-```
-
-Run it with `--check` to print only the report, without changing anything. Add
-`--site https://<your site>` to also check the published site, and set
-`COORDINATOR_EMAIL` and `COORDINATOR_PASSWORD` to check that recordings can
-reach the storage. It never prints a secret.
-
-To turn off self sign-up itself, the script needs a
-[personal access token](https://supabase.com/dashboard/account/tokens) in
-`SUPABASE_ACCESS_TOKEN`; without one, it tells you where to switch it off in the
-dashboard and waits.
-
-The steps below explain what the script does, and how to do each one by hand.
-
-## 1. Create the project
-
-Create a project in the [Supabase dashboard](https://supabase.com/dashboard)
-(**New project**), or with `supabase projects create`. Choose a region close
-to the community.
-
-Note two values for later:
-
-- **Project ref**: the 20-letter ID in the dashboard URL
-  (`supabase.com/dashboard/project/<ref>`).
-- **Database password**: set when creating the project. You can reset it
-  under **Project Settings → Database**.
-
-## 2. Apply the schema
-
-The schema lives in `supabase/migrations/`. From the repository root:
-
-```bash
-supabase login
-supabase link --project-ref <ref>   # asks for the database password
-supabase db push                    # applies every migration in supabase/migrations/
-```
-
-`supabase migration list --linked` should then show every migration as
-applied to the remote database.
-
-:::danger
-
-`supabase db reset --linked` **deletes everything** in the linked project,
-including all user accounts, and then reapplies the migrations. Only use it on
-a throwaway project, never on one with real recordings or users.
-
-:::
-
-## 3. Deploy the accounts function
-
-People get accounts through invite links instead of signing up themselves, and
-Supabase never sends them an email. A small server-side function in this repository
-(`supabase/functions/accounts`) creates and manages those accounts. Deploy it once:
-
-```bash
-supabase functions deploy accounts
-```
-
-If Docker isn't installed, add `--use-api`. Supabase supplies the keys the function
-needs; there's nothing to configure. Edge Functions are included in every Supabase
-plan, and this one runs once per sign-up, approval, or password reset.
-
-## 4. Turn off self sign-up
-
-Users are created by a [**coordinator**](./using/index.md#coordinator); people can't register themselves. Hosted
-Supabase projects allow sign-up by default, and the app's publishable key is
-public (it's in `community-config.yaml`), so leaving sign-up on would let
-anyone create an account and receive a speaker profile.
-
-In the dashboard, go to **Authentication → Sign In / Providers** and turn off
-**Allow new users to sign up**.
-
-`supabase/config.toml` also sets `enable_signup = false`, but that file only
-configures a local Supabase stack unless it's pushed with
-`supabase config push`.
-
-## 5. Create the first coordinator
-
-The first coordinator is set up by hand. Everyone else is invited from the app (see
-[People and activity](./using/people-and-activity.md)).
-
-1. In the dashboard, go to **Authentication → Users → Add user** and create
-   the account with an email and password. A database trigger automatically
-   gives every new user a `profile` row with the `speaker` role.
-2. In the **SQL Editor**, give the account the coordinator role:
-
-   ```sql
-   update public.profile
-   set roles = array['speaker', 'coordinator']
-   where username = 'coordinator@example.org';
-   ```
-
-Sign in with that email address. (Invited people sign in with a username instead.)
-
-## 6. Connect the app
-
-In the deployment's `community-config.yaml`, set the `authentication` block to
-the project's URL and **publishable** key, found under
-**Project Settings → API Keys**:
-
-```yaml
-authentication:
-  type: supabase
-  url: https://<ref>.supabase.co
-  publishable_key: sb_publishable_...
-```
-
-:::warning
-
-Never put the **secret** (service-role) key in `community-config.yaml` or anywhere else public facing.
-The secret key bypasses every access rule in the database and should be kept very safe.
-
-:::
-
-### Recording storage
-
-Then choose where recordings are saved, and deploy the storage broker: see
-[Storage options](./storage.md). Supabase Storage in this same project is the
-simplest choice. Finally, publish the site: see [Hosting the app](./hosting.md).
-
-If the app shows **"The app couldn't start"**, its `community-config.yaml` is
-missing or invalid, or (in a production build) has no `authentication` block: the
-message says which. Production builds won't run without sign-in, because
-recordings would only be kept in the browser's memory.
-
-## 7. Load prompts and invite people
-
-Sign in as the coordinator, then:
-
-1. Load prompts on the **Prompts** page: see
-   [Managing prompts](./using/managing-prompts.md).
-2. Invite [**speakers**](./using/index.md#speaker) and [**reviewers**](./using/index.md#reviewer) from the **Admin** page: see
-   [People and activity](./using/people-and-activity.md).
-
-[Using the EveryVoice SpeechRecorder](./using/index.md) describes every page of the app.
