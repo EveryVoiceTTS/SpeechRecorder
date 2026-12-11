@@ -2,10 +2,37 @@
   <section aria-labelledby="choose-file-heading">
     <h2 id="choose-file-heading">1. Choose a file</h2>
     <p class="prompt-upload__hint">
-      A <code>.txt</code> file has one prompt per line. A <code>.tsv</code> (tab-separated) or
-      <code>.psv</code> (pipe-separated) file has one prompt per row, and a header row with a
-      <code>text</code> column. Optional <code>secondary_text</code> and
-      <code>external_id</code> columns are also read.
+      A <code>.txt</code> file has one prompt per line. For more than the prompt itself, use a
+      <code>.tsv</code> (tab-separated) or <code>.psv</code> (pipe-separated) file with a header
+      row, like this:
+    </p>
+    <table class="prompt-upload__example">
+      <caption class="cdk-visually-hidden">
+        An example file
+      </caption>
+      <thead>
+        <tr>
+          <th scope="col"><code>text</code></th>
+          <th scope="col"><code>secondary_text</code> (optional)</th>
+          <th scope="col"><code>external_id</code> (optional)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Good morning.</td>
+          <td>Bonjour.</td>
+          <td>greet-01</td>
+        </tr>
+        <tr>
+          <td>See you tomorrow.</td>
+          <td>À demain.</td>
+          <td>greet-02</td>
+        </tr>
+      </tbody>
+    </table>
+    <p class="prompt-upload__hint">
+      The external id is your own id for a prompt. Uploading the file again with the same ids
+      updates those prompts instead of adding them twice.
     </p>
     <div class="prompt-upload__file">
       <input
@@ -68,7 +95,7 @@
     <h2 id="describe-heading">2. Describe the prompts</h2>
 
     <div class="prompt-upload__fields">
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Language</mat-label>
         <mat-select [formField]="uploadForm.languageId">
           @for (language of options().languages; track language.id) {
@@ -82,7 +109,7 @@
       </mat-form-field>
 
       @if (uploadForm.languageId().value() === createNew) {
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Language code</mat-label>
           <input matInput [formField]="uploadForm.newLanguageId" />
           <mat-hint>For example, crk or fr-CA</mat-hint>
@@ -90,7 +117,7 @@
             <mat-error>{{ error.message }}</mat-error>
           }
         </mat-form-field>
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Language name</mat-label>
           <input matInput [formField]="uploadForm.newLanguageName" />
           @for (error of uploadForm.newLanguageName().errors(); track error.kind) {
@@ -101,7 +128,7 @@
     </div>
 
     <div class="prompt-upload__fields">
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Dataset</mat-label>
         <mat-select [formField]="uploadForm.datasetId">
           <mat-option [value]="createNew">Create a new dataset&hellip;</mat-option>
@@ -116,7 +143,7 @@
       </mat-form-field>
 
       @if (uploadForm.datasetId().value() === createNew) {
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Dataset name</mat-label>
           <input matInput [formField]="uploadForm.newDatasetName" />
           @if (datasetIdFromName(); as id) {
@@ -129,7 +156,7 @@
           }
         </mat-form-field>
         @if (uploadForm.newDatasetName().value().trim() && !datasetIdFromName()) {
-          <mat-form-field appearance="outline">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Dataset id</mat-label>
             <input matInput [formField]="uploadForm.newDatasetId" />
             <mat-hint>In Latin letters, for exports: the name has none to make it from</mat-hint>
@@ -138,7 +165,7 @@
             }
           </mat-form-field>
         }
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Source (optional)</mat-label>
           <input matInput [formField]="uploadForm.newDatasetSource" />
           <mat-hint>Where the prompts came from</mat-hint>
@@ -147,7 +174,7 @@
     </div>
 
     <div class="prompt-upload__fields">
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>Category (optional)</mat-label>
         <mat-select [formField]="uploadForm.categoryId">
           <mat-option value="">No category</mat-option>
@@ -160,7 +187,7 @@
       </mat-form-field>
 
       @if (uploadForm.categoryId().value() === createNew) {
-        <mat-form-field appearance="outline">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic">
           <mat-label>Category name</mat-label>
           <input matInput [formField]="uploadForm.newCategoryName" />
           @if (categoryIdFromName(); as id) {
@@ -173,7 +200,7 @@
           }
         </mat-form-field>
         @if (uploadForm.newCategoryName().value().trim() && !categoryIdFromName()) {
-          <mat-form-field appearance="outline">
+          <mat-form-field appearance="outline" subscriptSizing="dynamic">
             <mat-label>Category id</mat-label>
             <input matInput [formField]="uploadForm.newCategoryId" />
             <mat-hint>In Latin letters, for exports: the name has none to make it from</mat-hint>
@@ -186,100 +213,111 @@
     </div>
   </section>
 
-  @if (matches.isLoading()) {
-    <mat-progress-bar mode="indeterminate" aria-label="Comparing with the dataset's prompts" />
-  } @else if (matches.error(); as error) {
-    <p class="prompt-upload__error" role="alert">{{ error.message }}</p>
-  }
+  <section aria-labelledby="check-heading">
+    <h2 id="check-heading">3. Check and add</h2>
+    @if (!parsedFile()) {
+      <p class="prompt-upload__hint">Choose a file to see what will be added.</p>
+    }
 
-  @if (unchangedCount() > 0) {
-    <section class="prompt-upload__matches" aria-labelledby="unchanged-heading">
-      <h2 id="unchanged-heading">
-        {{ unchangedCount() }} {{ unchangedCount() === 1 ? 'prompt is' : 'prompts are' }} already
-        there
-      </h2>
-      <p class="prompt-upload__hint">
-        The dataset already has these external ids with the same text. They'll be left as they are.
-        For example:
-      </p>
-      <ul>
-        @for (match of unchangedExamples(); track match.externalId) {
-          <li>
-            <code>{{ match.externalId }}</code
-            >: <span class="prompt-text">{{ match.existing.text }}</span>
-          </li>
-        }
-      </ul>
-      @if (unchangedCount() > unchangedExamples().length) {
+    @if (matches.isLoading()) {
+      <mat-progress-bar mode="indeterminate" aria-label="Comparing with the dataset's prompts" />
+    } @else if (matches.error(); as error) {
+      <p class="prompt-upload__error" role="alert">{{ error.message }}</p>
+    }
+
+    @if (unchangedCount() > 0) {
+      <section class="prompt-upload__matches" aria-labelledby="unchanged-heading">
+        <h3 id="unchanged-heading">
+          {{ unchangedCount() }} {{ unchangedCount() === 1 ? 'prompt is' : 'prompts are' }} already
+          there
+        </h3>
         <p class="prompt-upload__hint">
-          &hellip;and {{ unchangedCount() - unchangedExamples().length }} more.
+          The dataset already has these external ids with the same text. They'll be left as they
+          are. For example:
         </p>
-      }
-    </section>
-  }
-
-  @if (changedCount() > 0) {
-    <section class="prompt-upload__matches" aria-labelledby="changed-heading">
-      <h2 id="changed-heading">
-        {{ changedCount() }} {{ changedCount() === 1 ? 'prompt has' : 'prompts have' }} new text
-      </h2>
-      <p class="prompt-upload__hint">
-        The dataset already has these external ids, with different text. For example:
-      </p>
-      <ul>
-        @for (match of changedExamples(); track match.externalId) {
-          <li>
-            <code>{{ match.externalId }}</code
-            >: <span class="prompt-text">{{ match.existing.text }}</span>
-            @if (match.existing.secondaryText; as secondaryText) {
-              <span class="prompt-upload__hint">
-                (<span class="prompt-text">{{ secondaryText }}</span
-                >)</span
-              >
-            }
-            <span class="prompt-upload__hint"> will become </span>
-            <span class="prompt-text">{{ match.uploaded.text }}</span>
-            @if (match.uploaded.secondaryText; as secondaryText) {
-              <span class="prompt-upload__hint">
-                (<span class="prompt-text">{{ secondaryText }}</span
-                >)</span
-              >
-            }
-          </li>
+        <ul>
+          @for (match of unchangedExamples(); track match.externalId) {
+            <li>
+              <code>{{ match.externalId }}</code
+              >: <span class="prompt-text">{{ match.existing.text }}</span>
+            </li>
+          }
+        </ul>
+        @if (unchangedCount() > unchangedExamples().length) {
+          <p class="prompt-upload__hint">
+            &hellip;and {{ unchangedCount() - unchangedExamples().length }} more.
+          </p>
         }
-      </ul>
-      @if (changedCount() > changedExamples().length) {
+      </section>
+    }
+
+    @if (changedCount() > 0) {
+      <section class="prompt-upload__matches" aria-labelledby="changed-heading">
+        <h3 id="changed-heading">
+          {{ changedCount() }} {{ changedCount() === 1 ? 'prompt has' : 'prompts have' }} new text
+        </h3>
         <p class="prompt-upload__hint">
-          &hellip;and {{ changedCount() - changedExamples().length }} more.
+          The dataset already has these external ids, with different text. For example:
         </p>
-      }
-      <mat-checkbox [checked]="updateChanged()" (change)="updateChanged.set($event.checked)">
-        Update {{ changedCount() === 1 ? 'this prompt' : 'these ' + changedCount() + ' prompts' }}
-        to the file's text
-      </mat-checkbox>
-      <p class="prompt-upload__hint">
-        Recordings of a prompt keep the text that was read, and the new text is offered to speakers
-        again. If you leave this unticked, these prompts are left as they are.
-      </p>
-    </section>
-  }
-
-  @for (error of uploadForm().errors(); track error.kind) {
-    <p class="prompt-upload__error" role="alert">{{ error.message }}</p>
-  }
-
-  <div>
-    <button type="submit" matButton="filled" [disabled]="!canUpload() || uploadForm().submitting()">
-      @if (uploadForm().submitting()) {
-        Uploading&hellip;
-      } @else if (canUpload()) {
-        Add {{ newCount() }} prompt{{ newCount() === 1 ? '' : 's' }}
-        @if (updateCount() > 0) {
-          and update {{ updateCount() }}
+        <ul>
+          @for (match of changedExamples(); track match.externalId) {
+            <li>
+              <code>{{ match.externalId }}</code
+              >: <span class="prompt-text">{{ match.existing.text }}</span>
+              @if (match.existing.secondaryText; as secondaryText) {
+                <span class="prompt-upload__hint">
+                  (<span class="prompt-text">{{ secondaryText }}</span
+                  >)</span
+                >
+              }
+              <span class="prompt-upload__hint"> will become </span>
+              <span class="prompt-text">{{ match.uploaded.text }}</span>
+              @if (match.uploaded.secondaryText; as secondaryText) {
+                <span class="prompt-upload__hint">
+                  (<span class="prompt-text">{{ secondaryText }}</span
+                  >)</span
+                >
+              }
+            </li>
+          }
+        </ul>
+        @if (changedCount() > changedExamples().length) {
+          <p class="prompt-upload__hint">
+            &hellip;and {{ changedCount() - changedExamples().length }} more.
+          </p>
         }
-      } @else {
-        Add prompts
-      }
-    </button>
-  </div>
+        <mat-checkbox [checked]="updateChanged()" (change)="updateChanged.set($event.checked)">
+          Update {{ changedCount() === 1 ? 'this prompt' : 'these ' + changedCount() + ' prompts' }}
+          to the file's text
+        </mat-checkbox>
+        <p class="prompt-upload__hint">
+          Recordings of a prompt keep the text that was read, and the new text is offered to
+          speakers again. If you leave this unticked, these prompts are left as they are.
+        </p>
+      </section>
+    }
+
+    @for (error of uploadForm().errors(); track error.kind) {
+      <p class="prompt-upload__error" role="alert">{{ error.message }}</p>
+    }
+
+    <div>
+      <button
+        type="submit"
+        matButton="filled"
+        [disabled]="!canUpload() || uploadForm().submitting()"
+      >
+        @if (uploadForm().submitting()) {
+          Uploading&hellip;
+        } @else if (canUpload()) {
+          Add {{ newCount() }} prompt{{ newCount() === 1 ? '' : 's' }}
+          @if (updateCount() > 0) {
+            and update {{ updateCount() }}
+          }
+        } @else {
+          Add prompts
+        }
+      </button>
+    </div>
+  </section>
 </form>

@@ -64,8 +64,21 @@
     <ng-container matColumnDef="prompts">
       <th mat-header-cell *matHeaderCellDef>Prompts</th>
       <td mat-cell *matCellDef="let dataset">
-        {{ dataset.activePromptCount }}
-        <div class="dataset-table__hint">of {{ dataset.promptCount }} active</div>
+        <button
+          type="button"
+          matButton
+          class="dataset-table__prompts"
+          [attr.aria-label]="
+            dataset.activePromptCount +
+            ' of ' +
+            dataset.promptCount +
+            ' prompts active. Show the prompts in ' +
+            (dataset.name ?? dataset.id)
+          "
+          (click)="showPrompts.emit(dataset.id)"
+        >
+          {{ dataset.activePromptCount }} of {{ dataset.promptCount }} active
+        </button>
       </td>
     </ng-container>
 

@@ -1,6 +1,7 @@
 :host {
   display: block;
-  padding-top: 1.5rem;
+  // Room below for the last button's touch target, so the tab body doesn't scroll.
+  padding-block: 1.5rem 0.5rem;
 }
 
 .prompt-upload__form {
@@ -14,14 +15,37 @@ h2 {
   margin: 0 0 0.5rem;
 }
 
-.prompt-upload__fields {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 1rem;
+h3 {
+  font: var(--mat-sys-title-small);
+  margin: 1rem 0 0.5rem;
 }
 
-.prompt-upload__fields mat-form-field {
-  flex: 1 1 14rem;
+// Fields in pairs, so a choice and the fields it opens line up; one column when narrow.
+.prompt-upload__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
+  align-items: start;
+  gap: 1rem;
+  max-width: 40rem;
+  margin-bottom: 1rem;
+}
+
+.prompt-upload__example {
+  border-collapse: collapse;
+  margin: 0.5rem 0;
+  font-size: 0.875rem;
+
+  th,
+  td {
+    padding: 0.25rem 1rem 0.25rem 0;
+    text-align: start;
+    border-bottom: 1px solid var(--mat-sys-outline-variant);
+  }
+
+  th {
+    font-weight: normal;
+    color: var(--mat-sys-on-surface-variant);
+  }
 }
 
 .prompt-upload__file {
