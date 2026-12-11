@@ -81,7 +81,9 @@ describe('BoothBroadcaster', () => {
     await broadcaster.open();
 
     expect(open).toHaveBeenCalledTimes(1);
-    expect(open.mock.calls[0][0]).toBe(`/record/booth?operator=${broadcaster.operator}`);
+    expect(open.mock.calls[0][0]).toBe(
+      new URL(`record/booth?operator=${broadcaster.operator}`, document.baseURI).href,
+    );
     expect(window1.focus).toHaveBeenCalled();
   });
 });

@@ -52,7 +52,8 @@ export class AccountsError extends Error {
 @Service()
 export class PeopleService {
   private readonly supabase = injectSupabaseClientIfConfigured();
-  private readonly origin = inject(DOCUMENT).location.origin;
+  /** The app's own address (its <base href>), which may include a path. */
+  private readonly appUrl = inject(DOCUMENT).baseURI;
 
   /** Accounts need Supabase. */
   readonly available = this.supabase !== null;
@@ -128,7 +129,7 @@ export class PeopleService {
     if (error) {
       throw new Error(error.message);
     }
-    return `${this.origin}/join?code=${data as string}`;
+    return new URL(`join?code=${data as string}`, this.appUrl).toString();
   }
 
   async revokeInvite(id: string): Promise<void> {
@@ -149,7 +150,7 @@ export class PeopleService {
     if (error) {
       throw new Error(error.message);
     }
-    return `${this.origin}/reset?code=${data as string}`;
+    return new URL(`reset?code=${data as string}`, this.appUrl).toString();
   }
 
   /** Creates a pending account from an invite code (used by the join page). */

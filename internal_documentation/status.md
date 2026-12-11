@@ -41,7 +41,7 @@ is 910 kB (914.0 kB after the 2026-12-08 booth display; 912.3 kB after the 2026-
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 63 files, 293 tests (2026-12-11, after issue #29). `StorageAdaptor/`:
+adaptors now. `ng test` passes: 63 files, 294 tests (2026-12-11, after the GitHub Pages changes). `StorageAdaptor/`:
 `npm test` passes (11 files, 117 tests, 2026-12-10); `npm run typecheck`, `npm run lint` and
 `npm run build` pass. `supabase/functions/storage/` (2026-12-02): `deno check` passes and
 `deno test` passes (3 tests), run from the repo root without installing Deno via
@@ -1169,6 +1169,17 @@ justifications for the tables now in the live database.
 
 ## 3. Recently resolved
 
+- **Releases, for hosting on GitHub Pages** (2026-12-11): pushing a `v*` tag runs
+  `.github/workflows/release.yml`, which builds the app and attaches
+  `speech-recorder-<version>.zip` (made by `scripts/package-release.sh`): the built app in
+  `site/` with a `404.html` copy of `index.html` (so links like `/review` open on GitHub
+  Pages), `supabase/` (config, migrations, functions), and the `StorageAdaptor/src` files
+  the storage function imports. Communities publish it from a copy of the
+  `EveryVoiceTTS/speech-recorder-starter` template, which adds their config. To work under
+  a path (`<owner>.github.io/<repo>/`), the app now reads `config/community-config.yaml`
+  relative to its `<base href>`, and builds invite, reset and booth links the same way;
+  the starter's workflow sets the base. Checked by serving a release under
+  `/speech-recorder/` with Pages' 404 behaviour.
 - **Retired datasets stay in the usage statistics** (GitHub issue #29, 2026-12-11):
   `prompt_progress` no longer drops prompts in retired datasets, and `dataset_progress`
   lists retired datasets with a `retired` flag; the Admin page marks them "(retired)",

@@ -54,7 +54,11 @@ export class BoothBroadcaster {
     }
     // Open it straight away, while the click still counts as the reason for
     // a new window; the browser blocks pop-ups opened later.
-    const url = `/record/booth?${OPERATOR_PARAM}=${encodeURIComponent(this.operator)}`;
+    // Relative to <base href>, so it works when the app is served under a path.
+    const url = new URL(
+      `record/booth?${OPERATOR_PARAM}=${encodeURIComponent(this.operator)}`,
+      document.baseURI,
+    ).toString();
     this.booth = window.open(url, BOOTH_WINDOW_NAME, 'popup,width=960,height=600');
     if (this.booth) {
       await moveToOtherScreen(this.booth);

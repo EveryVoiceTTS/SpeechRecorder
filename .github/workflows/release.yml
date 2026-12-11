@@ -1,0 +1,53 @@
+# Publishes a release when a version tag (e.g. v0.1.0) is pushed: builds the
+# app once and attaches speech-recorder-<version>.zip, which communities'
+# copies of the speech-recorder-starter repo download to publish their site
+# and set up their Supabase project (see scripts/package-release.sh).
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write # to create the release
+
+jobs:
+  release:
+    name: Build and publish the release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: lts/*
+          cache: npm
+          cache-dependency-path: |
+            StorageAdaptor/package-lock.json
+            SpeechRecorderUI/package-lock.json
+
+      # The UI depends on ../StorageAdaptor, and its postinstall builds the adaptor.
+      - name: Install StorageAdaptor dependencies
+        working-directory: StorageAdaptor
+        run: npm ci
+
+      - name: Install SpeechRecorderUI dependencies
+        working-directory: SpeechRecorderUI
+        run: npm ci
+
+      - name: Build the app
+        working-directory: SpeechRecorderUI
+        run: npm run build -- --configuration=production
+
+      - name: Package the release
+        run: scripts/package-release.sh "${GITHUB_REF_NAME}"
+
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "${GITHUB_REF_NAME}"
+          "release/speech-recorder-${GITHUB_REF_NAME}.zip"
+          --title "${GITHUB_REF_NAME}"
+          --generate-notes
+          --verify-tag

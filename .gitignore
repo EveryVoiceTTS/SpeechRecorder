@@ -8,3 +8,4 @@ _tmp
 .vite
 .agents
 /SpeechRecorderUI/public/config/community-config.yaml
+/release

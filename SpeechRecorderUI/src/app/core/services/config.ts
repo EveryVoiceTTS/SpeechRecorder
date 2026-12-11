@@ -26,7 +26,9 @@ export class ConfigService {
 
   async load(): Promise<void> {
     const configPath = this.resolveConfigPath();
-    const response = await fetch(configPath);
+    // Resolved against <base href>, so a relative path works under any site path.
+    const configUrl = new URL(configPath, document.baseURI);
+    const response = await fetch(configUrl);
 
     if (!response.ok) {
       throw new Error(`Failed to load config (${response.status}): ${configPath}`);
@@ -45,7 +47,7 @@ export class ConfigService {
         };
         this.authConfig = parsed.authentication;
         this.storageConfig = parsed.storage;
-        applyPromptFont(parsed.community.promptFont, new URL(configPath, document.baseURI));
+        applyPromptFont(parsed.community.promptFont, configUrl);
       },
       (err) => {
         if (err.source === 'yaml') {

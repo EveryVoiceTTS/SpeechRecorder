@@ -103,8 +103,27 @@ describe('ConfigService', () => {
     await expect(service.load()).rejects.toThrow(/Invalid YAML in/);
   });
 
+  it("reads the config relative to the page's <base href>, so the app can live under a path", async () => {
+    const base = document.createElement('base');
+    base.href = 'https://example.github.io/speech-recorder/';
+    document.head.prepend(base);
+    const fetchSpy = vi.fn().mockResolvedValue(new Response(validCommunityConfig, { status: 200 }));
+    globalThis.fetch = fetchSpy;
+    environment.allowConfigPathOverride = false;
+
+    try {
+      await service.load();
+    } finally {
+      base.remove();
+    }
+
+    expect(String(fetchSpy.mock.calls[0][0])).toBe(
+      'https://example.github.io/speech-recorder/config/community-config.yaml',
+    );
+  });
+
   it('resolves dev config path from query/session with local-only rules (table test)', async () => {
-    const fallbackPath = '/config/community-config.yaml';
+    const fallbackPath = 'config/community-config.yaml';
 
     const cases: Array<{
       name: string;
@@ -208,7 +227,9 @@ describe('ConfigService', () => {
       environment.allowConfigPathOverride = tc.overridesEnabled;
       await service.load();
 
-      expect(fetchSpy, tc.name).toHaveBeenCalledWith(tc.expectedFetchPath);
+      expect(String(fetchSpy.mock.calls[0][0]), tc.name).toBe(
+        new URL(tc.expectedFetchPath, document.baseURI).href,
+      );
       expect(sessionStorage.getItem('speechrecorder.dev.communityConfigPath'), tc.name).toBe(
         tc.expectedStoredPath,
       );
