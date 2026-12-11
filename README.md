@@ -99,8 +99,9 @@ configuration options.
 ## Container deployments
 
 To host a site, build the app into a container. Set up its Supabase project
-first, following
-[Setting up Supabase](https://speech-recorder.everyvoice.ca/supabase-setup).
+first: `scripts/setup-site.sh --config config/community-config.yaml` does it and
+checks it (see
+[Setting up Supabase](https://speech-recorder.everyvoice.ca/supabase-setup)).
 
 1. Copy the example community configuration into a `config/` folder at the
    repository root, and fill it in.

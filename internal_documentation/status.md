@@ -1124,6 +1124,9 @@ justifications for the tables now in the live database.
 
 ## 2. What was deliberately left basic
 
+- **The setup script's setting-up steps are untested on a fresh project**; its report
+  (`--check`) has been run against the hosted one. It only sets up Supabase Storage
+  itself; S3, WebDAV and Drive secrets are still set by hand, then checked.
 - **No OAuth sign-in and no profile self-management.** Optional Google sign-in with an
   email allowlist is a possible add-on, for operators who want verified emails. There
   are no QR codes for invites yet.
@@ -1169,6 +1172,24 @@ justifications for the tables now in the live database.
 
 ## 3. Recently resolved
 
+- **A setup script that checks its own work** (2026-12-11): `scripts/setup-site.sh`
+  (also in each release, and run by the starter's `setup.sh`) links a Supabase project,
+  pushes migrations, deploys both functions, sets up Supabase Storage (other backends'
+  secrets are set by hand and checked), makes the snapshot secret and saves it for the
+  broker and in Vault, turns off self sign-up (with `SUPABASE_ACCESS_TOKEN`, otherwise it
+  asks), creates the first coordinator through the Auth admin API, and fills in the
+  config's url and publishable key. Each step is skipped when already done. It ends with
+  a report that reads back the real state: migrations applied, functions active, the
+  storage backend (worked out from the SHA-256 digest `supabase secrets list` shows, so
+  no secret is read) and its required secrets, the broker's and Vault's snapshot secrets
+  match (compared as digests inside the database), the cron job and its last run,
+  `disable_signup` from `/auth/v1/settings`, a coordinator exists, the broker refuses an
+  unsigned request, the broker reaches storage (signed in as a coordinator, if given),
+  the config is valid and points at this project, and the published site serves it.
+  `--check` prints only the report. Checked with `--check` against the hosted project,
+  from the repo and from an unpacked release; **the setting-up steps haven't been run
+  against a new project yet.** The first `--check` found that the hosted project still
+  allows self sign-up.
 - **Simpler site settings** (2026-12-11):
   - `community.language_code` is gone from the config: languages live in the database.
     The Record page starts with the first language that has prompts, and the Admin

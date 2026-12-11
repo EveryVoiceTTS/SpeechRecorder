@@ -17,6 +17,7 @@
 #     site/              the built app (index.html, and 404.html for GitHub Pages)
 #     supabase/          config.toml, migrations/ and functions/
 #     StorageAdaptor/src the storage function imports these files
+#     setup-site.sh      sets up and checks the Supabase project (--help)
 #     tools/check-config.cjs
 #                        checks a community-config.yaml (node tools/check-config.cjs <file>)
 
@@ -54,6 +55,9 @@ cp -R supabase/migrations supabase/functions "${out}/supabase/"
 mkdir -p "${out}/StorageAdaptor"
 cp -R StorageAdaptor/src "${out}/StorageAdaptor/src"
 find "${out}/StorageAdaptor/src" -name '*.test.ts' -delete
+
+# Sets up and checks a site's Supabase project, from this folder.
+cp scripts/setup-site.sh "${out}/setup-site.sh"
 
 # The config checker, bundled into one file that needs only Node.
 NODE_PATH=StorageAdaptor/node_modules SpeechRecorderUI/node_modules/.bin/esbuild \

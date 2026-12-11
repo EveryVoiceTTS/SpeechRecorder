@@ -50,6 +50,60 @@ before choosing.
   on macOS, `brew install supabase/tap/supabase`.
 - **A copy of this repository.** The commands below run from its root.
 
+## The setup script
+
+Steps 2 to 6 below can be done with one command. First create the project
+(step 1) and run `supabase login`. Then, from a copy of the
+[speech-recorder-starter](https://github.com/EveryVoiceTTS/speech-recorder-starter)
+template (see [Hosting the app](./hosting.md)):
+
+```bash
+./setup.sh
+```
+
+or from a copy of this repository:
+
+```bash
+scripts/setup-site.sh --config config/community-config.yaml
+```
+
+It links the project, applies the schema, deploys both functions, sets up
+storage (Supabase Storage, or checks the secrets for another option), sets up
+the daily snapshot's secret, turns off self sign-up, creates the first
+coordinator, and fills in the Supabase details in `community-config.yaml`. Each
+step is skipped if it's already done, so it's safe to run again, for example
+after updating to a newer release.
+
+It ends with a report that checks each part on the project itself:
+
+```
+== Report for https://<ref>.supabase.co
+  ✓ All 21 migrations are applied
+  ✓ The accounts function is deployed
+  ✓ The storage function is deployed
+  ✓ Storage is set up for supabase
+  ✓ The daily snapshot's secrets are set, and match
+  ✓ The daily snapshot is scheduled
+  ✓ Self sign-up is off
+  ✓ There's at least one coordinator (1)
+  ✓ The storage broker refuses requests without a sign-in
+  ✓ The storage broker can reach the storage
+  ✓ config/community-config.yaml is valid, with this project's url and publishable key
+  - Published site not checked (give --site <url> to check it)
+```
+
+Run it with `--check` to print only the report, without changing anything. Add
+`--site https://<your site>` to also check the published site, and set
+`COORDINATOR_EMAIL` and `COORDINATOR_PASSWORD` to check that recordings can
+reach the storage. It never prints a secret.
+
+To turn off self sign-up itself, the script needs a
+[personal access token](https://supabase.com/dashboard/account/tokens) in
+`SUPABASE_ACCESS_TOKEN`; without one, it tells you where to switch it off in the
+dashboard and waits.
+
+The steps below explain what the script does, and how to do each one by hand.
+
 ## 1. Create the project
 
 Create a project in the [Supabase dashboard](https://supabase.com/dashboard)

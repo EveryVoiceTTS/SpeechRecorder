@@ -35,15 +35,6 @@ The workflow downloads the release of the app named in the
 `speech-recorder-version` file, checks your settings, and publishes the site.
 It's at your custom domain, or `https://<owner>.github.io/<repository>/`.
 
-To update the site, change the version in `speech-recorder-version` and commit.
-If the [release notes](https://github.com/EveryVoiceTTS/SpeechRecorder/releases)
-say the database changed, apply the release's migrations first:
-
-```bash
-supabase link --project-ref <ref>
-supabase db push
-```
-
 ## On your own server, with a container
 
 The repository's `Dockerfile` builds the app and serves it with nginx, and
@@ -87,3 +78,14 @@ The host must send every address it has no file for to `index.html` (or
 `404.html`, which is a copy), so links such as `/review` open the app. If the
 site isn't at the root of its domain, change `<base href="/">` in both files to
 its path, such as `<base href="/recorder/">`.
+
+## Updating a site
+
+To move to a newer [release](https://github.com/EveryVoiceTTS/SpeechRecorder/releases),
+change the version in `speech-recorder-version`, then run `./setup.sh` before
+committing. It applies the release's database changes and redeploys the
+functions, then checks that everything works. Committing publishes the new
+version of the app.
+
+For a container, pull the newer code, run `scripts/setup-site.sh` from the
+repository, then rebuild with `podman compose up --build -d`.
