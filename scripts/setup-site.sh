@@ -319,8 +319,8 @@ if ! $check_only; then
     existing="$(sql "select count(*) from auth.users where lower(email) = lower('${email//\'/}')")" || exit 1
   fi
   if [[ "${coordinators:-0}" -eq 0 && "$existing" -gt 0 ]]; then
-    sql "update public.profile set roles = array['speaker', 'coordinator'] where username = lower('${email//\'/}') returning username" > /dev/null || exit 1
-    echo "$email already has an account: made it a coordinator."
+    sql "update public.profile set roles = array['speaker', 'reviewer', 'coordinator', 'operator'] where username = lower('${email//\'/}') returning username" > /dev/null || exit 1
+    echo "$email already has an account: gave it every role (speaker, reviewer, coordinator, operator)."
   elif [[ "${coordinators:-0}" -eq 0 ]]; then
     password="$(ask_secret "Their password (at least 8 characters)")"
     secret_key="$(api_key secret)"
@@ -329,8 +329,8 @@ if ! $check_only; then
     if curl -fsS -X POST "${project_url}/auth/v1/admin/users" \
       -H "apikey: $secret_key" -H "Authorization: Bearer $secret_key" \
       -H "Content-Type: application/json" -d "$body" > /dev/null; then
-      sql "update public.profile set roles = array['speaker', 'coordinator'] where username = lower('${email//\'/}') returning username" > /dev/null
-      echo "Made $email a coordinator."
+      sql "update public.profile set roles = array['speaker', 'reviewer', 'coordinator', 'operator'] where username = lower('${email//\'/}') returning username" > /dev/null
+      echo "Made an account for $email, with every role (speaker, reviewer, coordinator, operator)."
       COORDINATOR_EMAIL="$email"
       COORDINATOR_PASSWORD="$password"
     else

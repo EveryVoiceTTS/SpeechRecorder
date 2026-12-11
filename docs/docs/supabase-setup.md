@@ -123,7 +123,9 @@ The script asks for:
   [Using other storage](#using-other-storage);
 - to turn off **self sign-up** in the dashboard, so that only coordinators can
   create accounts. The script shows you where, and waits;
-- the **email address and password** of the first coordinator: you.
+- the **email address and password** of the first account: you. It gets every
+  role (speaker, reviewer, coordinator and operator), so you can use every page
+  of the app.
 
 It then sets up the database, functions and storage, and fills in your Supabase
 details in `config/community-config.yaml`. It ends with a report that checks each

@@ -119,11 +119,12 @@ The first coordinator is set up by hand. Everyone else is invited from the app (
 1. In the dashboard, go to **Authentication → Users → Add user** and create
    the account with an email and password. A database trigger automatically
    gives every new user a `profile` row with the `speaker` role.
-2. In the **SQL Editor**, give the account the coordinator role:
+2. In the **SQL Editor**, give the account every role, so it can do everything
+   in the app:
 
    ```sql
    update public.profile
-   set roles = array['speaker', 'coordinator']
+   set roles = array['speaker', 'reviewer', 'coordinator', 'operator']
    where username = 'coordinator@example.org';
    ```
 
