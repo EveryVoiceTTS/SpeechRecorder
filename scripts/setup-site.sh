@@ -88,23 +88,40 @@ json() {
     process.stdin.on("data", (c) => (s += c)).on("end", () => {
       const start = s.search(/[[{]/);
       const end = Math.max(s.lastIndexOf("]"), s.lastIndexOf("}"));
-      if (start < 0 || end < start) process.exit(1);
-      const d = JSON.parse(s.slice(start, end + 1));
-      const out = eval(process.argv[1]);
+      let out;
+      try {
+        const d = JSON.parse(s.slice(start, end + 1));
+        out = eval(process.argv[1]);
+      } catch {
+        console.error("Couldn\u0027t read the Supabase CLI\u0027s answer:\n" + s.trim());
+        process.exit(1);
+      }
       if (out !== undefined && out !== null) console.log(out);
     });' "$1"
 }
 
 # Runs SQL on the linked project and prints the rows' first column, one per line.
+# Fails (nonzero) if the query or its answer can't be read. `--agent no` because the
+# CLI answers in a different format when it thinks an AI agent is running it.
 sql() {
-  supabase db query --linked --project-ref "$project_ref" -o json "$1" 2>/dev/null |
-    json 'd.rows.map((r) => Object.values(r)[0]).join("\n")'
+  supabase db query --linked --project-ref "$project_ref" --agent no -o json "$1" 2>/dev/null |
+    json 'd.map((r) => Object.values(r)[0]).join("\n")'
+}
+
+# Stops the script if the project's database can't be read, rather than carrying
+# on as if every answer were empty.
+require_database() {
+  if [[ "$(sql "select 1")" != 1 ]]; then
+    echo "Couldn't read the project's database. Check the project ref ($project_ref), and that" >&2
+    echo "'supabase login' is for an account that can manage it." >&2
+    exit 1
+  fi
 }
 
 # Runs SQL from a private file, for SQL that holds a secret.
 sql_secret() {
   printf '%s\n' "$1" > "$tmp/query.sql"
-  supabase db query --linked --project-ref "$project_ref" -f "$tmp/query.sql" > /dev/null 2>&1
+  supabase db query --linked --project-ref "$project_ref" --agent no -f "$tmp/query.sql" > /dev/null 2>&1
   local status=$?
   rm -f "$tmp/query.sql"
   return $status
@@ -132,7 +149,9 @@ has_secret() { [[ " $(secret_names) " == *" $1 "* ]]; }
 api_key() { # api_key publishable|secret; older projects only have the legacy anon and service_role keys
   local legacy=anon
   [[ "$1" == secret ]] && legacy=service_role
-  supabase projects api-keys --project-ref "$project_ref" -o json 2>/dev/null |
+  local reveal=()
+  [[ "$1" == secret ]] && reveal=(--reveal) # otherwise the CLI masks it
+  supabase projects api-keys --project-ref "$project_ref" "${reveal[@]+"${reveal[@]}"}" -o json 2>/dev/null |
     json "(d.find((k) => k.type === '$1') || d.find((k) => k.name === '$legacy') || {}).api_key"
 }
 
@@ -219,9 +238,10 @@ if ! $check_only; then
   else
     supabase link --project-ref "$project_ref" || exit 1
   fi
+  require_database
 
   step "2. Apply the database schema"
-  supabase db push --yes || exit 1
+  supabase db push --linked --yes || exit 1
 
   step "3. Deploy the functions"
   supabase functions deploy accounts --project-ref "$project_ref" --use-api || exit 1
@@ -248,7 +268,7 @@ if ! $check_only; then
   fi
 
   step "5. Daily snapshot"
-  vault_matches="$(sql "select encode(sha256(decrypted_secret::bytea), 'hex') from vault.decrypted_secrets where name = 'snapshot_secret'")"
+  vault_matches="$(sql "select encode(sha256(decrypted_secret::bytea), 'hex') from vault.decrypted_secrets where name = 'snapshot_secret'")" || exit 1
   if has_secret SNAPSHOT_SECRET && [[ -n "$vault_matches" && "$vault_matches" == "$(secret_digest SNAPSHOT_SECRET)" ]]; then
     echo "Already set up."
   else
@@ -290,11 +310,18 @@ if ! $check_only; then
   fi
 
   step "7. The first coordinator"
-  coordinators="$(sql "select count(*) from public.profile where 'coordinator' = any(roles) and status = 'active'")"
+  existing=0
+  coordinators="$(sql "select count(*) from public.profile where 'coordinator' = any(roles) and status = 'active'")" || exit 1
   if [[ "${coordinators:-0}" -gt 0 ]]; then
     echo "There's already a coordinator."
   else
     email="$(ask "Their email address (they sign in with it)" "")"
+    existing="$(sql "select count(*) from auth.users where lower(email) = lower('${email//\'/}')")" || exit 1
+  fi
+  if [[ "${coordinators:-0}" -eq 0 && "$existing" -gt 0 ]]; then
+    sql "update public.profile set roles = array['speaker', 'coordinator'] where username = lower('${email//\'/}') returning username" > /dev/null || exit 1
+    echo "$email already has an account: made it a coordinator."
+  elif [[ "${coordinators:-0}" -eq 0 ]]; then
     password="$(ask_secret "Their password (at least 8 characters)")"
     secret_key="$(api_key secret)"
     body="$(EMAIL="$email" PASSWORD="$password" node -e \
@@ -338,12 +365,7 @@ skip() { printf '  - %s\n' "$*"; }
 
 step "Report for ${project_url}"
 
-# Stop, rather than report false failures, if the project can't be read at all.
-if [[ "$(sql "select 1")" != 1 ]]; then
-  echo "Couldn't read the project's database. Check the project ref ($project_ref), and that"
-  echo "'supabase login' is for an account that can manage it."
-  exit 2
-fi
+require_database
 
 # Migrations: every file in supabase/migrations/ is applied.
 applied=" $(sql "select version from supabase_migrations.schema_migrations" | tr '\n' ' ') "

@@ -1190,6 +1190,13 @@ justifications for the tables now in the live database.
   from the repo and from an unpacked release; **the setting-up steps haven't been run
   against a new project yet.** The first `--check` found that the hosted project still
   allows self sign-up.
+  Its first real run (2026-12-11) failed: the Supabase CLI answers `db query` in a
+  different format when it detects an AI agent (`{"rows": [...]}`) than in a person's
+  terminal (a plain list), so every database read failed outside the agent; and the
+  secret key is masked without `--reveal`, so creating a coordinator got a 401. Fixed by
+  always passing `--agent no` and `--reveal`, stopping when the database can't be read
+  instead of carrying on with empty answers, and making an existing account a
+  coordinator rather than trying to create it again.
 - **Simpler site settings** (2026-12-11):
   - `community.language_code` is gone from the config: languages live in the database.
     The Record page starts with the first language that has prompts, and the Admin
