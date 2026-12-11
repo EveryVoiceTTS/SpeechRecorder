@@ -34,7 +34,7 @@ scripts/setup-site.sh --config config/community-config.yaml
 Its options:
 
 - `--check` prints only the report, and changes nothing.
-- `--project-ref <ref>` chooses the project, instead of the linked one.
+- `--project-ref <supabase_project_ref>` chooses the project, instead of the linked one.
 - `--config <file>` chooses the `community-config.yaml` to fill in and check.
 - `--site <url>` also checks that the published site serves this config. The
   starter's `./setup.sh --check` adds this itself.
@@ -58,7 +58,7 @@ to the community.
 Note two values for later:
 
 - **Project ref**: the 20-letter ID in the dashboard URL
-  (`supabase.com/dashboard/project/<ref>`).
+  (`supabase.com/dashboard/project/<supabase_project_ref>`).
 - **Database password**: set when creating the project. You can reset it
   under **Project Settings → Database**.
 
@@ -68,7 +68,7 @@ The schema lives in `supabase/migrations/`. From the repository root:
 
 ```bash
 supabase login
-supabase link --project-ref <ref>   # asks for the database password
+supabase link --project-ref <supabase_project_ref>   # asks for the database password
 supabase db push                    # applies every migration in supabase/migrations/
 ```
 
@@ -138,7 +138,7 @@ the project's URL and **publishable** key, found under
 ```yaml
 authentication:
   type: supabase
-  url: https://<ref>.supabase.co
+  url: https://<supabase_project_ref>.supabase.co
   publishable_key: sb_publishable_...
 ```
 

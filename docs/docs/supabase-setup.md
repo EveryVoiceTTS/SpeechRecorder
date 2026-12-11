@@ -31,6 +31,18 @@ template holds everything a site needs, apart from your settings. On its page,
 select **Use this template → Create a new repository**, and give it a name, such
 as `speech-recorder`.
 
+:::info[Remember these]
+
+The rest of this guide refers to two names from this step:
+
+- `<owner>`: the account or organization that owns your new repository, such
+  as `my-community`;
+- `<repository>`: the name you gave it, such as `speech-recorder`.
+
+Your repository's address is `https://github.com/<owner>/<repository>`.
+
+:::
+
 **Public or private?** Public is safe, and it's free. The repository only holds
 settings that the published site shows every visitor anyway:
 
@@ -60,8 +72,20 @@ domain** on the same page. Otherwise, the site's address will be
 ## 3. Create a Supabase project
 
 In the [Supabase dashboard](https://supabase.com/dashboard), select **New
-project**. Choose a region close to the community, and keep the **database
-password** somewhere safe: the setup script asks for it.
+project**. Choose a region close to the community, and set a database password.
+
+:::info[Remember these]
+
+The setup script asks for two values from this step:
+
+- `<database_password>`: the password you just set. Keep it somewhere safe,
+  such as a password manager. If you lose it, you can reset it under **Project
+  Settings → Database**.
+- `<supabase_project_ref>`: your project's 20-letter ID. It's in the dashboard's
+  address once the project is created:
+  `supabase.com/dashboard/project/<supabase_project_ref>`.
+
+:::
 
 ## 4. Install the tools
 
@@ -92,9 +116,8 @@ cd <repository>
 
 The script asks for:
 
-- your **project ref**, the 20-letter ID in the dashboard's address
-  (`supabase.com/dashboard/project/<ref>`);
-- the **database password**;
+- your `<supabase_project_ref>`, from [step 3](#3-create-a-supabase-project);
+- your `<database_password>`, from the same step;
 - **where to save recordings.** Supabase Storage is the simplest, and the script
   sets it up for you. To use S3, WebDAV or Google Drive, see
   [Using other storage](#using-other-storage);
@@ -107,7 +130,7 @@ details in `config/community-config.yaml`. It ends with a report that checks eac
 part:
 
 ```
-== Report for https://<ref>.supabase.co
+== Report for https://<supabase_project_ref>.supabase.co
   ✓ All 21 migrations are applied
   ✓ The accounts function is deployed
   ✓ The storage function is deployed
@@ -131,7 +154,7 @@ any time: it skips whatever is already done.
 To save recordings in S3-compatible storage, WebDAV or Google Drive, choose it
 when the script asks. Then follow that option's part of
 [Storage options](./storage.md), but only run its `supabase secrets set`
-command, adding `--project-ref <ref>`. Finally, run `./setup.sh` again: it
+command, adding `--project-ref <supabase_project_ref>`. Finally, run `./setup.sh` again: it
 deploys the storage function, and checks that all the settings are there.
 
 ## 6. Name your site

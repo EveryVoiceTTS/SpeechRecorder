@@ -15,7 +15,7 @@ so they never reach the browser, and it only hands out upload links to signed-in
 The [setup script](./supabase-setup.md#5-run-the-setup-script) deploys the broker
 and the daily snapshot, and sets up Supabase Storage for you. For the other
 options, run only the `supabase secrets set` commands below, adding
-`--project-ref <ref>`, then run `./setup.sh` again: it checks that every setting
+`--project-ref <supabase_project_ref>`, then run `./setup.sh` again: it checks that every setting
 is there. The other commands are for [setting up by hand](./manual-setup.md).
 
 You choose one of four places, with the broker's secrets:
@@ -60,7 +60,7 @@ links, so the audio doesn't pass through the broker.
      S3_REGION=<region> S3_ACCESS_KEY_ID=<key id> S3_SECRET_ACCESS_KEY=<secret>
    # STORAGE_PREFIX may use letters, digits, - _ . and /; anything else becomes _.
    # Leave S3_ENDPOINT out for AWS; set it for other providers, for example
-   # https://<ref>.storage.supabase.co/storage/v1/s3 for Supabase's S3 endpoint.
+   # https://<supabase_project_ref>.storage.supabase.co/storage/v1/s3 for Supabase's S3 endpoint.
    supabase secrets set S3_ENDPOINT=<endpoint>
    supabase functions deploy storage --use-api
    ```
@@ -182,7 +182,7 @@ set once:
    secret in Vault, where the scheduled job reads them:
 
    ```sql
-   select vault.create_secret('https://<ref>.supabase.co', 'project_url');
+   select vault.create_secret('https://<supabase_project_ref>.supabase.co', 'project_url');
    select vault.create_secret('<the secret>', 'snapshot_secret');
    ```
 
