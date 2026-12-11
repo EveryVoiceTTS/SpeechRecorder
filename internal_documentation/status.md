@@ -1179,7 +1179,11 @@ justifications for the tables now in the live database.
   a path (`<owner>.github.io/<repo>/`), the app now reads `config/community-config.yaml`
   relative to its `<base href>`, and builds invite, reset and booth links the same way;
   the starter's workflow sets the base. Checked by serving a release under
-  `/speech-recorder/` with Pages' 404 behaviour.
+  `/speech-recorder/` with Pages' 404 behaviour. Each release also has
+  `tools/check-config.cjs` (`scripts/check-config.ts`, bundled with esbuild), which the
+  starter runs before publishing. v0.1.0 was the first release (2026-12-11). The docs
+  have a new "Hosting the app" page: GitHub Pages through the starter first, then the
+  container behind Caddy for HTTPS, then any static host.
 - **Retired datasets stay in the usage statistics** (GitHub issue #29, 2026-12-11):
   `prompt_progress` no longer drops prompts in retired datasets, and `dataset_progress`
   lists retired datasets with a `retired` flag; the Admin page marks them "(retired)",

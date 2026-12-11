@@ -154,7 +154,7 @@ The secret key bypasses every access rule in the database and should be kept ver
 
 Then choose where recordings are saved, and deploy the storage broker: see
 [Storage options](./storage.md). Supabase Storage in this same project is the
-simplest choice.
+simplest choice. Finally, publish the site: see [Hosting the app](./hosting.md).
 
 If the app shows **"The app couldn't start"**, its `community-config.yaml` is
 missing or invalid, or (in a production build) has no `authentication` block: the

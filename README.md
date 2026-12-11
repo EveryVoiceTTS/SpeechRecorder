@@ -31,6 +31,10 @@ The documentation is at
   creating a site for your community, including what it costs to run.
 - [Storage options](https://speech-recorder.everyvoice.ca/storage): where the
   recordings are kept, and how to set each option up.
+- [Hosting the app](https://speech-recorder.everyvoice.ca/hosting): publishing
+  your site, most simply on GitHub Pages with the
+  [speech-recorder-starter](https://github.com/EveryVoiceTTS/speech-recorder-starter)
+  template.
 - [Using the EveryVoice SpeechRecorder](https://speech-recorder.everyvoice.ca/using):
   guides to recording, reviewing, managing prompts, exporting, and people and
   activity.
