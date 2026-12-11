@@ -17,6 +17,8 @@
 #     site/              the built app (index.html, and 404.html for GitHub Pages)
 #     supabase/          config.toml, migrations/ and functions/
 #     StorageAdaptor/src the storage function imports these files
+#     tools/check-config.cjs
+#                        checks a community-config.yaml (node tools/check-config.cjs <file>)
 
 set -euo pipefail
 
@@ -52,6 +54,12 @@ cp -R supabase/migrations supabase/functions "${out}/supabase/"
 mkdir -p "${out}/StorageAdaptor"
 cp -R StorageAdaptor/src "${out}/StorageAdaptor/src"
 find "${out}/StorageAdaptor/src" -name '*.test.ts' -delete
+
+# The config checker, bundled into one file that needs only Node.
+NODE_PATH=StorageAdaptor/node_modules SpeechRecorderUI/node_modules/.bin/esbuild \
+  scripts/check-config.ts --bundle --platform=node --format=cjs --target=node20 \
+  --log-level=warning --outfile="${out}/tools/check-config.cjs"
+node "${out}/tools/check-config.cjs" "${out}/community-config.example.yaml" >/dev/null
 
 (cd release && zip -qr "${name}.zip" "${name}")
 echo "Wrote release/${name}.zip"
