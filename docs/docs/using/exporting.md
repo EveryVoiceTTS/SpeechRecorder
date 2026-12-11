@@ -71,7 +71,7 @@ and what was chosen.
 
 ## Limits to know about
 
-Recordings are large: about 5 MB per minute at 44.1 kHz, and 11.5 MB per minute
+Recordings are large: about 5.8 MB per minute at 48 kHz, and 11.5 MB per minute
 at 96 kHz. The Export page shows the zip's estimated size before you save it.
 
 **Data transfer ("egress").** Downloading a zip moves all of its audio out of

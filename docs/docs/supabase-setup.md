@@ -240,13 +240,13 @@ Two limits are worth knowing about:
   speakers might go more than a week without recording, consider a paid plan. Alternatively,
   the Supabase administrator could go into the Supabase dashboard and restart the project after
   a week of inactivity.
-- **Recordings are large.** At 44.1 kHz, 1 GB holds only about three hours of
+- **Recordings are large.** At 48 kHz, 1 GB holds only about three hours of
   audio, and downloading a large export can use up the month's egress. Keep
   recordings in Supabase Storage only for small or trial projects, save them
   elsewhere (see [Storage options](./storage.md), or upgrade to the Supabase Pro plan).
 
 The **Pro** plan (from US$25 a month) is never paused, and includes 8 GB of
-database disk, 100 GB of file storage (around 300 hours of audio at 44.1 kHz) and
+database disk, 100 GB of file storage (around 290 hours of audio at 48 kHz) and
 250 GB of egress a month. Its spend cap is on by default: usage beyond these
 amounts is limited rather than charged, unless you turn the cap off.
 

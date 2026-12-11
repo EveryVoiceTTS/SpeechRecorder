@@ -159,7 +159,7 @@ language, dataset and category, the speaker's id, the date, and the audio format
 The JSON file is always written before the audio, so the folder makes sense on its
 own, even without this app.
 
-Recordings are large: about 5 MB per minute at 44.1 kHz and 11.5 MB per minute
+Recordings are large: about 5.8 MB per minute at 48 kHz and 11.5 MB per minute
 at 96 kHz. Check your storage backend's storage allowance.
 
 ## Daily snapshot

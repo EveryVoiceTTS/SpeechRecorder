@@ -29,7 +29,7 @@ community:
 recording:
   min_clip_duration_ms: 1000
   max_clip_duration_ms: 15000
-  sampling_rate: 44100
+  sampling_rate: 48000
   ## Reasons a speaker can choose when skipping a prompt (optional). Leave
   ## out for just a text box. Each can be up to 150 characters.
   # skip_reasons:

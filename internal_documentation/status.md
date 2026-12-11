@@ -1172,6 +1172,7 @@ justifications for the tables now in the live database.
 
 ## 3. Recently resolved
 
+- **48 kHz by default** (2026-12-11): the example config and the starter template now use `sampling_rate: 48000` (was 44100), and the docs size estimates are for 48 kHz (about 5.8 MB per minute). 44100 is still an allowed value; tests that use it as a microphone rate are unchanged.
 - **Setup docs lead with the easiest path** (2026-12-11): "Setting up a site"
   (`docs/docs/supabase-setup.md`, URL unchanged) now walks through copying the starter,
   turning on Pages, creating the Supabase project, installing the tools, running
