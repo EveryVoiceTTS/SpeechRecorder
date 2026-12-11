@@ -45,7 +45,8 @@ The analytics show the community's progress:
 - **Totals**: the prompts available, how many have been recorded, how many have
   been reviewed and found valid, and the hours of valid audio.
 - **Languages** and **Datasets**: progress for each, in alphabetical order, as a
-  chart or a table.
+  chart or a table. Retired datasets are still counted, and marked "(retired)",
+  since their recordings are still part of the community's work.
 - **Speakers** and **Reviewers** (coordinators only): recorded audio per speaker,
   and reviews submitted per reviewer. Reviewers share one queue, so there's no
   "assigned" count.

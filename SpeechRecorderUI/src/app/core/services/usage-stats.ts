@@ -20,6 +20,7 @@ interface LanguageProgressRow extends ProgressRow {
 interface DatasetProgressRow extends ProgressRow {
   dataset_id: string;
   dataset_name: string | null;
+  retired: boolean;
 }
 
 interface SpeakerStatsRow {
@@ -69,7 +70,10 @@ export class UsageStatsService {
 
   async datasetProgress(): Promise<ProgressStats[]> {
     const rows = await this.call<DatasetProgressRow[]>('dataset_progress');
-    return rows.map((row) => toProgressStats(row.dataset_id, row.dataset_name, row));
+    return rows.map((row) => {
+      const stats = toProgressStats(row.dataset_id, row.dataset_name, row);
+      return row.retired ? { ...stats, name: `${stats.name} (retired)` } : stats;
+    });
   }
 
   /** How many clips are waiting for a review decision. */

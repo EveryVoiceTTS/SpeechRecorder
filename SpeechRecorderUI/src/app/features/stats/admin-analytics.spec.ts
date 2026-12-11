@@ -61,7 +61,7 @@ describe('AdminAnalytics', () => {
   it('shows totals, then one view at a time in tabs, starting with languages', async () => {
     const fixture = await create(false);
     const element: HTMLElement = fixture.nativeElement;
-    expect(element.textContent).toContain('Available prompts312');
+    expect(element.textContent).toContain('Prompts312');
     expect(element.textContent).toContain('Validated audio3s');
     expect(element.textContent).toContain('Recorded3 (1%)');
     expect(element.textContent).toContain('Reviewed and validated1 (0%)');

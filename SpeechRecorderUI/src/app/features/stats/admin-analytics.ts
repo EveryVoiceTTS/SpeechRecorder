@@ -94,7 +94,7 @@ export class AdminAnalytics {
   protected readonly tiles = computed<StatTile[]>(() => {
     const total = progressTotals(valueOf(this.languages));
     return [
-      { label: 'Available prompts', value: formatCount(total.available) },
+      { label: 'Prompts', value: formatCount(total.available) },
       { label: 'Recorded', value: formatCountAndPercent(total.recorded, total.available) },
       {
         label: 'Reviewed and validated',
