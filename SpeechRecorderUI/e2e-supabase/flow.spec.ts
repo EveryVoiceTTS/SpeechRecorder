@@ -46,11 +46,11 @@ test("a reviewer sees a clip's waveform and marks it valid", async ({ page }) =>
   await signIn(page, 'reviewer');
   await page.goto('/review');
 
-  const clips = page.locator('tr.mat-mdc-row:not(.review-page__waveform-row)');
+  const clips = page.locator('tr.mat-mdc-row:not(.review-page__details-row)');
   await expect(clips).toHaveCount(5);
 
-  // The waveform reads the audio back from storage, through a broker link.
-  await page.getByRole('button', { name: 'Waveform' }).first().click();
+  // The waveform, in the Details row, reads the audio back from storage, through a broker link.
+  await page.getByRole('button', { name: 'Details' }).first().click();
   await expect(page.locator('app-audio-view canvas').first()).toBeVisible({ timeout: 30_000 });
 
   // A reviewed clip leaves the "Not reviewed yet" list.
