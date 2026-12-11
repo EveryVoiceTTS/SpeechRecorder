@@ -1,22 +1,61 @@
-# SpeechRecorder
+# EveryVoice SpeechRecorder
 
-This is the location of the NRC/HeritageLab SpeechRecorder Web Application. For
-copies of our product requirements documentation and architecture decision
-record, please visit the [internal_documentation folder](./internal_documentation/).
+This is the location of the EveryVoice SpeechRecorder Web Application.
 
-For the SpeechRecorderUI front end code base, visit
-[SpeechRecorderUI](./SpeechRecorderUI/), and for code related to the
-StorageAdaptor, visit [StorageAdaptor](./StorageAdaptor/).
+The EveryVoice SpeechRecorder is a web application for recording text and audio
+together, so that language communities can build their own speech datasets. It
+was designed for communities using the
+[EveryVoice Text-to-Speech Toolkit](https://everyvoice.ca), but it works for any
+project that needs recordings of prompted speech.
 
-Setup guides (such as creating a Supabase project for a deployment) live in the
-Docusaurus site in [docs](./docs/). To view it locally:
+- **Coordinators** upload prompts (the text to be recorded) and manage who can
+  take part.
+- **Speakers** read the prompts aloud and record them in their web browser,
+  with nothing to install.
+- **Reviewers** listen to each recording and mark it valid or invalid,
+  correcting the text where the speaker read something different.
+- Coordinators **export** the reviewed recordings in EveryVoice's format.
+
+Each community runs its own site, with its own accounts and its own storage
+(Supabase Storage, Amazon S3 or another S3-compatible service, WebDAV, or
+Google Drive), so the recordings stay under the community's control.
+
+## Documentation
+
+The documentation is at
+**[speech-recorder.everyvoice.ca](https://speech-recorder.everyvoice.ca)**:
+
+- [Introduction](https://speech-recorder.everyvoice.ca/): what the app is for,
+  and other tools that may suit your project better.
+- [Setting up Supabase](https://speech-recorder.everyvoice.ca/supabase-setup):
+  creating a site for your community, including what it costs to run.
+- [Storage options](https://speech-recorder.everyvoice.ca/storage): where the
+  recordings are kept, and how to set each option up.
+- [Using the EveryVoice SpeechRecorder](https://speech-recorder.everyvoice.ca/using):
+  guides to recording, reviewing, managing prompts, exporting, and people and
+  activity.
+
+The documentation's source is in [docs](./docs/). To read it on your own
+computer:
 
 ```bash
 npm install --prefix docs/
 npm start --prefix docs
 ```
 
+## What's in this repository
+
+| Folder                                              | What it holds                                                                                              |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| [SpeechRecorderUI](./SpeechRecorderUI/)             | The web application (Angular).                                                                             |
+| [StorageAdaptor](./StorageAdaptor/)                 | The library that reads and writes recordings in each kind of storage, and checks the site's configuration. |
+| [supabase](./supabase/)                             | The database schema (migrations), its tests, and the storage broker (an Edge Function).                    |
+| [docs](./docs/)                                     | The documentation site (Docusaurus).                                                                       |
+| [internal_documentation](./internal_documentation/) | The product requirements, architecture decisions, and a status log of what's built.                        |
+
 ## Development getting started
+
+To work on the app itself:
 
 1. First copy the example community configuration file, and customize it as
    required.
@@ -46,7 +85,7 @@ configuration options.
    npm start --prefix SpeechRecorderUI
    ```
 
-4. (optional) If actively working on StorageAdaptor code start it's build
+4. (optional) If actively working on StorageAdaptor code start its build
    process in watch mode
 
    ```bash
@@ -54,6 +93,10 @@ configuration options.
    ```
 
 ## Container deployments
+
+To host a site, build the app into a container. Set up its Supabase project
+first, following
+[Setting up Supabase](https://speech-recorder.everyvoice.ca/supabase-setup).
 
 1. First copy the .env.example file and customize it as required.
 
@@ -75,6 +118,12 @@ configuration options.
    ```bash
    podman compose up --build -d
    ```
+
+## AI usage statement
+
+This project was designed and developed in summer 2026 when AI coding agents were becoming significantly more powerful than previous years. This project experimented with agentic coding, but all designs were human created. The initial parts of this project and the storage adaptor architecture were developed by-hand. Hand-created architecture decision records and product requirements documents are available in the internal_documentation folder, along with a Claude maintained status.md file.
+
+The site itself does not use AI.
 
 ## Acknowledgements
 

@@ -155,7 +155,7 @@ The JSON file is always written before the audio, so the folder makes sense on i
 own, even without this app.
 
 Recordings are large: about 5 MB per minute at 44.1 kHz and 11.5 MB per minute
-at 96 kHz. Check your Supabase plan's storage allowance.
+at 96 kHz. Check your storage backend's storage allowance.
 
 ## Daily snapshot
 

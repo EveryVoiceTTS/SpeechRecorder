@@ -45,7 +45,7 @@ of them may suit your project better.
   you step through a script, record several takes of each sentence, and export
   the best take of each.
   - _Good for:_ one speaker recording a text-to-speech voice on a Mac.
-  - _Less suited to:_ It runs only on macOS, the downloads are
+  - _Limitations:_ It runs only on macOS, the downloads are
     for older versions of macOS, and it has no way to work with several speakers
     or reviewers.
 - **[Common Voice](https://commonvoice.mozilla.org/)**, Mozilla's crowd-sourced
