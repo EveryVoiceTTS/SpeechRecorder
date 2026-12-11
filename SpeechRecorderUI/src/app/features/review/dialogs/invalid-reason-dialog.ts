@@ -52,14 +52,14 @@ const MAX_REASON_LENGTH = 150;
       </p>
       <p id="invalid-reason-label">What's wrong with it? (optional)</p>
 
-      @if (data.reasons.length > 0) {
+      @if (reasons.length > 0) {
         <mat-radio-group
           class="review-dialog__reasons"
           aria-labelledby="invalid-reason-label"
           [value]="choice()"
           (change)="choice.set($event.value)"
         >
-          @for (reason of data.reasons; track reason) {
+          @for (reason of reasons; track reason) {
             <mat-radio-button [value]="reason">{{ reason }}</mat-radio-button>
           }
           @if (data.allowOther) {
@@ -70,7 +70,7 @@ const MAX_REASON_LENGTH = 150;
 
       @if (showText()) {
         <mat-form-field appearance="outline">
-          <mat-label>{{ data.reasons.length > 0 ? 'Your reason' : 'Reason' }}</mat-label>
+          <mat-label>{{ reasons.length > 0 ? 'Your reason' : 'Reason' }}</mat-label>
           <input
             matInput
             type="text"
@@ -79,7 +79,7 @@ const MAX_REASON_LENGTH = 150;
             (input)="otherText.set($any($event.target).value)"
             (keydown.enter)="confirm()"
           />
-          @if (data.reasons.length === 0) {
+          @if (reasons.length === 0) {
             <mat-hint>For example, "Background noise" or "Cut off at the end"</mat-hint>
           }
         </mat-form-field>
@@ -104,7 +104,16 @@ export class InvalidReasonDialog {
 
   private readonly current =
     this.data.clip.status === 'invalid' ? (this.data.clip.reason ?? '') : '';
-  private readonly listed = this.data.reasons.includes(this.current);
+  /**
+   * The reasons to choose from. A reason no longer in the config (it was
+   * changed after this clip was reviewed) is added when there's no "Other"
+   * to hold it, so saving again doesn't drop it.
+   */
+  protected readonly reasons =
+    this.current && !this.data.allowOther && !this.data.reasons.includes(this.current)
+      ? [...this.data.reasons, this.current]
+      : this.data.reasons;
+  private readonly listed = this.reasons.includes(this.current);
 
   /** A listed reason, "Other", or nothing chosen yet. */
   protected readonly choice = signal<string | typeof OTHER | null>(
@@ -114,7 +123,7 @@ export class InvalidReasonDialog {
 
   /** The text box shows for "Other", or on its own when no reasons are listed. */
   protected readonly showText = computed(
-    () => this.data.allowOther && (this.data.reasons.length === 0 || this.choice() === OTHER),
+    () => this.data.allowOther && (this.reasons.length === 0 || this.choice() === OTHER),
   );
 
   protected cancel(): void {

@@ -212,6 +212,9 @@ const CommunityConfigSchema = v.pipe(
 
     // The Review page (added 2026-12-10). Optional: without it, a reviewer
     // marking a clip invalid gets only a text box for the reason.
+    // TODO: move invalid_reasons and skip_reasons into the database, so
+    // coordinators can edit them on the Admin page without editing this file
+    // (see internal_documentation/status.md, §4).
     review: v.optional(
       v.pipe(
         v.object({
