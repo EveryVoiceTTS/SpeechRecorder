@@ -6,7 +6,6 @@ import { ACCOUNTS, type Account, env, PASSWORD } from './accounts';
 const CONFIG = `
 community:
   name: 'E2E Community'
-  language_code: crk
   contact_email: e2e@example.com
 recording:
   min_clip_duration_ms: 1000

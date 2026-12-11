@@ -102,22 +102,18 @@ To host a site, build the app into a container. Set up its Supabase project
 first, following
 [Setting up Supabase](https://speech-recorder.everyvoice.ca/supabase-setup).
 
-1. First copy the .env.example file and customize it as required.
+1. Copy the example community configuration into a `config/` folder at the
+   repository root, and fill it in.
 
    ```bash
-   cp .env.example .env
+   mkdir -p config
+   cp SpeechRecorderUI/public/config/community-config.example.yaml config/community-config.yaml
    ```
 
-2. Prepare the `COMMUNITY_CONFIG` directory and configure
-   `$COMMUNITY_CONFIG/community-config.yaml` as required.
+   To keep the config somewhere else, copy `.env.example` to `.env` and set
+   `COMMUNITY_CONFIG` to that folder. Nothing else needs a `.env` file.
 
-   ```bash
-   source .env
-   mkdir -p $COMMUNITY_CONFIG
-   cp SpeechRecorderUI/public/config/community-config.example.yaml $COMMUNITY_CONFIG/community-config.yaml
-   ```
-
-3. Build and start the container
+2. Build and start the container
 
    ```bash
    podman compose up --build -d

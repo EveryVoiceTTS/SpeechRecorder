@@ -10,7 +10,6 @@ export function createTestCommunityConfig(): CommunityConfig {
   return {
     community: {
       name: 'Test Community',
-      languageCode: 'en',
       contactEmail: 'test@example.com',
     },
     recording: {

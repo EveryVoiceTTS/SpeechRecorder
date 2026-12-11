@@ -44,6 +44,10 @@
         </button>
       </form>
       <p class="login-page__hint">Forgot your password? Ask your coordinator for a reset link.</p>
+      <p class="login-page__hint">
+        Questions? Contact <a [href]="'mailto:' + contactEmail">{{ contactEmail }}</a
+        >.
+      </p>
     </mat-card-content>
   </mat-card>
 </main>

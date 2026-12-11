@@ -51,13 +51,14 @@ The repository's `Dockerfile` builds the app and serves it with nginx, and
 From a copy of the repository:
 
 ```bash
-cp .env.example .env    # then set COMMUNITY_CONFIG to your config folder
-source .env
-mkdir -p "$COMMUNITY_CONFIG"
-cp SpeechRecorderUI/public/config/community-config.example.yaml "$COMMUNITY_CONFIG/community-config.yaml"
-# edit $COMMUNITY_CONFIG/community-config.yaml
+mkdir -p config
+cp SpeechRecorderUI/public/config/community-config.example.yaml config/community-config.yaml
+# edit config/community-config.yaml
 podman compose up --build -d   # or: docker compose up --build -d
 ```
+
+To keep the config folder somewhere else, copy `.env.example` to `.env` and set
+`COMMUNITY_CONFIG`.
 
 Changes to `community-config.yaml` take effect when the page is reloaded; there's
 no need to rebuild.

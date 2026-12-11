@@ -13,6 +13,7 @@ import { AuthenticationError, type UserRole } from '@speech-recorder/storage-ada
 
 import { AuthenticationStateService } from '../../core/auth/authentication-state.service';
 import { defaultRouteForRoles } from '../../core/auth/authorization-policy';
+import { ConfigService } from '../../core/services/config';
 
 /**
  * Signs people in with their username (or, for accounts made in the Supabase
@@ -37,6 +38,9 @@ export class LoginPage {
   private readonly authentication = inject(AuthenticationStateService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+
+  /** Who to ask about the site (`community.contact_email`). */
+  protected readonly contactEmail = inject(ConfigService).getConfig().community.contactEmail;
 
   protected readonly isSubmitting = signal(false);
   /** Why the person was signed out, if it wasn't their choice. */

@@ -2,7 +2,6 @@
 # sign-in, so recordings are kept in memory and the mock prompts are used.
 community:
   name: 'E2E Community'
-  language_code: xyz
   contact_email: e2e@example.com
 
 recording:

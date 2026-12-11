@@ -1,6 +1,5 @@
 community:
   name: "Example Language Project"
-  language_code: xyz
   contact_email: coordinator@example.com
 
 recording:
@@ -9,4 +8,3 @@ recording:
   sampling_rate: 48000
 
 storage_backend: memory
-

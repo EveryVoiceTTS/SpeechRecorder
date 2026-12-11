@@ -1,6 +1,5 @@
 community:
   name: "Example Language Project"
-  language_code: xyz
   contact_email: coordinator@example.com
 
 recording:

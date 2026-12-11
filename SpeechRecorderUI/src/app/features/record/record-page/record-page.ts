@@ -427,13 +427,12 @@ export class RecordPage implements ConfirmsLeaving {
     this.status.set('loading');
     try {
       const options = await this.promptService.recordableFilterOptions();
-      const communityLanguage = this.configService.getConfig().community.languageCode;
       this.filterOptions.set(options);
+      // Start with the first language that has prompts (most communities have
+      // one), so a batch doesn't mix languages; the speaker can change it.
       this.filter.update((filter) => ({
         ...filter,
-        languageId: options.languages.some((l) => l.id === communityLanguage)
-          ? communityLanguage
-          : null,
+        languageId: options.languages[0]?.id ?? null,
       }));
     } catch (error) {
       this.showError(error);

@@ -41,8 +41,8 @@ is 910 kB (914.0 kB after the 2026-12-08 booth display; 912.3 kB after the 2026-
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 63 files, 294 tests (2026-12-11, after the GitHub Pages changes). `StorageAdaptor/`:
-`npm test` passes (11 files, 117 tests, 2026-12-10); `npm run typecheck`, `npm run lint` and
+adaptors now. `ng test` passes: 63 files, 295 tests (2026-12-11, after the config simplifications). `StorageAdaptor/`:
+`npm test` passes (11 files, 118 tests, 2026-12-11); `npm run typecheck`, `npm run lint` and
 `npm run build` pass. `supabase/functions/storage/` (2026-12-02): `deno check` passes and
 `deno test` passes (3 tests), run from the repo root without installing Deno via
 `npx -y deno check --no-lock --node-modules-dir=none --config supabase/functions/storage/deno.json supabase/functions/storage/index.ts`
@@ -1169,6 +1169,18 @@ justifications for the tables now in the live database.
 
 ## 3. Recently resolved
 
+- **Simpler site settings** (2026-12-11):
+  - `community.language_code` is gone from the config: languages live in the database.
+    The Record page starts with the first language that has prompts, and the Admin
+    page's subtitle is just the community's name. Older files that still have the key
+    load as before (unknown keys are ignored; tested in `config.test.ts`).
+  - `community.contact_email` is now used: the sign-in page says "Questions? Contact
+    <email>", as a `mailto:` link.
+  - The example config's commented `review:` section had its reasons at the wrong
+    indent, so uncommenting it made an invalid file; fixed.
+  - `.env` is optional: `compose.yaml` mounts `./config` (git-ignored) unless
+    `COMMUNITY_CONFIG` says otherwise, and every setting in `.env.example` is
+    commented out with its default.
 - **Releases, for hosting on GitHub Pages** (2026-12-11): pushing a `v*` tag runs
   `.github/workflows/release.yml`, which builds the app and attaches
   `speech-recorder-<version>.zip` (made by `scripts/package-release.sh`): the built app in

@@ -22,9 +22,7 @@ import { PeopleAdmin } from './people-admin/people-admin';
       <mat-card appearance="outlined" class="app-page-card">
         <mat-card-header>
           <h1 mat-card-title>Admin</h1>
-          <mat-card-subtitle>
-            {{ config.community.name }} ({{ config.community.languageCode }})
-          </mat-card-subtitle>
+          <mat-card-subtitle>{{ config.community.name }}</mat-card-subtitle>
         </mat-card-header>
         <mat-card-content>
           @if (isCoordinator()) {

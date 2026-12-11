@@ -5,7 +5,6 @@ describe("parseCommunityConfig()", () => {
   const base = `
     community:
       name: Sample community
-      language_code: en
       contact_email: email@test.com
     recording:
       min_clip_duration_ms: 200
@@ -19,6 +18,18 @@ describe("parseCommunityConfig()", () => {
 
       expect(config.storage.deviceCopy).toBe("off");
       expect(config.authentication.type).toBe("none");
+    });
+
+    it("still accepts older files with community.language_code, which is no longer used", () => {
+      const config = parseCommunityConfig(
+        base.replace(
+          "      name: Sample community\n",
+          "      name: Sample community\n      language_code: en\n",
+        ),
+      )._unsafeUnwrap();
+
+      expect(config.community.name).toBe("Sample community");
+      expect(config.community).not.toHaveProperty("languageCode");
     });
 
     it("stops recordings at 15 seconds unless the config says otherwise", () => {
@@ -198,7 +209,6 @@ describe("parseCommunityConfig()", () => {
       const yaml = `
               community:
                 name: Community Name
-                language_code: en
                 contact_email: test @test.com
               recording:
                 min_clip_duration_ms: 200
@@ -244,7 +254,6 @@ describe("parseCommunityConfig()", () => {
       const yaml = `
               community:
                 name: Community Name
-                language_code: en
                 contact_email: test@test.com
               recording:
                 min_clip_duration_ms: 20000

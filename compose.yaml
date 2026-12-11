@@ -9,4 +9,6 @@ services:
       - "5173:80"
     restart: always
     volumes:
-      - ${COMMUNITY_CONFIG}:/usr/share/nginx/html/config
+      # The folder holding community-config.yaml: ./config unless .env sets
+      # COMMUNITY_CONFIG.
+      - ${COMMUNITY_CONFIG:-./config}:/usr/share/nginx/html/config

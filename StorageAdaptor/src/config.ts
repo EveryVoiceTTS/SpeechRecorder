@@ -117,7 +117,10 @@ const CommunityConfigSchema = v.pipe(
     community: v.pipe(
       v.object({
         name: v.pipe(v.string(), v.nonEmpty()),
-        language_code: v.pipe(v.string(), v.nonEmpty()),
+        // `language_code` was removed on 2026-12-11: languages live in the
+        // database. Older files that still have it are fine, since keys this
+        // schema doesn't know are ignored.
+        // Shown on the sign-in page, for questions ("Questions? Contact ...").
         contact_email: v.pipe(v.string(), v.nonEmpty(), v.email()),
         // The font prompts are shown in (added 2026-12-08), for writing systems
         // BC Sans, the default, doesn't cover. `url` is a font file, relative

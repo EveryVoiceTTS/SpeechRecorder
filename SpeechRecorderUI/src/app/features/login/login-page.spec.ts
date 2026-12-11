@@ -11,6 +11,8 @@ import {
 
 import { AUTHENTICATION_PROVIDER } from '../../core/auth/authentication-provider.token';
 import { LoginPage } from './login-page';
+import { ConfigService } from '../../core/services/config';
+import { createTestCommunityConfig } from '../../../testing/community-config.fixture';
 
 describe('LoginPage', () => {
   let fixture: ComponentFixture<LoginPage>;
@@ -31,6 +33,7 @@ describe('LoginPage', () => {
       imports: [LoginPage],
       providers: [
         provideRouter([]),
+        { provide: ConfigService, useValue: { getConfig: createTestCommunityConfig } },
         { provide: AUTHENTICATION_PROVIDER, useValue: authenticationProvider },
       ],
     }).compileComponents();
@@ -42,6 +45,13 @@ describe('LoginPage', () => {
 
   it('creates', () => {
     expect(fixture.componentInstance).toBeTruthy();
+  });
+
+  it('shows who to contact with questions', () => {
+    const link = fixture.nativeElement.querySelector('a[href^="mailto:"]') as HTMLAnchorElement;
+    const { contactEmail } = createTestCommunityConfig().community;
+    expect(link.getAttribute('href')).toBe(`mailto:${contactEmail}`);
+    expect(link.textContent).toBe(contactEmail);
   });
 
   it('explains when an account is waiting for approval or disabled', async () => {
@@ -59,6 +69,7 @@ describe('LoginPage', () => {
       imports: [LoginPage],
       providers: [
         provideRouter([]),
+        { provide: ConfigService, useValue: { getConfig: createTestCommunityConfig } },
         {
           provide: AUTHENTICATION_PROVIDER,
           useValue: {

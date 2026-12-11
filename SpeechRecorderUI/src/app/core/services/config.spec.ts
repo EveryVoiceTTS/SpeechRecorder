@@ -9,7 +9,6 @@ import { ConfigService } from './config';
 const validCommunityConfig = `
 community:
   name: "Dev Community"
-  language_code: "en"
   contact_email: "test@test.com"
 
 storage:
@@ -64,7 +63,7 @@ describe('ConfigService', () => {
     await service.load();
 
     const config = service.getConfig();
-    expect(config.community.languageCode).toBe('en');
+    expect(config.community.contactEmail).toBeTruthy();
   });
 
   it('loads authentication config via fetch and exposes it through getAuthConfig()', async () => {

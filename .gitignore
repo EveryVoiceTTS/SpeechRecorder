@@ -9,3 +9,4 @@ _tmp
 .agents
 /SpeechRecorderUI/public/config/community-config.yaml
 /release
+/config
