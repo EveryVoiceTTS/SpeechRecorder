@@ -36,7 +36,7 @@ async function render(result: ExportResult | Error, available = true) {
   await settle();
   fixture.detectChanges();
   const element = fixture.nativeElement as HTMLElement;
-  const clickCreate = async (label = 'Save list to storage only') => {
+  const clickCreate = async (label = 'Create export') => {
     Array.from(element.querySelectorAll('button'))
       .find((b) => b.textContent?.includes(label))!
       .click();
@@ -80,6 +80,7 @@ describe('ExportPage', () => {
       languageIds: [],
       datasetIds: [],
       speakerIds: [],
+      zipLayout: 'nested',
     });
     expect(element.textContent).toContain('Exported 3 clips');
     // Mixed rates are pointed out (decided 2026-12-09).
@@ -107,7 +108,7 @@ describe('ExportPage', () => {
     });
 
     tick('wavs/');
-    await clickCreate('Prepare zip');
+    await clickCreate();
 
     expect(exportDataset.mock.calls[0][0].zipLayout).toBe('flat');
     expect(element.querySelector('app-zip-download')?.textContent).toContain('about 5 MB');

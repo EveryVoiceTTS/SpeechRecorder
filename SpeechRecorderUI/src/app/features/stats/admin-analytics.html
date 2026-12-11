@@ -35,20 +35,6 @@
             [errorMessage]="languageError()"
             [(view)]="languageView"
           >
-            <!-- Only worth sorting with more than one. -->
-            @if (languageRows().length > 1) {
-              <mat-form-field analyticsControls appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Sort by</mat-label>
-                <mat-select
-                  [value]="languageSort()"
-                  (selectionChange)="languageSort.set($event.value)"
-                >
-                  <mat-option value="name">Name</mat-option>
-                  <mat-option value="least-reviewed">Least validated</mat-option>
-                  <mat-option value="largest-backlog">Largest review backlog</mat-option>
-                </mat-select>
-              </mat-form-field>
-            }
             @if (languageState() === 'ready') {
               @if (languageView() === 'chart') {
                 <ng-container [ngTemplateOutlet]="legend" />
@@ -74,20 +60,6 @@
             [errorMessage]="datasetError()"
             [(view)]="datasetView"
           >
-            <!-- Only worth sorting with more than one. -->
-            @if (datasetRows().length > 1) {
-              <mat-form-field analyticsControls appearance="outline" subscriptSizing="dynamic">
-                <mat-label>Sort by</mat-label>
-                <mat-select
-                  [value]="datasetSort()"
-                  (selectionChange)="datasetSort.set($event.value)"
-                >
-                  <mat-option value="name">Name</mat-option>
-                  <mat-option value="least-reviewed">Least validated</mat-option>
-                  <mat-option value="largest-backlog">Largest review backlog</mat-option>
-                </mat-select>
-              </mat-form-field>
-            }
             @if (datasetState() === 'ready') {
               @if (datasetView() === 'chart') {
                 <ng-container [ngTemplateOutlet]="legend" />

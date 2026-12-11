@@ -14,8 +14,7 @@ let nextId = 0;
  * One view of the Admin analytics (shown in a tab), with a Chart / Table switch and
  * its loading, error and empty states. The chart or table is projected in;
  * the parent shows one or the other depending on `view`, once `state` is
- * 'ready'. Extra controls (e.g. a sort menu) go in with the
- * `analyticsControls` attribute.
+ * 'ready'.
  */
 @Component({
   selector: 'app-analytics-section',
@@ -32,7 +31,6 @@ let nextId = 0;
         </div>
         @if (state() === 'ready') {
           <div class="analytics-section__controls">
-            <ng-content select="[analyticsControls]" />
             <mat-button-toggle-group
               hideSingleSelectionIndicator
               [value]="view()"

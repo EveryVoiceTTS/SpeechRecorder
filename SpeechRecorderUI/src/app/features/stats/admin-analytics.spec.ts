@@ -112,15 +112,4 @@ describe('AdminAnalytics', () => {
     expect(alert?.textContent).toContain('permission denied');
     expect(fixture.nativeElement.querySelector('app-stat-tiles')).toBeNull();
   });
-
-  it('offers sorting only when there is more than one row', async () => {
-    const one = await create(false);
-    expect(one.nativeElement.textContent).not.toContain('Sort by');
-    TestBed.resetTestingModule();
-
-    const two = await create(false, {
-      languageProgress: async () => [gitxsan, { ...gitxsan, id: 'nis', name: "Nisga'a" }],
-    });
-    expect(two.nativeElement.textContent).toContain('Sort by');
-  });
 });

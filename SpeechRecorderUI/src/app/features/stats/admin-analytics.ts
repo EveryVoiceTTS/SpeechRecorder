@@ -1,19 +1,12 @@
 import { Component, computed, inject, input, resource, signal } from '@angular/core';
 import type { ResourceRef } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatSelectModule } from '@angular/material/select';
 import { MatTabsModule } from '@angular/material/tabs';
 
 import { UsageStatsService } from '../../core/services/usage-stats';
 import { AnalyticsSection, SectionState, SectionView } from './analytics/analytics-section';
 import { formatCount, formatCountAndPercent, formatHoursMinutes } from './analytics/format';
-import {
-  ProgressSort,
-  progressTotals,
-  SEGMENT_LABELS,
-  sortProgress,
-} from './analytics/progress-chart-options';
+import { progressTotals, SEGMENT_LABELS, sortByName } from './analytics/progress-chart-options';
 import { ProgressTable } from './analytics/progress-table';
 import { RankedBarChart } from './analytics/ranked-bar-chart';
 import { RankedItem } from './analytics/ranked-chart-options';
@@ -31,8 +24,6 @@ import { StatTile, StatTiles } from './stat-tiles';
   selector: 'app-admin-analytics',
   imports: [
     AnalyticsSection,
-    MatFormFieldModule,
-    MatSelectModule,
     MatTabsModule,
     NgTemplateOutlet,
     ProgressTable,
@@ -80,8 +71,6 @@ export class AdminAnalytics {
     loader: () => this.stats.reviewBacklog(),
   });
 
-  protected readonly languageSort = signal<ProgressSort>('name');
-  protected readonly datasetSort = signal<ProgressSort>('name');
   protected readonly languageView = signal<SectionView>('chart');
   protected readonly datasetView = signal<SectionView>('chart');
   protected readonly speakerView = signal<SectionView>('chart');
@@ -92,12 +81,8 @@ export class AdminAnalytics {
   protected readonly speakerState = computed(() => sectionState(this.speakers));
   protected readonly reviewerState = computed(() => sectionState(this.reviewers));
 
-  protected readonly languageRows = computed(() =>
-    sortProgress(valueOf(this.languages), this.languageSort()),
-  );
-  protected readonly datasetRows = computed(() =>
-    sortProgress(valueOf(this.datasets), this.datasetSort()),
-  );
+  protected readonly languageRows = computed(() => sortByName(valueOf(this.languages)));
+  protected readonly datasetRows = computed(() => sortByName(valueOf(this.datasets)));
   protected readonly speakerItems = computed<RankedItem[]>(() =>
     valueOf(this.speakers).map((s) => ({ name: s.displayName, value: s.recordedSeconds })),
   );

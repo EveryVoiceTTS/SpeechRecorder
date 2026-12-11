@@ -12,9 +12,6 @@ import {
 } from './chart-layout';
 import { escapeHtml, formatCount, formatHoursMinutes, formatPercent } from './format';
 
-/** The ways the language and dataset charts can be sorted. */
-export type ProgressSort = 'name' | 'least-reviewed' | 'largest-backlog';
-
 /** The three parts of a progress bar, left to right, as prompt counts. */
 export interface ProgressSegments {
   reviewed: number;
@@ -40,23 +37,9 @@ export function segmentsOf(row: ProgressStats): ProgressSegments {
   };
 }
 
-/** A copy of `rows` in the chosen order. Ties are broken by name. */
-export function sortProgress(rows: readonly ProgressStats[], sort: ProgressSort): ProgressStats[] {
-  const byName = (a: ProgressStats, b: ProgressStats) => a.name.localeCompare(b.name);
-  const reviewedShare = (row: ProgressStats) =>
-    row.available > 0 ? row.reviewed / row.available : 0;
-  const backlog = (row: ProgressStats) => segmentsOf(row).recordedOnly;
-
-  return [...rows].sort((a, b) => {
-    switch (sort) {
-      case 'least-reviewed':
-        return reviewedShare(a) - reviewedShare(b) || byName(a, b);
-      case 'largest-backlog':
-        return backlog(b) - backlog(a) || byName(a, b);
-      default:
-        return byName(a, b);
-    }
-  });
+/** A copy of `rows` in alphabetical order. */
+export function sortByName(rows: readonly ProgressStats[]): ProgressStats[] {
+  return [...rows].sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Totals across rows, for the summary tiles. Each prompt has one language, so the sums are exact. */
