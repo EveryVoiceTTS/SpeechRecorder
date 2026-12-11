@@ -55,7 +55,7 @@ export function progressTotals(rows: readonly ProgressStats[]) {
   );
 }
 
-/** The label at the end of a bar: the available count, or "N% validated" when normalized. */
+/** The label at the end of a bar: the prompt count, or "N% validated" when normalized. */
 export function endLabel(row: ProgressStats, normalize: boolean): string {
   return normalize
     ? `${formatPercent(row.reviewed, row.available)} validated`
@@ -66,7 +66,7 @@ export function endLabel(row: ProgressStats, normalize: boolean): string {
 export function progressTooltip(row: ProgressStats): string {
   return [
     `<strong>${escapeHtml(row.name)}</strong>`,
-    `Available prompts: ${formatCount(row.available)}`,
+    `Prompts: ${formatCount(row.available)}`,
     `Recorded: ${formatCount(row.recorded)} (${formatPercent(row.recorded, row.available)}) · ` +
       formatHoursMinutes(row.recordedSeconds),
     `Reviewed and validated: ${formatCount(row.reviewed)} (${formatPercent(row.reviewed, row.available)}) · ` +
@@ -82,7 +82,7 @@ export function describeProgress(label: string, rows: readonly ProgressStats[]):
   const parts = rows.map(
     (row) =>
       `${row.name}: ${formatCount(row.reviewed)} validated, ` +
-      `${formatCount(row.recorded)} recorded, of ${formatCount(row.available)} available prompts`,
+      `${formatCount(row.recorded)} recorded, of ${formatCount(row.available)} prompts`,
   );
   return `${label}. ${parts.join('; ')}.`;
 }

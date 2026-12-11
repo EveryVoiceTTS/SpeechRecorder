@@ -98,7 +98,7 @@ describe('progress chart options', () => {
   it('shows real counts and durations in the tooltip, escaping the name', () => {
     const tooltip = progressTooltip({ ...gitxsan, name: '<Gitxsan>' });
     expect(tooltip).toContain('&lt;Gitxsan&gt;');
-    expect(tooltip).toContain(`Available prompts: ${(1200).toLocaleString()}`);
+    expect(tooltip).toContain(`Prompts: ${(1200).toLocaleString()}`);
     expect(tooltip).toContain('Recorded: 300 (25%) · 3h 32m');
     expect(tooltip).toContain('Reviewed and validated: 100 (8%) · 1h 0m');
   });
@@ -126,7 +126,7 @@ describe('progress chart options', () => {
 
   it('describes the chart for screen readers', () => {
     expect(describeProgress('Progress per language', [gitxsan])).toBe(
-      `Progress per language. Gitxsan: 100 validated, 300 recorded, of ${(1200).toLocaleString()} available prompts.`,
+      `Progress per language. Gitxsan: 100 validated, 300 recorded, of ${(1200).toLocaleString()} prompts.`,
     );
     expect(describeProgress('Progress per language', [])).toBe('Progress per language: no data.');
   });

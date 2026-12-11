@@ -41,7 +41,7 @@ is 910 kB (914.0 kB after the 2026-12-08 booth display; 912.3 kB after the 2026-
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 63 files, 292 tests (2026-12-11, after the Prompts page redesign and removing the Admin sort menus). `StorageAdaptor/`:
+adaptors now. `ng test` passes: 63 files, 293 tests (2026-12-11, after issue #29). `StorageAdaptor/`:
 `npm test` passes (11 files, 117 tests, 2026-12-10); `npm run typecheck`, `npm run lint` and
 `npm run build` pass. `supabase/functions/storage/` (2026-12-02): `deno check` passes and
 `deno test` passes (3 tests), run from the repo root without installing Deno via
@@ -720,17 +720,22 @@ public sign-up, and coordinators never set passwords.
   signing in again was refused. Both test accounts were deleted afterwards.
 
 **Usage statistics** (PRD 6.6; built 2026-10-30, `features/stats/`, `UsageStatsService`,
-`supabase/migrations/20261106120000_usage_stats.sql`). Decisions from 2026-10-30:
+`supabase/migrations/20261106120000_usage_stats.sql`, and
+`20261211120000_usage_stats_retired_datasets.sql`). Decisions from 2026-10-30:
 
 - **Definitions:**
-  - An _available_ prompt isn't retired, and neither is its dataset.
+  - A prompt counts (the `available` column, shown as "Prompts") if it isn't retired.
+    Prompts in retired datasets count too (GitHub issue #29, 2026-12-11): retiring a
+    dataset only stops it being offered, and its work is still the community's. The
+    Datasets tab lists retired datasets as "Name (retired)". Retired prompts are still
+    left out, since they're mostly earlier versions of edited prompts.
   - A prompt is _recorded_ once it has a clip that isn't marked invalid.
   - It's _reviewed and validated_ once it has a clip reviewed as valid. A prompt whose
     clips were all marked invalid counts as still to record.
   - So available ≥ recorded ≥ validated.
   - Recorded audio counts every clip. Validated audio counts valid clips only.
 - **Admin page, Analytics** (`admin-analytics`):
-  - Summary tiles for all languages: available prompts, recorded and reviewed-and-validated
+  - Summary tiles for all languages: prompts, recorded and reviewed-and-validated
     prompts as a count with a percentage (e.g. "21 (7%)"), and validated audio ("Xh Ym").
   - Below them, a Material tab group shows one view at a time. Tab content is created
     when it's first opened.
@@ -1164,6 +1169,11 @@ justifications for the tables now in the live database.
 
 ## 3. Recently resolved
 
+- **Retired datasets stay in the usage statistics** (GitHub issue #29, 2026-12-11):
+  `prompt_progress` no longer drops prompts in retired datasets, and `dataset_progress`
+  lists retired datasets with a `retired` flag; the Admin page marks them "(retired)",
+  and "Available prompts" is now just "Prompts". New pgTAP tests in
+  `supabase/tests/database/usage_stats.test.sql`.
 - **A clearer Prompts page** (2026-12-11): the prompt table went from ten columns to
   four, with language, dataset, category and ids in a Details row; status is a button
   toggle and retiring is in the row's menu; counts and "Replaced by" open their dialogs;

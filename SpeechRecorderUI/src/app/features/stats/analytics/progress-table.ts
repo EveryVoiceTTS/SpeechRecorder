@@ -21,7 +21,7 @@ import { formatCount, formatHoursMinutes, formatPercent } from './format';
           <th mat-cell *matCellDef="let row" scope="row">{{ row.name }}</th>
         </ng-container>
         <ng-container matColumnDef="available">
-          <th mat-header-cell *matHeaderCellDef scope="col">Available prompts</th>
+          <th mat-header-cell *matHeaderCellDef scope="col">Prompts</th>
           <td mat-cell *matCellDef="let row">{{ count(row.available) }}</td>
         </ng-container>
         <ng-container matColumnDef="recorded">

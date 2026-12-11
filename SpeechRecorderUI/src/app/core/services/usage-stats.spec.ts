@@ -125,6 +125,21 @@ describe('UsageStatsService', () => {
     expect(await service.reviewBacklog()).toBe(16);
   });
 
+  it('marks retired datasets, which stay in the numbers', async () => {
+    const row = { available: 1, recorded: 1, reviewed: 0, recorded_ms: 0, reviewed_ms: 0 };
+    rpc.mockResolvedValue({
+      data: [
+        { ...row, dataset_id: 'animals', dataset_name: 'Animals', retired: false },
+        { ...row, dataset_id: 'old', dataset_name: 'Old wording', retired: true },
+      ],
+      error: null,
+    });
+
+    const names = (await service.datasetProgress()).map((stats) => stats.name);
+
+    expect(names).toEqual(['Animals', 'Old wording (retired)']);
+  });
+
   it('reports database errors', async () => {
     rpc.mockResolvedValue({ data: null, error: { message: 'permission denied' } });
     await expect(service.datasetProgress()).rejects.toThrow(
