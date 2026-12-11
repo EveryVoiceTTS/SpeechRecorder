@@ -41,8 +41,18 @@ describe('DatasetTable', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('Animals');
     expect(text).toContain('Plains Cree');
-    expect(text).toContain('Nature, No category');
+    expect(text).toContain('Nature');
+    expect(text).not.toContain('No category');
     expect(text).toContain('Old wording');
+  });
+
+  it("asks to show a dataset's prompts from its prompt count", () => {
+    const shown: string[] = [];
+    fixture.componentInstance.showPrompts.subscribe((id) => shown.push(id));
+
+    (fixture.nativeElement.querySelector('.dataset-table__prompts') as HTMLButtonElement).click();
+
+    expect(shown).toEqual(['animals']);
   });
 
   it('shows bulk actions once a dataset is selected', async () => {

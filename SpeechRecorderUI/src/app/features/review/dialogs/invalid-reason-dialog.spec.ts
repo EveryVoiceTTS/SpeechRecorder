@@ -76,6 +76,17 @@ describe('InvalidReasonDialog', () => {
     expect(textBox()?.value).toBe('A dog barks');
   });
 
+  it('keeps a reason no longer in the config as a choice when Other is off', async () => {
+    await open(
+      ['Background noise'],
+      false,
+      createReviewableClip({ status: 'invalid', reason: 'Noisy' }),
+    );
+    expect(radios()).toEqual(['Background noise', 'Noisy']);
+    button('Mark invalid').click();
+    expect(close).toHaveBeenCalledWith({ reason: 'Noisy' });
+  });
+
   it('closes with nothing on Cancel', async () => {
     await open([]);
     button('Cancel').click();

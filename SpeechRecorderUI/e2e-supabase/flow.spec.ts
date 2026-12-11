@@ -63,7 +63,7 @@ test('a coordinator exports the valid clip', async ({ page }) => {
   await signIn(page, 'coordinator');
   await page.goto('/export');
 
-  await page.getByRole('button', { name: 'Save list to storage only' }).click();
+  await page.getByRole('button', { name: 'Create export' }).click();
 
   await expect(page.getByText('Exported 1 clip.')).toBeVisible({ timeout: 30_000 });
   await expect(page.locator('app-export-history').getByRole('listitem').first()).toBeVisible();

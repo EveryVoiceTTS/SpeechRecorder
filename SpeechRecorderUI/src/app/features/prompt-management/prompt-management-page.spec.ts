@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { PromptService } from '../../core/services/prompt';
 import { PromptAdminService } from '../../core/services/prompt-admin';
@@ -15,6 +16,7 @@ describe('PromptManagementPage', () => {
     await TestBed.configureTestingModule({
       imports: [PromptManagementPage],
       providers: [
+        provideRouter([]),
         {
           provide: PromptAdminService,
           useValue: {
@@ -45,11 +47,12 @@ describe('PromptManagementPage', () => {
     );
   });
 
-  it('offers browse-and-edit, datasets, and upload tabs', async () => {
+  it('offers all-prompts, datasets, and upload tabs', async () => {
     await createPage(true);
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Browse and edit');
-    expect(text).toContain('Datasets');
-    expect(text).toContain('Upload');
+    const tabs = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('[role="tab"]'),
+      (tab) => tab.textContent?.trim(),
+    );
+    expect(tabs).toEqual(['All prompts', 'Datasets', 'Upload prompts']);
   });
 });

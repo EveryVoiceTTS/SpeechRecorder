@@ -1,3 +1,16 @@
+<!-- Status is the filter coordinators change most, so it's set apart, as on the Review page. -->
+<mat-button-toggle-group
+  class="prompt-table__status"
+  aria-label="Show prompts"
+  hideSingleSelectionIndicator
+  [value]="filters().status"
+  (change)="updateFilters({ status: $event.value })"
+>
+  <mat-button-toggle value="active">Active</mat-button-toggle>
+  <mat-button-toggle value="retired">Retired</mat-button-toggle>
+  <mat-button-toggle value="all">All</mat-button-toggle>
+</mat-button-toggle-group>
+
 <div class="prompt-table__filters">
   <mat-form-field appearance="outline" subscriptSizing="dynamic" class="prompt-table__search">
     <mat-label>Search text</mat-label>
@@ -11,67 +24,59 @@
     <mat-icon matSuffix aria-hidden="true">search</mat-icon>
   </mat-form-field>
 
-  <mat-form-field appearance="outline" subscriptSizing="dynamic">
-    <mat-label>Language</mat-label>
-    <mat-select
-      [value]="filters().languageId"
-      (selectionChange)="updateFilters({ languageId: $event.value })"
-    >
-      <mat-option [value]="null">Any language</mat-option>
-      @for (language of options().languages; track language.id) {
-        <mat-option [value]="language.id">{{ language.displayName }}</mat-option>
-      }
-    </mat-select>
-  </mat-form-field>
+  @if (showLanguageFilter()) {
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Language</mat-label>
+      <mat-select
+        [value]="filters().languageId"
+        (selectionChange)="updateFilters({ languageId: $event.value })"
+      >
+        <mat-option [value]="null">Any language</mat-option>
+        @for (language of options().languages; track language.id) {
+          <mat-option [value]="language.id">{{ language.displayName }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
 
-  <mat-form-field appearance="outline" subscriptSizing="dynamic">
-    <mat-label>Dataset</mat-label>
-    <mat-select
-      [value]="filters().datasetId"
-      (selectionChange)="updateFilters({ datasetId: $event.value })"
-    >
-      <mat-option [value]="null">Any dataset</mat-option>
-      @for (dataset of options().datasets; track dataset.id) {
-        <mat-option [value]="dataset.id">{{ nameOf(options().datasets, dataset.id) }}</mat-option>
-      }
-    </mat-select>
-  </mat-form-field>
+  @if (showDatasetFilter()) {
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Dataset</mat-label>
+      <mat-select
+        [value]="filters().datasetId"
+        (selectionChange)="updateFilters({ datasetId: $event.value })"
+      >
+        <mat-option [value]="null">Any dataset</mat-option>
+        @for (dataset of options().datasets; track dataset.id) {
+          <mat-option [value]="dataset.id">{{ nameOf(options().datasets, dataset.id) }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
 
-  <mat-form-field appearance="outline" subscriptSizing="dynamic">
-    <mat-label>Category</mat-label>
-    <mat-select
-      [value]="filters().categoryId"
-      (selectionChange)="updateFilters({ categoryId: $event.value })"
-    >
-      <mat-option [value]="null">Any category</mat-option>
-      @for (category of options().categories; track category.id) {
-        <mat-option [value]="category.id">{{ category.displayName }}</mat-option>
-      }
-    </mat-select>
-  </mat-form-field>
+  @if (showCategoryFilter()) {
+    <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-label>Category</mat-label>
+      <mat-select
+        [value]="filters().categoryId"
+        (selectionChange)="updateFilters({ categoryId: $event.value })"
+      >
+        <mat-option [value]="null">Any category</mat-option>
+        @for (category of options().categories; track category.id) {
+          <mat-option [value]="category.id">{{ category.displayName }}</mat-option>
+        }
+      </mat-select>
+    </mat-form-field>
+  }
 
-  <mat-form-field appearance="outline" subscriptSizing="dynamic">
-    <mat-label>Status</mat-label>
-    <mat-select
-      [value]="filters().status"
-      (selectionChange)="updateFilters({ status: $event.value })"
+  <mat-chip-listbox aria-label="Only show">
+    <mat-chip-option
+      [selected]="filters().skippedOnly"
+      (selectionChange)="updateFilters({ skippedOnly: $event.selected })"
     >
-      <mat-option value="active">Active</mat-option>
-      <mat-option value="retired">Retired</mat-option>
-      <mat-option value="all">All</mat-option>
-    </mat-select>
-  </mat-form-field>
-
-  <mat-form-field appearance="outline" subscriptSizing="dynamic">
-    <mat-label>Skips</mat-label>
-    <mat-select
-      [value]="filters().skippedOnly"
-      (selectionChange)="updateFilters({ skippedOnly: $event.value })"
-    >
-      <mat-option [value]="false">Any</mat-option>
-      <mat-option [value]="true">Skipped at least once</mat-option>
-    </mat-select>
-  </mat-form-field>
+      Skipped by a speaker
+    </mat-chip-option>
+  </mat-chip-listbox>
 </div>
 
 @if (selectedIds().size > 0) {
@@ -94,7 +99,7 @@
 }
 
 <div class="prompt-table__scroll">
-  <table mat-table [dataSource]="prompts()" class="prompt-table">
+  <table mat-table [dataSource]="prompts()" class="prompt-table" multiTemplateDataRows>
     <ng-container matColumnDef="select">
       <th mat-header-cell *matHeaderCellDef>
         <mat-checkbox
@@ -116,41 +121,21 @@
     <ng-container matColumnDef="text">
       <th mat-header-cell *matHeaderCellDef>Prompt</th>
       <td mat-cell *matCellDef="let prompt">
-        <div class="prompt-text">{{ prompt.text }}</div>
+        <div class="prompt-text prompt-table__prompt">{{ prompt.text }}</div>
         @if (prompt.secondaryText) {
           <div class="prompt-table__hint prompt-text">{{ prompt.secondaryText }}</div>
         }
-        <div class="prompt-table__hint">
-          #{{ prompt.id }}
-          @if (prompt.replacesPromptId) {
-            &middot; edited version of #{{ prompt.replacesPromptId }}
-          }
-        </div>
+        @if (prompt.replacesPromptId) {
+          <button
+            type="button"
+            matButton
+            class="prompt-table__inline-button"
+            (click)="showHistory(prompt)"
+          >
+            Edited from #{{ prompt.replacesPromptId }}
+          </button>
+        }
       </td>
-    </ng-container>
-
-    <ng-container matColumnDef="language">
-      <th mat-header-cell *matHeaderCellDef>Language</th>
-      <td mat-cell *matCellDef="let prompt">
-        {{ nameOf(options().languages, prompt.languageId) }}
-      </td>
-    </ng-container>
-
-    <ng-container matColumnDef="dataset">
-      <th mat-header-cell *matHeaderCellDef>Dataset</th>
-      <td mat-cell *matCellDef="let prompt">{{ nameOf(options().datasets, prompt.datasetId) }}</td>
-    </ng-container>
-
-    <ng-container matColumnDef="category">
-      <th mat-header-cell *matHeaderCellDef>Category</th>
-      <td mat-cell *matCellDef="let prompt">
-        {{ nameOf(options().categories, prompt.categoryId) }}
-      </td>
-    </ng-container>
-
-    <ng-container matColumnDef="externalId">
-      <th mat-header-cell *matHeaderCellDef>External id</th>
-      <td mat-cell *matCellDef="let prompt">{{ prompt.externalId ?? '—' }}</td>
     </ng-container>
 
     <ng-container matColumnDef="recordings">
@@ -166,29 +151,48 @@
     <ng-container matColumnDef="skips">
       <th mat-header-cell *matHeaderCellDef>Skips</th>
       <td mat-cell *matCellDef="let prompt">
-        {{ prompt.skipCount }}
-        @if (prompt.suggestionCount > 0) {
-          <div class="prompt-table__badge">
-            {{ prompt.suggestionCount }} suggestion{{ prompt.suggestionCount === 1 ? '' : 's' }}
-          </div>
+        @if (prompt.skipCount === 0) {
+          0
+        } @else {
+          <button
+            type="button"
+            matButton
+            class="prompt-table__inline-button"
+            [attr.aria-label]="
+              prompt.skipCount + ' skips. See skips and suggestions for prompt #' + prompt.id
+            "
+            (click)="showSkips(prompt)"
+          >
+            {{ prompt.skipCount }}
+          </button>
+          @if (prompt.suggestionCount > 0) {
+            <div class="prompt-table__badge">
+              {{ prompt.suggestionCount }} suggestion{{ prompt.suggestionCount === 1 ? '' : 's' }}
+            </div>
+          }
         }
       </td>
     </ng-container>
 
-    <ng-container matColumnDef="active">
-      <th mat-header-cell *matHeaderCellDef>Active</th>
+    <ng-container matColumnDef="status">
+      <th mat-header-cell *matHeaderCellDef>Status</th>
       <td mat-cell *matCellDef="let prompt">
         @if (prompt.replacedById) {
-          <span class="prompt-table__hint">Replaced by #{{ prompt.replacedById }}</span>
-        } @else {
-          <mat-slide-toggle
-            [checked]="!prompt.retiredAt"
-            (change)="toggleActive(prompt, $event)"
-            [aria-label]="'Prompt ' + prompt.id + ' is active'"
-          />
+          <button
+            type="button"
+            matButton
+            class="prompt-table__inline-button"
+            (click)="showHistory(prompt)"
+          >
+            Replaced by #{{ prompt.replacedById }}
+          </button>
+        } @else if (prompt.retiredAt) {
+          <div class="prompt-table__retired">Retired</div>
           @if (prompt.retiredReason) {
             <div class="prompt-table__hint">{{ prompt.retiredReason }}</div>
           }
+        } @else {
+          Active
         }
       </td>
     </ng-container>
@@ -196,43 +200,120 @@
     <ng-container matColumnDef="actions">
       <th mat-header-cell *matHeaderCellDef><span class="cdk-visually-hidden">Actions</span></th>
       <td mat-cell *matCellDef="let prompt">
-        <button
-          type="button"
-          mat-icon-button
-          [matMenuTriggerFor]="actions"
-          [aria-label]="'Actions for prompt ' + prompt.id"
-        >
-          <mat-icon>more_vert</mat-icon>
-        </button>
-        <mat-menu #actions="matMenu">
-          <button type="button" mat-menu-item [disabled]="prompt.retiredAt" (click)="edit(prompt)">
-            <mat-icon>edit</mat-icon>
-            Edit
+        <div class="prompt-table__actions">
+          <button
+            type="button"
+            matButton
+            [attr.aria-expanded]="detailsId() === prompt.id"
+            [attr.aria-controls]="'prompt-details-' + prompt.id"
+            [attr.aria-label]="'Details for prompt #' + prompt.id"
+            (click)="toggleDetails(prompt)"
+          >
+            <mat-icon aria-hidden="true">{{
+              detailsId() === prompt.id ? 'expand_less' : 'expand_more'
+            }}</mat-icon>
+            Details
           </button>
           <button
             type="button"
-            mat-menu-item
-            [disabled]="prompt.skipCount === 0"
-            (click)="showSkips(prompt)"
+            mat-icon-button
+            [matMenuTriggerFor]="actions"
+            [aria-label]="'Actions for prompt #' + prompt.id"
           >
-            <mat-icon>flag</mat-icon>
-            Skips and suggestions
+            <mat-icon>more_vert</mat-icon>
           </button>
-          <button
-            type="button"
-            mat-menu-item
-            [disabled]="!prompt.replacesPromptId && !prompt.replacedById"
-            (click)="showHistory(prompt)"
-          >
-            <mat-icon>history</mat-icon>
-            Version history
-          </button>
-        </mat-menu>
+          <mat-menu #actions="matMenu">
+            <button
+              type="button"
+              mat-menu-item
+              [disabled]="prompt.retiredAt"
+              (click)="edit(prompt)"
+            >
+              <mat-icon>edit</mat-icon>
+              Edit
+            </button>
+            @if (!prompt.retiredAt) {
+              <button type="button" mat-menu-item (click)="retire(prompt)">
+                <mat-icon>archive</mat-icon>
+                Retire
+              </button>
+            } @else if (!prompt.replacedById) {
+              <button type="button" mat-menu-item (click)="reactivate(prompt)">
+                <mat-icon>unarchive</mat-icon>
+                Make active
+              </button>
+            }
+            <button
+              type="button"
+              mat-menu-item
+              [disabled]="prompt.skipCount === 0"
+              (click)="showSkips(prompt)"
+            >
+              <mat-icon>flag</mat-icon>
+              Skips and suggestions
+            </button>
+            <button
+              type="button"
+              mat-menu-item
+              [disabled]="!prompt.replacesPromptId && !prompt.replacedById"
+              (click)="showHistory(prompt)"
+            >
+              <mat-icon>history</mat-icon>
+              Version history
+            </button>
+          </mat-menu>
+        </div>
+      </td>
+    </ng-container>
+
+    <!-- A full-width row under each prompt, open for at most one prompt at a time. -->
+    <ng-container matColumnDef="details">
+      <td mat-cell *matCellDef="let prompt" [attr.colspan]="columns.length">
+        @if (detailsId() === prompt.id) {
+          <dl class="prompt-table__facts" [id]="'prompt-details-' + prompt.id">
+            <div>
+              <dt>Prompt</dt>
+              <dd>#{{ prompt.id }}</dd>
+            </div>
+            <div>
+              <dt>Language</dt>
+              <dd>{{ nameOf(options().languages, prompt.languageId) }}</dd>
+            </div>
+            <div>
+              <dt>Dataset</dt>
+              <dd>{{ nameOf(options().datasets, prompt.datasetId) }}</dd>
+            </div>
+            <div>
+              <dt>Category</dt>
+              <dd>{{ nameOf(options().categories, prompt.categoryId) }}</dd>
+            </div>
+            <div>
+              <dt>External id</dt>
+              <dd>{{ prompt.externalId ?? '—' }}</dd>
+            </div>
+            <div>
+              <dt>Added</dt>
+              <dd>{{ prompt.createdAt | date: 'd MMM y' }}</dd>
+            </div>
+            @if (prompt.retiredAt) {
+              <div>
+                <dt>Retired</dt>
+                <dd>{{ prompt.retiredAt | date: 'd MMM y' }}</dd>
+              </div>
+            }
+          </dl>
+        }
       </td>
     </ng-container>
 
     <tr mat-header-row *matHeaderRowDef="columns"></tr>
     <tr mat-row *matRowDef="let row; columns: columns"></tr>
+    <tr
+      mat-row
+      *matRowDef="let row; columns: ['details']"
+      class="prompt-table__details-row"
+      [class.prompt-table__details-row--open]="detailsId() === row.id"
+    ></tr>
     <tr class="mat-mdc-row" *matNoDataRow>
       <td class="mat-mdc-cell prompt-table__empty" [attr.colspan]="columns.length">
         @if (!page.isLoading()) {

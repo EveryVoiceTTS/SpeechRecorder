@@ -3,9 +3,14 @@
   padding-top: 1.5rem;
 }
 
+.prompt-table__status {
+  margin-bottom: 1rem;
+}
+
 .prompt-table__filters {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 0.75rem;
   margin-bottom: 1rem;
 }
@@ -28,6 +33,54 @@
 
 .prompt-table__scroll {
   overflow-x: auto;
+}
+
+.prompt-table__prompt {
+  min-width: 14rem;
+  font-size: var(--mat-sys-title-medium-size);
+  line-height: var(--mat-sys-title-medium-line-height);
+}
+
+// Text buttons that sit in a cell's flow, lined up with the text around them.
+.prompt-table__inline-button {
+  min-width: 0;
+  margin-inline-start: -0.75rem;
+  white-space: nowrap;
+}
+
+.prompt-table__retired {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+// Details and the menu button differ in height, so centre them on each other.
+.prompt-table__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  white-space: nowrap;
+}
+
+// Details rows take no space until opened.
+.prompt-table__details-row:not(.prompt-table__details-row--open) {
+  display: none;
+}
+
+// Label above value, laid out in a row that wraps.
+.prompt-table__facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
+  margin: 0;
+  padding: 0.5rem 0 1rem;
+
+  dt {
+    font-size: 0.875rem;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  dd {
+    margin: 0;
+  }
 }
 
 .prompt-table__hint {

@@ -1,6 +1,9 @@
 import { Component, computed, inject, input, resource, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatCheckboxModule } from '@angular/material/checkbox';
+import { MatChipsModule } from '@angular/material/chips';
 import { MatDialog } from '@angular/material/dialog';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
@@ -9,7 +12,6 @@ import { MatMenuModule } from '@angular/material/menu';
 import { MatPaginatorModule, PageEvent } from '@angular/material/paginator';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSlideToggleChange, MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { MatTableModule } from '@angular/material/table';
 import { firstValueFrom } from 'rxjs';
@@ -42,13 +44,17 @@ const SEARCH_DELAY_MS = 300;
 /**
  * Lists existing prompts for coordinators, with filters, paging, and actions:
  * edit, retire or make active again, bulk metadata changes, skip suggestions,
- * and version history.
+ * and version history. Each row shows the prompt, how it's been used, and its
+ * status; the rest (language, dataset, ids) is in a details row under it.
  */
 @Component({
   selector: 'app-prompt-table',
   imports: [
+    DatePipe,
     MatButtonModule,
+    MatButtonToggleModule,
     MatCheckboxModule,
+    MatChipsModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -56,7 +62,6 @@ const SEARCH_DELAY_MS = 300;
     MatPaginatorModule,
     MatProgressBarModule,
     MatSelectModule,
-    MatSlideToggleModule,
     MatTableModule,
   ],
   templateUrl: './prompt-table.html',
@@ -69,18 +74,10 @@ export class PromptTable {
 
   readonly options = input.required<PromptFilterOptions>();
 
-  protected readonly columns = [
-    'select',
-    'text',
-    'language',
-    'dataset',
-    'category',
-    'externalId',
-    'recordings',
-    'skips',
-    'active',
-    'actions',
-  ];
+  protected readonly columns = ['select', 'text', 'recordings', 'skips', 'status', 'actions'];
+
+  /** The prompt whose details row is open, if any. */
+  protected readonly detailsId = signal<number | null>(null);
 
   /** What's typed in the search box; `search` follows it after a short pause. */
   protected readonly searchText = signal('');
@@ -116,6 +113,28 @@ export class PromptTable {
   protected readonly someSelected = computed(
     () => !this.allSelected() && this.prompts().some((p) => this.selectedIds().has(p.id)),
   );
+
+  /**
+   * Only offer a filter when there's something to choose between, or it's
+   * already set (e.g. from the Datasets tab).
+   */
+  protected readonly showLanguageFilter = computed(
+    () => this.options().languages.length > 1 || this.filters().languageId !== null,
+  );
+  protected readonly showDatasetFilter = computed(
+    () => this.options().datasets.length > 1 || this.filters().datasetId !== null,
+  );
+  protected readonly showCategoryFilter = computed(
+    () => this.options().categories.length > 0 || this.filters().categoryId !== null,
+  );
+
+  /** Lists one dataset's prompts, clearing the other filters and the search. */
+  showDataset(datasetId: string): void {
+    clearTimeout(this.searchTimer);
+    this.searchText.set('');
+    this.search.set('');
+    this.updateFilters({ languageId: null, datasetId, categoryId: null });
+  }
 
   /** Reloads the current page, e.g. after an upload. */
   refresh(): void {
@@ -159,6 +178,10 @@ export class PromptTable {
     this.selectedIds.set(this.allSelected() ? new Set() : new Set(this.prompts().map((p) => p.id)));
   }
 
+  protected toggleDetails(prompt: ManagedPrompt): void {
+    this.detailsId.update((id) => (id === prompt.id ? null : prompt.id));
+  }
+
   protected clearSelection(): void {
     this.selectedIds.set(new Set());
   }
@@ -184,17 +207,17 @@ export class PromptTable {
     this.refresh();
   }
 
-  protected async toggleActive(prompt: ManagedPrompt, event: MatSlideToggleChange): Promise<void> {
-    const changed = await this.setRetired(
+  protected async retire(prompt: ManagedPrompt): Promise<void> {
+    await this.setRetired(
       [prompt],
-      !event.checked,
+      true,
       `Retire prompt #${prompt.id}`,
       `Speakers won't be offered "${prompt.text}" while it's retired.`,
     );
-    if (!changed) {
-      // Cancelled or failed: put the toggle back.
-      event.source.checked = !event.checked;
-    }
+  }
+
+  protected async reactivate(prompt: ManagedPrompt): Promise<void> {
+    await this.setRetired([prompt], false);
   }
 
   protected async retireSelected(): Promise<void> {
@@ -244,14 +267,14 @@ export class PromptTable {
 
   /**
    * Retires prompts (asking for one reason first, using `title` and
-   * `description`) or reactivates them. Resolves to whether anything was saved.
+   * `description`) or reactivates them.
    */
   private async setRetired(
     prompts: ManagedPrompt[],
     retired: boolean,
     title = '',
     description = '',
-  ): Promise<boolean> {
+  ): Promise<void> {
     let reason: string | null = null;
     if (retired) {
       reason =
@@ -263,7 +286,7 @@ export class PromptTable {
             .afterClosed(),
         )) ?? null;
       if (!reason) {
-        return false;
+        return;
       }
     }
 
@@ -274,10 +297,8 @@ export class PromptTable {
         duration: 4000,
       });
       this.refresh();
-      return true;
     } catch (error) {
       this.snackBar.open(error instanceof Error ? error.message : String(error), 'Dismiss');
-      return false;
     }
   }
 

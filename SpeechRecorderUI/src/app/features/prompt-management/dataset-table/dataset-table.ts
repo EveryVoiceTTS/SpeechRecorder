@@ -40,6 +40,8 @@ export class DatasetTable {
   readonly options = input.required<PromptFilterOptions>();
   /** Emits after a change, so the page can reload names and prompts. */
   readonly changed = output<void>();
+  /** Asks to list a dataset's prompts. */
+  readonly showPrompts = output<string>();
 
   protected readonly columns = [
     'select',
@@ -128,15 +130,14 @@ export class DatasetTable {
     await this.setRetired([...this.selectedIds()], false);
   }
 
-  protected nameOf(options: FilterOption[], id: string | null): string {
-    if (id === null) {
-      return 'No category';
-    }
-    return options.find((option) => option.id === id)?.displayName ?? id;
-  }
-
+  /** E.g. "Greetings, Numbers". Prompts with no category aren't named. */
   protected namesOf(options: FilterOption[], ids: (string | null)[]): string {
-    return ids.map((id) => this.nameOf(options, id)).join(', ') || '—';
+    return (
+      ids
+        .filter((id) => id !== null)
+        .map((id) => options.find((option) => option.id === id)?.displayName ?? id)
+        .join(', ') || '—'
+    );
   }
 
   protected errorMessage(): string {

@@ -41,7 +41,7 @@ is 910 kB (914.0 kB after the 2026-12-08 booth display; 912.3 kB after the 2026-
 1.29 MB until the app stopped choosing backends in the browser (2026-12-02), which took
 the S3 and WebDAV clients out of the bundle. ~~**TODO:** lazy-load the adaptor
 backends.~~ No longer needed: the browser only has the broker, memory and device-copy
-adaptors now. `ng test` passes: 63 files, 289 tests (2026-12-10, after the Review page redesign). `StorageAdaptor/`:
+adaptors now. `ng test` passes: 63 files, 292 tests (2026-12-11, after the Prompts page redesign and removing the Admin sort menus). `StorageAdaptor/`:
 `npm test` passes (11 files, 117 tests, 2026-12-10); `npm run typecheck`, `npm run lint` and
 `npm run build` pass. `supabase/functions/storage/` (2026-12-02): `deno check` passes and
 `deno test` passes (3 tests), run from the repo root without installing Deno via
@@ -520,22 +520,33 @@ S3-compatible endpoint (`https://<ref>.storage.supabase.co/storage/v1/s3`,
 Not yet checked end to end against Supabase in a browser: the scratch pad has no users or prompts yet.
 
 **Prompt Management** (`src/app/features/prompt-management/`, route `/prompts`) — for
-coordinators. Three tabs: **Browse and edit**, **Datasets**, and **Upload**.
+coordinators. Three tabs: **All prompts**, **Datasets**, and **Upload prompts**. The open
+tab is kept in the address (`?tab=datasets`, `?tab=upload`), so reloading keeps it.
 
-_Browse and edit_ (`prompt-table/`, `dialogs/`, `PromptAdminService`):
+_All prompts_ (`prompt-table/`, `dialogs/`, `PromptAdminService`):
 
-- A paginated `mat-table` over the `prompt_overview` view, filtered by text search,
-  language, dataset, category, status (active / retired / all), and skips (any /
-  skipped at least once). It shows each
-  prompt's metadata, recording count (and how many were marked invalid), skip count, and
-  a badge for speakers' suggested corrections.
+- A paginated `mat-table` over the `prompt_overview` view (redesigned 2026-12-11). Four
+  data columns: the prompt (with its secondary text, and "Edited from #N" opening the
+  version history), recordings (and how many were marked invalid), skips (the count opens
+  skips and suggestions; a badge counts suggested corrections), and status ("Active",
+  "Retired" with its reason, or "Replaced by #N" opening the history). A **Details** row
+  under each prompt, like the Review page's, holds the prompt number, language, dataset,
+  category, external id, and the dates it was added and retired.
+- Filters: status (Active / Retired / All) as a button toggle like the Review page; a
+  text search; language, dataset and category, each shown only when there's more than
+  one to choose from (more than none, for categories) or it's already set; and a
+  "Skipped by a speaker" chip. **All** shows one row per prompt: earlier versions of
+  edited prompts are left out (they're under **Retired**, and in the history).
+- Selecting a dataset's prompt count on the Datasets tab opens this tab filtered to that
+  dataset.
 - **Edit** (`edit-prompt-dialog`): text, secondary text, language, dataset, category, and
   external id. If the prompt has been recorded or skipped, the dialog warns that saving
   new text will retire it and create a linked new version ("Save as new version").
   Existing recordings stay with the old version.
-- **Active toggle**: switching it off asks for a reason (`retire-prompt-dialog`), and
-  switching it on makes the prompt active again. A prompt replaced by an edited version
-  shows "Replaced by #N" instead of a toggle, because two versions can't both be active.
+- **Retire / Make active**, in each row's menu (it was a slide toggle until 2026-12-11,
+  which looked lighter than it was): retiring asks for a reason (`retire-dialog`). A
+  prompt replaced by an edited version can't be made active, because two versions can't
+  both be active.
 - **Bulk retire / make active**: retire the selected prompts with one reason for all of
   them, or make them active again. Prompts already in that state, and replaced versions,
   are skipped, and the confirmation says how many.
@@ -547,8 +558,9 @@ _Browse and edit_ (`prompt-table/`, `dialogs/`, `PromptAdminService`):
 
 _Datasets_ (`dataset-table/`, `dialogs/edit-dataset-dialog`):
 
-- Lists each dataset with its source, the languages and categories its prompts use,
-  active/total prompts, recordings, and an **Active** toggle.
+- Lists each dataset with its source, the languages and categories its prompts use
+  ("no category" isn't listed), active/total prompts (a button that shows the dataset's
+  prompts on the first tab), recordings, and an **Active** toggle.
 - **Retire / reactivate**, one at a time or for selected datasets. A retired dataset's
   prompts aren't offered to speakers (`next_prompts` skips them), but each prompt keeps
   its own status, so reactivating restores exactly what was there. Retired datasets are
@@ -559,11 +571,14 @@ _Datasets_ (`dataset-table/`, `dialogs/edit-dataset-dialog`):
   a new one just for this dataset. Other datasets aren't changed (decided 2026-10-29:
   renaming is per dataset, not global). Swaps (A→B and B→A) work.
 
-_Upload_ (`prompt-upload/`, PRD 5.2 Option A):
+_Upload prompts_ (`prompt-upload/`, PRD 5.2 Option A), in three numbered steps:
+"1. Choose a file", "2. Describe the prompts" (fields in pairs, with hints below them
+rather than overlapping the next field), and "3. Check and add" (the matches below and
+the button).
 
 - Choose a `.txt` file (one prompt per line), or a `.tsv` or `.psv` file (header row with
   a `text` column, and optional `secondary_text` and `external_id` columns, with no
-  quoting). CSV was dropped on 2026-10-29. `parse-prompt-file.ts` reads the file in the
+  quoting). The page shows the format as a small example table, in English and French. CSV was dropped on 2026-10-29. `parse-prompt-file.ts` reads the file in the
   browser. It removes repeated prompts and reports problems that block the upload: rows
   with no text, a missing `text` column, repeated external ids, an empty file, or an
   unsupported file type.
@@ -645,7 +660,9 @@ _Upload_ (`prompt-upload/`, PRD 5.2 Option A):
 - **Valid** (one click), **Invalid** (optional reason, `invalid-reason-dialog`; since
   2026-12-10 the reasons come from the community config's `review.invalid_reasons`, as
   radio buttons, plus "Other" with a text box unless `review.allow_other_invalid_reason`
-  is false, like the skip dialog; a clip already invalid opens with its reason), and
+  is false, like the skip dialog; a clip already invalid opens with its reason, and a
+  reason since removed from the config is offered as an extra choice when "Other" is
+  off, so saving again doesn't drop it), and
   **Correct text** (`correct-text-dialog`; saves the clip as valid with what was actually
   said). Decisions can be changed. `ReviewService` saves them as an upsert on
   `review_decision`.
@@ -727,8 +744,8 @@ public sign-up, and coordinators never set passwords.
     - **Datasets:** the same chart (`segmented-bar-chart`) normalized to 100% per dataset.
     - These two charts are split into Reviewed and validated / Recorded, not yet reviewed /
       Still to record, with a text key above each.
-    - With more than one row, both have a sort menu: name, least validated, or largest
-      review backlog.
+    - Both are sorted by name. (They had a sort menu, by name, least validated or largest
+      review backlog, until 2026-12-11; removed at the user's request.)
     - **Speakers** (coordinators only): `ranked-bar-chart` of recorded audio, top 10 plus a
       muted "+ M others" bar. Tooltips show the share of all recorded audio.
     - **Reviewers** (coordinators only): the same chart, of reviews submitted. Clips aren't
@@ -786,8 +803,10 @@ instead of `recordings/<prompt id>/<clip id>.wav`); **every export also logs its
 to storage, naming who made it**; **Chrome/Edge stream big zips to disk; Firefox/Safari
 are capped at 1 GB**.
 
-- Two buttons: "Prepare zip" and "Save list to storage only". Both call `exportDataset()`
-  on the broker adaptor; the broker (coordinators only) writes `exports/<time>/` with:
+- One **Create export** button (until 2026-12-11 there were two, "Prepare zip" and "Save
+  list to storage only", which differed only in whether a zip was planned; skipping
+  **Save audio zip** does the same). It calls `exportDataset()` with a zip layout on the
+  broker adaptor; the broker (coordinators only) writes `exports/<time>/` with:
   - `metadata.psv`: EveryVoice columns as in `StorageAdaptor/mock/exportExamples.ts`
     (`basename|raw_text|speaker|id|text|language|dataset|domain|source`). `basename` is
     relative to the audio folder without `.wav`: the root for the nested layout
@@ -1145,6 +1164,19 @@ justifications for the tables now in the live database.
 
 ## 3. Recently resolved
 
+- **A clearer Prompts page** (2026-12-11): the prompt table went from ten columns to
+  four, with language, dataset, category and ids in a Details row; status is a button
+  toggle and retiring is in the row's menu; counts and "Replaced by" open their dialogs;
+  filters appear only when there's a choice; **All** shows one row per prompt; datasets
+  link to their prompts; tabs are renamed and kept in the address; and the Upload tab has
+  an example table, paired fields (fixing a hint that overlapped the Category label) and
+  a "3. Check and add" step. See Prompt Management in §1.
+- **One button on the Export page** (2026-12-11): **Create export** always plans the
+  audio zip, which only signs links; coordinators who don't want the audio just don't
+  select **Save audio zip**. See Export in §1.
+- **No sort menu on the Admin page's progress tabs** (2026-12-11): Languages and Datasets
+  are always sorted by name; `sortProgress` became `sortByName`, and the section's
+  `analyticsControls` slot, used only by the sort menus, is gone.
 - **An icon instead of the framework defaults** (2026-12-10): Material Icons'
   `graphic_eq` in white on the primary seed colour (#2E6B5E), in
   `SpeechRecorderUI/public/favicon.svg`, with `favicon.ico` and `apple-touch-icon.png`
@@ -1405,6 +1437,19 @@ justifications for the tables now in the live database.
 ### `src/app/features/record/recording-controls/recording-controls.ts`
 
 - ~~**QUESTION:** PRD 5.1 step 7 calls the per-prompt button "Submit", but step 9 also submits the whole batch. The per-prompt button is "Accept" and the batch button is "Submit recordings".~~ **Confirmed (2026-12-09):** keep the names; the PRD's wording could be updated to match.
+
+### `StorageAdaptor/src/config.ts`
+
+- **TODO (2026-12-10):** keep the skip and invalid reasons in the database instead of
+  `community-config.yaml`, so coordinators can edit them from the site. Today a change
+  means editing the file on the server (no rebuild; it's read on the next page load).
+  Reasons are saved as text, so earlier records are never lost, but a renamed reason
+  shows up as two different reasons. Sketch: a coordinator-only settings table (RLS), a
+  "Reasons" section on the Admin page to add, rename, reorder and retire reasons, and
+  the YAML lists as the starting values. The Supabase address, sign-in type and device
+  copy stay in the file, because they're read before sign-in. The PRD has the
+  coordinator "configure the instance" and the operator edit the YAML, so this fits it,
+  but it's new work: wait until coordinators need to change reasons often.
 
 ### `src/app/features/review/review-page.ts`
 

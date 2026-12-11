@@ -36,8 +36,10 @@ This log doesn't copy the audio: it points at the recordings already in
 `recordings/<prompt id>/<clip id>.wav`. After an export, **Download metadata
 (zip)** gives you these files in one zip (for 10 minutes).
 
-**Prepare zip** also gives you an audio zip to download (**Save audio zip**),
-with the recordings and the same metadata. Choose where the audio goes in it:
+Select **Create export** to make one. You can then also download an audio zip
+(**Save audio zip**), with the recordings and the same metadata; leave it if you
+only want the record, or will copy the audio from your storage yourself. Choose
+where the audio goes in it before creating the export:
 
 - **Nested** (the default): `recordings/<prompt id>/<clip id>.wav`, as in
   storage.

@@ -7,7 +7,7 @@ import {
   progressTooltip,
   progressTotals,
   segmentsOf,
-  sortProgress,
+  sortByName,
 } from './progress-chart-options';
 
 function row(overrides: Partial<ProgressStats>): ProgressStats {
@@ -103,18 +103,10 @@ describe('progress chart options', () => {
     expect(tooltip).toContain('Reviewed and validated: 100 (8%) · 1h 0m');
   });
 
-  it('sorts by name, least reviewed, or largest backlog', () => {
-    const a = row({ name: 'Alpha', available: 10, recorded: 9, reviewed: 8 });
-    const b = row({ name: 'Bravo', available: 10, recorded: 6, reviewed: 1 });
-    const c = row({ name: 'Charlie', available: 0 });
+  it('sorts by name', () => {
     const names = (rows: ProgressStats[]) => rows.map((r) => r.name);
-    expect(names(sortProgress([c, b, a], 'name'))).toEqual(['Alpha', 'Bravo', 'Charlie']);
-    expect(names(sortProgress([a, b, c], 'least-reviewed'))).toEqual(['Charlie', 'Bravo', 'Alpha']);
-    expect(names(sortProgress([a, c, b], 'largest-backlog'))).toEqual([
-      'Bravo',
-      'Alpha',
-      'Charlie',
-    ]);
+    const rows = ['Charlie', 'Alpha', 'Bravo'].map((name) => row({ name }));
+    expect(names(sortByName(rows))).toEqual(['Alpha', 'Bravo', 'Charlie']);
   });
 
   it('adds up totals for the summary tiles', () => {

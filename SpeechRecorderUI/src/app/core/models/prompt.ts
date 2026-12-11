@@ -126,6 +126,7 @@ export interface PromptQuery {
   languageId: string | null;
   datasetId: string | null;
   categoryId: string | null;
+  /** 'all' leaves out earlier versions of edited prompts; 'retired' includes them. */
   status: 'active' | 'retired' | 'all';
   /** Only prompts that at least one speaker skipped. */
   skippedOnly: boolean;

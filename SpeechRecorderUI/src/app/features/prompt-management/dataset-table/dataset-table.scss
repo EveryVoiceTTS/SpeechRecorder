@@ -19,6 +19,13 @@
   overflow-x: auto;
 }
 
+// A text button in the cell's flow, lined up with the text around it.
+.dataset-table__prompts {
+  min-width: 0;
+  margin-inline-start: -0.75rem;
+  white-space: nowrap;
+}
+
 .dataset-table__hint {
   font-size: 0.875rem;
   color: var(--mat-sys-on-surface-variant);

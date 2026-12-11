@@ -32,8 +32,9 @@ import { NeedsSupabase } from '../../shared/needs-supabase/needs-supabase';
  * `people.json`, `export.json` (who made it) and a README -- to
  * `exports/<time>/` in the community's storage, through the storage broker.
  * That folder is the log of exports; it points at the audio in `recordings/`.
- * "Prepare zip" does the same and also plans a zip with the audio, which the
- * browser builds (see `export-zip.ts` and `ZipDownload`).
+ * It also plans a zip with the audio, which the browser builds only if the
+ * coordinator chooses to save it (see `export-zip.ts` and `ZipDownload`).
+ * Planning only signs links to the audio; nothing is downloaded until then.
  *
  * Valid clips are always included, with their corrected text where a reviewer
  * gave one; unreviewed and invalid clips can be added. Languages, datasets,
@@ -146,8 +147,8 @@ export class ExportPage {
     }
   }
 
-  /** Writes the export's metadata to storage and, with `withZip`, plans a zip. */
-  protected async createExport(withZip: boolean): Promise<void> {
+  /** Writes the export's metadata to storage and plans a zip of its audio. */
+  protected async createExport(): Promise<void> {
     const statuses: ReviewStatusFilter[] = ['valid'];
     if (this.includeUnreviewed()) statuses.push('unreviewed');
     if (this.includeInvalid()) statuses.push('invalid');
@@ -160,7 +161,7 @@ export class ExportPage {
       speakerIds: this.speakerIds(),
       recordedFrom: from ? startOfDay(from).toISOString() : undefined,
       recordedBefore: to ? startOfNextDay(to).toISOString() : undefined,
-      zipLayout: withZip ? (this.flatLayout() ? 'flat' : 'nested') : undefined,
+      zipLayout: this.flatLayout() ? 'flat' : 'nested',
     };
 
     this.exporting.set(true);

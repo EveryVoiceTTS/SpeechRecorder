@@ -42,17 +42,41 @@ describe('PromptTable', () => {
     await fixture.whenStable();
   });
 
-  it('lists prompts with their metadata and usage', () => {
+  it('lists prompts with their usage and status', () => {
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain('The cat sleeps.');
-    expect(text).toContain('Plains Cree');
     expect(text).toContain('1 suggestion');
+    expect(text).toContain('Active');
+    expect(text).toContain('Replaced by #2');
   });
 
-  it('shows which prompt replaced an edited one, instead of an Active toggle', () => {
-    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-    expect(text).toContain('Replaced by #2');
-    expect(fixture.nativeElement.querySelectorAll('mat-slide-toggle').length).toBe(1);
+  it('keeps language and dataset in a details row until it is opened', async () => {
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).not.toContain('Plains Cree');
+
+    clickButton('Details');
+    await fixture.whenStable();
+
+    expect(element.querySelector('.prompt-table__facts')?.textContent).toContain('Plains Cree');
+  });
+
+  it('only offers language and dataset filters when there is more than one', () => {
+    const labels = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('mat-label'),
+      (label) => label.textContent?.trim(),
+    );
+    expect(labels).toEqual(['Search text']);
+  });
+
+  it("filters to a dataset's prompts when asked, showing that filter", async () => {
+    fixture.componentInstance.showDataset('animals');
+    await fixture.whenStable();
+
+    const labels = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('mat-label'),
+      (label) => label.textContent?.trim(),
+    );
+    expect(labels).toContain('Dataset');
   });
 
   it('shows bulk actions once a prompt is selected', async () => {
@@ -73,7 +97,7 @@ describe('PromptTable', () => {
   function clickButton(label: string): void {
     const button = Array.from(
       fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>,
-    ).find((b) => b.textContent?.trim() === label);
+    ).find((b) => b.textContent?.replace('expand_more', '').trim() === label);
     button!.click();
   }
 

@@ -76,6 +76,10 @@ export class PromptAdminService {
       request = request.is('retired_at', null);
     } else if (query.status === 'retired') {
       request = request.not('retired_at', 'is', null);
+    } else {
+      // One row per prompt: earlier versions of edited prompts are under
+      // Retired, and in the current version's history.
+      request = request.is('replaced_by_id', null);
     }
     if (query.skippedOnly) {
       request = request.gt('skip_count', 0);
