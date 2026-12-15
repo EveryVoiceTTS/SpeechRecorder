@@ -97,6 +97,8 @@ You'll need these programs:
 - **The Supabase CLI.** On macOS, run `brew install supabase/tap/supabase`. For
   other systems, see Supabase's
   [installation guide](https://supabase.com/docs/guides/local-development/cli/getting-started).
+  The setup script needs version 3 (or 2.122.0 or newer); `supabase --version` shows
+  which you have.
 
 Then sign in to Supabase:
 

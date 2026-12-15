@@ -15,8 +15,8 @@
 #                         (default: config/community-config.yaml)
 #   --site <url>          the published site, to check it serves this config
 #
-# Needs the Supabase CLI (logged in with `supabase login`), Node, curl and
-# openssl. Safe to run again: each step only does what's still missing. It
+# Needs the Supabase CLI v3 or v2.122.0+ (logged in with `supabase login`), Node,
+# curl and openssl. Safe to run again: each step only does what's still missing. It
 # never prints a secret.
 #
 # Optional environment variables:
@@ -103,17 +103,22 @@ json() {
 # Runs SQL on the linked project and prints the rows' first column, one per line.
 # Fails (nonzero) if the query or its answer can't be read. `--agent no` because the
 # CLI answers in a different format when it thinks an AI agent is running it.
+# `--yes` because Supabase CLI v3 asks before running SQL on a hosted project, and
+# can't ask while it answers in JSON: it refuses instead. The CLI's own messages
+# go to $tmp/cli-error.txt, for require_database to show.
 sql() {
-  supabase db query --linked --project-ref "$project_ref" --agent no -o json "$1" 2>/dev/null |
-    json 'd.map((r) => Object.values(r)[0]).join("\n")'
+  supabase db query --linked --project-ref "$project_ref" --agent no --yes -o json "$1" 2>"$tmp/cli-error.txt" |
+    json 'd.map((r) => Object.values(r)[0]).join("\n")' 2>/dev/null
 }
 
 # Stops the script if the project's database can't be read, rather than carrying
 # on as if every answer were empty.
 require_database() {
   if [[ "$(sql "select 1")" != 1 ]]; then
-    echo "Couldn't read the project's database. Check the project ref ($project_ref), and that" >&2
-    echo "'supabase login' is for an account that can manage it." >&2
+    echo "Couldn't read the project's database. The Supabase CLI said:" >&2
+    sed 's/^/  /' "$tmp/cli-error.txt" >&2
+    echo "Check the project ref ($project_ref), that 'supabase login' is for an account that" >&2
+    echo "can manage it, and that the Supabase CLI is up to date (supabase --version)." >&2
     exit 1
   fi
 }
@@ -121,7 +126,7 @@ require_database() {
 # Runs SQL from a private file, for SQL that holds a secret.
 sql_secret() {
   printf '%s\n' "$1" > "$tmp/query.sql"
-  supabase db query --linked --project-ref "$project_ref" --agent no -f "$tmp/query.sql" > /dev/null 2>&1
+  supabase db query --linked --project-ref "$project_ref" --agent no --yes -f "$tmp/query.sql" > /dev/null 2>&1
   local status=$?
   rm -f "$tmp/query.sql"
   return $status
@@ -130,7 +135,7 @@ sql_secret() {
 # Sets function secrets from NAME=value lines, through a private file.
 set_secrets() {
   printf '%s\n' "$@" > "$tmp/secrets.env"
-  supabase secrets set --project-ref "$project_ref" --env-file "$tmp/secrets.env" > /dev/null
+  supabase secrets set --project-ref "$project_ref" --yes --env-file "$tmp/secrets.env" > /dev/null
   local status=$?
   rm -f "$tmp/secrets.env"
   return $status
@@ -211,6 +216,21 @@ for tool in supabase node curl openssl; do
     exit 2
   fi
 done
+
+# The Supabase CLI versions this script works with: v2 from 2.122.0 (the oldest
+# tested), and v3. v4 is expected to drop `--linked` and `--project-ref`, which this
+# script uses.
+# TODO: move to `--remote=<ref>` (v3's replacement) before v4 comes out.
+cli_version="$(supabase --version 2> /dev/null | grep -Eo '[0-9]+\.[0-9]+\.[0-9]+' | head -n 1)"
+IFS=. read -r cli_major cli_minor _ <<< "${cli_version:-0.0.0}"
+if [[ "$cli_major" == 2 && "$cli_minor" -ge 122 ]] || [[ "$cli_major" == 3 ]]; then
+  : # supported
+else
+  echo "This needs Supabase CLI v3 (or v2.122.0 or newer), but you have ${cli_version:-an unknown version}." >&2
+  echo "See https://supabase.com/docs/guides/cli/getting-started to install v3." >&2
+  exit 2
+fi
+
 if ! supabase projects list > /dev/null 2>&1; then
   echo "The Supabase CLI isn't logged in: run 'supabase login' first." >&2
   exit 2
@@ -244,8 +264,8 @@ if ! $check_only; then
   supabase db push --linked --yes || exit 1
 
   step "3. Deploy the functions"
-  supabase functions deploy accounts --project-ref "$project_ref" --use-api || exit 1
-  supabase functions deploy storage --project-ref "$project_ref" --use-api || exit 1
+  supabase functions deploy accounts --project-ref "$project_ref" --use-api --yes || exit 1
+  supabase functions deploy storage --project-ref "$project_ref" --use-api --yes || exit 1
 
   step "4. Storage"
   if has_secret STORAGE_PREFIX && confirm "Storage is already set up ($(storage_backend)). Keep it?"; then

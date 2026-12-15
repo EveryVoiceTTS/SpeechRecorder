@@ -1212,6 +1212,19 @@ justifications for the tables now in the live database.
   always passing `--agent no` and `--reveal`, stopping when the database can't be read
   instead of carrying on with empty answers, and making an existing account a
   coordinator rather than trying to create it again.
+  A user's run (2026-12-15) failed at "Couldn't read the project's database" with
+  Supabase CLI **v3** (what `curl …/supabase/cli/main/install | bash` installs): v3 asks
+  before running SQL, setting secrets or deploying functions on a hosted project, and
+  refuses when it can't ask (with `-o json`, or output redirected). Fixed by passing
+  `--yes` to those calls (v2 accepts it too), and `require_database` now prints the
+  CLI's own error instead of hiding it. Checked v3.6.0 and v2.122.0 give the same JSON
+  for `db query`, `secrets list`, `functions list` and `projects api-keys`; the full
+  setup hasn't been rerun on v3. v3 also warns that `--linked`/`--project-ref` will be
+  removed in v4 (in favour of `--remote=<ref>`). The script now checks the CLI's
+  version first and stops, saying what to install, unless it is v3 or v2.122.0+ (the
+  oldest tested); the setup docs say so too. Shipped by re-making the v0.1.0 release.
+  // TODO: move to `--remote=<ref>` before Supabase CLI v4, then allow v4. The
+  // starter's `setup.sh` also prints its "Next: commit and push" hint when setup failed.
 - **Simpler site settings** (2026-12-11):
   - `community.language_code` is gone from the config: languages live in the database.
     The Record page starts with the first language that has prompts, and the Admin
@@ -1642,6 +1655,10 @@ justifications for the tables now in the live database.
 
 - ~~**QUESTION:** a speaker whose microphone is below the configured rate produces lower-rate clips, so the dataset can have mixed rates. Block recording, flag those clips, or resample at export?~~ **Decided (2026-12-09):** keep recording; the Record page tells the speaker (`savedBelowConfiguredRate`), and exports count clips per sample rate (shown after an export, and in `export.json` and the README).
 - **TODO:** test resampling between real rates in a browser (capture itself is covered by the Playwright tests since 2026-12-08).
+
+### `scripts/setup-site.sh`
+
+- **TODO:** move from `--linked`/`--project-ref` to `--remote=<ref>` before Supabase CLI v4 (v3 warns they will be removed), then let the version check allow v4. Added 2026-12-15.
 
 ### Previously listed, no longer tagged in code
 

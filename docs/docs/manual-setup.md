@@ -15,7 +15,8 @@ a site without the script.
 - **A Supabase account**, at [supabase.com](https://supabase.com).
 - **The Supabase CLI**, signed in with `supabase login`. See Supabase's
   [installation guide](https://supabase.com/docs/guides/local-development/cli/getting-started);
-  on macOS, `brew install supabase/tap/supabase`.
+  on macOS, `brew install supabase/tap/supabase`. The setup script needs version 3
+  (or 2.122.0 or newer).
 - **A copy of the [SpeechRecorder](https://github.com/EveryVoiceTTS/SpeechRecorder)
   repository**, or the folder of one of its
   [releases](https://github.com/EveryVoiceTTS/SpeechRecorder/releases). The
